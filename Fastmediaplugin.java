@@ -14,16 +14,13 @@ import android.opengl.EGLSurface;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.view.Surface;
-
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.InetAddress;
@@ -32,11 +29,10 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(name = "FastMedia")
 public class FastMediaPlugin extends Plugin {
+
     private MediaExtractor extractor;
     private MediaCodec codec;
     private Surface surface;
@@ -100,14 +96,12 @@ public class FastMediaPlugin extends Plugin {
                 outW = Math.max(2, maxW & ~1);
                 outH = Math.max(2, maxH & ~1);
                 initEgl(outW, outH);
-
                 extractor = new MediaExtractor();
                 if (path.startsWith("content://") || path.startsWith("file://")) {
                     extractor.setDataSource(getContext(), Uri.parse(path), null);
                 } else {
                     extractor.setDataSource(path);
                 }
-
                 int trackIdx = -1;
                 MediaFormat format = null;
                 for (int i = 0; i < extractor.getTrackCount(); i++) {
@@ -123,18 +117,15 @@ public class FastMediaPlugin extends Plugin {
                     throw new RuntimeException("No video track found");
                 }
                 extractor.selectTrack(trackIdx);
-
                 String mime = format.getString(MediaFormat.KEY_MIME);
                 codec = MediaCodec.createDecoderByType(mime);
                 codec.configure(format, surface, null, 0);
                 codec.start();
-
                 inputDone = false;
                 outputDone = false;
                 lastPtsUs = -1;
                 pixelBuf = ByteBuffer.allocateDirect(outW * outH * 4).order(ByteOrder.nativeOrder());
                 frameBitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
-
                 startHttpServer();
 
                 JSObject res = new JSObject();
@@ -176,7 +167,9 @@ public class FastMediaPlugin extends Plugin {
                         String num = endIdx > qIdx ? reqLine.substring(qIdx + 2, endIdx) : reqLine.substring(qIdx + 2);
                         int amp = num.indexOf('&');
                         if (amp >= 0) num = num.substring(0, amp);
-                        try { sec = Double.parseDouble(num); } catch (Exception ignored) {}
+                        try {
+                            sec = Double.parseDouble(num);
+                        } catch (Exception ignored) {}
                     }
 
                     byte[] jpeg = decodeFrameAt((long) (sec * 1_000_000.0));
@@ -190,7 +183,9 @@ public class FastMediaPlugin extends Plugin {
                         os.write(hdr.getBytes("UTF-8"));
                         os.write(jpeg);
                     } else {
-                        String hdr = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\n\r\n";
+                        String hdr = "HTTP/1.1 204 No Content\r\n" +
+                            "Access-Control-Allow-Origin: *\r\n" +
+                            "Cache-Control: no-store\r\n\r\n";
                         os.write(hdr.getBytes("UTF-8"));
                     }
                     os.flush();
@@ -202,7 +197,7 @@ public class FastMediaPlugin extends Plugin {
 
     private byte[] decodeFrameAt(long targetUs) {
         synchronized (decodeLock) {
-            if (codec == null || extractor == null) return null;
+            if (codec == null || extractor == null || frameBitmap == null) return null;
             try {
                 if (lastPtsUs >= 0 && targetUs < lastPtsUs - 200_000L) {
                     extractor.seekTo(Math.max(0L, targetUs), MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
@@ -215,9 +210,14 @@ public class FastMediaPlugin extends Plugin {
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
                 boolean rendered = false;
                 int loops = 0;
+                long startNs = System.nanoTime();
 
-                while (!outputDone && loops < 400) {
+                while (!outputDone && loops < 250) {
                     loops++;
+                    if ((System.nanoTime() - startNs) > 1_500_000_000L) {
+                        break;
+                    }
+
                     if (!inputDone) {
                         int inIdx = codec.dequeueInputBuffer(5000);
                         if (inIdx >= 0) {
@@ -241,7 +241,9 @@ public class FastMediaPlugin extends Plugin {
                         }
                         boolean wantRender = info.size > 0 && (info.presentationTimeUs >= targetUs - 8000L || outputDone);
                         if (wantRender) {
-                            synchronized (frameSync) { frameAvailable = false; }
+                            synchronized (frameSync) {
+                                frameAvailable = false;
+                            }
                             codec.releaseOutputBuffer(outIdx, true);
                             lastPtsUs = info.presentationTimeUs;
                             waitForFrame();
@@ -255,9 +257,10 @@ public class FastMediaPlugin extends Plugin {
                     }
                 }
 
-                if (!rendered && frameBitmap != null) {
-                    // Return last decoded frame if at EOS
+                if (!rendered || frameBitmap == null) {
+                    return null;
                 }
+
                 ByteArrayOutputStream baos = new ByteArrayOutputStream(65536);
                 frameBitmap.compress(Bitmap.CompressFormat.JPEG, 90, baos);
                 return baos.toByteArray();
@@ -271,7 +274,11 @@ public class FastMediaPlugin extends Plugin {
         synchronized (frameSync) {
             long deadline = System.currentTimeMillis() + 300;
             while (!frameAvailable && System.currentTimeMillis() < deadline) {
-                try { frameSync.wait(50); } catch (InterruptedException ignored) { break; }
+                try {
+                    frameSync.wait(50);
+                } catch (InterruptedException ignored) {
+                    break;
+                }
             }
         }
         surfaceTexture.updateTexImage();
@@ -281,10 +288,8 @@ public class FastMediaPlugin extends Plugin {
         EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
         GLES20.glViewport(0, 0, outW, outH);
         GLES20.glUseProgram(glProgram);
-
         FloatBuffer fb = ByteBuffer.allocateDirect(QUAD.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         fb.put(QUAD).position(0);
-
         int aPos = GLES20.glGetAttribLocation(glProgram, "aPos");
         int aTex = GLES20.glGetAttribLocation(glProgram, "aTex");
         GLES20.glEnableVertexAttribArray(aPos);
@@ -292,12 +297,10 @@ public class FastMediaPlugin extends Plugin {
         fb.position(2);
         GLES20.glEnableVertexAttribArray(aTex);
         GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
-
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(glProgram, "uTex"), 0);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-
         pixelBuf.rewind();
         GLES20.glReadPixels(0, 0, outW, outH, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixelBuf);
         pixelBuf.rewind();
@@ -308,9 +311,11 @@ public class FastMediaPlugin extends Plugin {
         eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] ver = new int[2];
         EGL14.eglInitialize(eglDisplay, ver, 0, ver, 1);
-
         int[] cfgAttr = {
-            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_RED_SIZE, 8,
+            EGL14.EGL_GREEN_SIZE, 8,
+            EGL14.EGL_BLUE_SIZE, 8,
+            EGL14.EGL_ALPHA_SIZE, 8,
             EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
             EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
             EGL14.EGL_NONE
@@ -318,10 +323,8 @@ public class FastMediaPlugin extends Plugin {
         EGLConfig[] cfgs = new EGLConfig[1];
         int[] num = new int[1];
         EGL14.eglChooseConfig(eglDisplay, cfgAttr, 0, cfgs, 0, 1, num, 0);
-
         int[] ctxAttr = { EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE };
         eglContext = EGL14.eglCreateContext(eglDisplay, cfgs[0], EGL14.EGL_NO_CONTEXT, ctxAttr, 0);
-
         int[] surfAttr = { EGL14.EGL_WIDTH, w, EGL14.EGL_HEIGHT, h, EGL14.EGL_NONE };
         eglSurface = EGL14.eglCreatePbufferSurface(eglDisplay, cfgs[0], surfAttr, 0);
         EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
@@ -361,11 +364,26 @@ public class FastMediaPlugin extends Plugin {
 
     private void releaseInternal() {
         running = false;
-        if (serverSocket != null) { try { serverSocket.close(); } catch (Exception ignored) {} serverSocket = null; }
-        if (codec != null) { try { codec.stop(); codec.release(); } catch (Exception ignored) {} codec = null; }
-        if (extractor != null) { try { extractor.release(); } catch (Exception ignored) {} extractor = null; }
-        if (surface != null) { try { surface.release(); } catch (Exception ignored) {} surface = null; }
-        if (surfaceTexture != null) { try { surfaceTexture.release(); } catch (Exception ignored) {} surfaceTexture = null; }
+        if (serverSocket != null) {
+            try { serverSocket.close(); } catch (Exception ignored) {}
+            serverSocket = null;
+        }
+        if (codec != null) {
+            try { codec.stop(); codec.release(); } catch (Exception ignored) {}
+            codec = null;
+        }
+        if (extractor != null) {
+            try { extractor.release(); } catch (Exception ignored) {}
+            extractor = null;
+        }
+        if (surface != null) {
+            try { surface.release(); } catch (Exception ignored) {}
+            surface = null;
+        }
+        if (surfaceTexture != null) {
+            try { surfaceTexture.release(); } catch (Exception ignored) {}
+            surfaceTexture = null;
+        }
         if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
             EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
             if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface);
