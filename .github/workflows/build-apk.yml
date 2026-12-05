@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
 
 jobs:
@@ -26,6 +26,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
 
       - name: Install Capacitor dependencies
         run: npm install
@@ -46,7 +48,6 @@ jobs:
           tree = ET.parse(manifest_path)
           root = tree.getroot()
           ns = "{http://schemas.android.com/apk/res/android}"
-
           perms = [
               "android.permission.INTERNET",
               "android.permission.WAKE_LOCK",
@@ -65,12 +66,10 @@ jobs:
                   if p == "android.permission.WRITE_EXTERNAL_STORAGE":
                       up.set(ns + "maxSdkVersion", "29")
                   root.insert(0, up)
-
           app_el = root.find("application")
           if app_el is not None:
               app_el.set(ns + "largeHeap", "true")
               app_el.set(ns + "requestLegacyExternalStorage", "true")
-
           tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           PYEOF
 
