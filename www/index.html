@@ -356,7 +356,7 @@
       .modal-backdrop,.win-backdrop{
         position:fixed;inset:0;z-index:70;display:none;
         align-items:center;justify-content:center;padding:16px;
-        background:rgba(0,0,0,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+        background:rgba(2,4,9,.82);backdrop-filter:none;-webkit-backdrop-filter:none;
       }
       .modal-backdrop.open,.win-backdrop.open{display:flex}
 
@@ -383,7 +383,7 @@
       .slider-backdrop{
         position:fixed;inset:0;z-index:70;display:none;
         align-items:flex-end;justify-content:center;
-        background:rgba(0,0,0,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+        background:rgba(2,4,9,.78);backdrop-filter:none;-webkit-backdrop-filter:none;
       }
       .slider-backdrop.open{display:flex}
       .slider-sheet{
@@ -597,7 +597,7 @@
       }
 
       .win-backdrop,.modal-backdrop{
-        background:rgba(0,0,0,.72) !important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+        background:rgba(2,4,9,.80) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
       }
       .win-card,.modal-card,.slider-sheet{
         background:#0e0e12 !important;
@@ -677,10 +677,16 @@
         background:#15151b;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:7px 10px;
       }
 
-      #exportModal .progress-track{height:8px;background:#1a1a22;border:none;border-radius:99px}
+      #exportModal.modal-backdrop{padding:12px !important;align-items:center !important;justify-content:center !important}
+      #exportModal .modal-card{width:calc(100vw - 24px) !important;max-width:440px !important;margin:0 auto !important;border-radius:18px !important;border-bottom:1px solid rgba(0,229,255,.34) !important;padding:14px !important;box-sizing:border-box !important;overflow-x:hidden !important}
+      #exportModal .modal-header,#exportModal .modal-meta,#exportModal .modal-actions{max-width:100% !important;min-width:0 !important;box-sizing:border-box !important}
+      #exportStatus{word-break:break-word !important;overflow-wrap:anywhere !important;white-space:normal !important;line-height:1.4}
+      #exportPreviewVideo{width:100% !important;max-width:100% !important;max-height:38dvh !important;object-fit:contain}
+      #exportModal .progress-track{height:8px;background:#131622;border:1px solid rgba(255,255,255,.06);border-radius:99px}
       #exportModal .progress-fill{background:linear-gradient(90deg,var(--accent),#80f5ff)}
-      #exportModal .modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-      #exportModal #closeExportBtn{grid-column:1/-1;order:3;background:#16161c}
+      #exportModal .modal-actions{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:8px !important;width:100% !important}
+      #exportModal .modal-actions .btn{min-width:0 !important;width:100% !important;justify-content:center !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important}
+      #exportModal #closeExportBtn{grid-column:1/-1;order:3;background:linear-gradient(180deg,#1a1e2e,#10121c) !important}
 
       .tl-body-grid{
         flex:1 1 0;min-height:0;overflow-y:auto !important;overflow-x:hidden !important;
@@ -796,8 +802,8 @@
         #winStylePicker.win-backdrop,
         #winStyleLib.win-backdrop,
         #exportModal.modal-backdrop{
-          background:rgba(0,0,0,.74) !important;
-          backdrop-filter:blur(6px) !important;-webkit-backdrop-filter:blur(6px) !important;
+          background:rgba(2,4,9,.82) !important;
+          backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
           pointer-events:auto !important;
         }
         #winPrompt .win-card,
@@ -929,15 +935,15 @@
         background:radial-gradient(circle at 50% 0%,rgba(0,229,255,.07),transparent 42%),linear-gradient(180deg,#05060c 0%,#030408 100%);
       }
       .top-bar{
-        background:linear-gradient(180deg,rgba(16,19,30,.94),rgba(8,10,16,.96)) !important;
-        border-bottom:1px solid rgba(255,255,255,.09);
-        box-shadow:0 4px 20px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06);
-        backdrop-filter:blur(14px);
+        background:linear-gradient(180deg,#111524 0%,#070910 100%) !important;
+        border-bottom:1px solid rgba(255,255,255,.11);
+        box-shadow:0 4px 20px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.10);
+        backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
       }
       .icon-btn,.cue-ed-btn,.hdr-ratio-sel,.btn{
-        background:linear-gradient(180deg,rgba(36,40,56,.88),rgba(20,22,32,.95)) !important;
-        border:1px solid rgba(255,255,255,.12) !important;
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.45);
+        background:linear-gradient(180deg,#23283c 0%,#121520 100%) !important;
+        border:1px solid rgba(255,255,255,.14) !important;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 10px rgba(0,0,0,.55);
       }
       .btn-export,.btn-accent,.btn-success-soft,.empty-cta{
         background:linear-gradient(135deg,#22f3ff 0%,#00c8ff 52%,#0284c7 100%) !important;
@@ -1010,15 +1016,15 @@
         box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 12px rgba(0,229,255,.20) !important;
       }
       .win-card,.slider-sheet,.modal-card{
-        background:linear-gradient(180deg,rgba(18,21,34,.96),rgba(10,12,20,.98)) !important;
-        border-color:rgba(0,229,255,.32) !important;
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 -18px 56px rgba(0,0,0,.9) !important;
-        backdrop-filter:blur(20px) !important;
+        background:linear-gradient(180deg,#131726 0%,#080a12 100%) !important;
+        border-color:rgba(0,229,255,.38) !important;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -18px 56px rgba(0,0,0,.95) !important;
+        backdrop-filter:none !important;-webkit-backdrop-filter:none !important;
       }
       .cc-set-stage,.cc-insp-card,.cc-tool-tile,.row-card,.cue-item,.media-chip,.plan-slot,.px-card{
-        background:linear-gradient(180deg,rgba(26,30,46,.82),rgba(16,18,28,.92)) !important;
-        border:1px solid rgba(255,255,255,.10) !important;
-        box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 4px 14px rgba(0,0,0,.35);
+        background:linear-gradient(180deg,#1a1e30 0%,#0f121d 100%) !important;
+        border:1px solid rgba(255,255,255,.12) !important;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.48);
       }
       .cc-set-pill{
         background:linear-gradient(180deg,rgba(30,34,50,.9),rgba(18,20,30,.95)) !important;
@@ -2936,6 +2942,27 @@ ${styleCnt > 1 ? `{
             if (res && res.uri) {
               state.arollRelPath = rel;
               state.arollNativeUri = res.uri;
+              if (window.Capacitor && window.Capacitor.convertFileSrc && mainVideo) {
+                const diskUrl = window.Capacitor.convertFileSrc(res.uri);
+                if (diskUrl && state.videoUrl !== diskUrl) {
+                  const oldBlobUrl = state.videoUrl;
+                  const resumeTime = mainVideo.currentTime || 0;
+                  const wasPlaying = !mainVideo.paused && !mainVideo.ended;
+                  state.videoUrl = diskUrl;
+                  mainVideo.addEventListener("loadedmetadata", function onSwapMeta() {
+                    mainVideo.removeEventListener("loadedmetadata", onSwapMeta);
+                    if (resumeTime > 0.05 && resumeTime < (mainVideo.duration || 1e9)) {
+                      try { mainVideo.currentTime = resumeTime; } catch {}
+                    }
+                    if (wasPlaying) mainVideo.play().catch(() => {});
+                  }, { once: true });
+                  mainVideo.src = diskUrl;
+                  mainVideo.load();
+                  if (oldBlobUrl && oldBlobUrl.startsWith("blob:")) {
+                    setTimeout(() => { try { URL.revokeObjectURL(oldBlobUrl); } catch {} }, 1500);
+                  }
+                }
+              }
               localStorage.setItem("executorActiveProjectId", state.projectId);
               scheduleAutosave();
               showToast(`Saved project "${state.projectName}" to Phone Storage ✓`);
@@ -3391,7 +3418,7 @@ ${styleCnt > 1 ? `{
         window.addEventListener("orientationchange", () => { setTimeout(() => { resizeOverlay(); renderTimeline(); }, 180); });
         window.addEventListener("pagehide", () => {
           if (state.videoUrl) URL.revokeObjectURL(state.videoUrl);
-          if (state.exportUrl) URL.revokeObjectURL(state.exportUrl);
+          if (state.exportUrl && state.exportUrl.startsWith("blob:")) URL.revokeObjectURL(state.exportUrl);
           state.brollFiles.forEach((f) => {
             if (f.bitmap && typeof f.bitmap.close === "function") f.bitmap.close();
             if (f.url) URL.revokeObjectURL(f.url);
@@ -4498,14 +4525,20 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           (state.sfxCues || []).forEach((c) => { if (Number(c.time) > maxE) maxE = Number(c.time); });
           return Math.max(60, maxE + 12);
         }
+        let _lastPlayheadScrollMs = 0;
+        let _cachedTlWidth = 0;
         function updateTimelinePlayhead(t) {
           const tlDur = getTimelineDuration();
           if (!tlDur || !tlScroll || !tlTracksWrap) return;
-          const totalW = tlTracksWrap.offsetWidth || 1;
+          const nowMs = performance.now();
+          if (mainVideo && !mainVideo.paused && (nowMs - _lastPlayheadScrollMs) < 60) return;
+          _lastPlayheadScrollMs = nowMs;
+          const totalW = tlTracksWrap.offsetWidth || _cachedTlWidth || 1;
+          _cachedTlWidth = totalW;
           const pct = Math.max(0, Math.min(1, t / tlDur));
           const targetScroll = pct * totalW;
           if (Math.abs(tlScroll.scrollLeft - targetScroll) > 1.5) {
-            syncScrollUntil = performance.now() + 24;
+            syncScrollUntil = nowMs + 24;
             isSyncingScroll = true;
             tlScroll.scrollLeft = targetScroll;
             requestAnimationFrame(() => { isSyncingScroll = false; });
@@ -8907,9 +8940,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
           }
           if (!isTimeInAroll(t)) {
-            const nxt = getNextArollStart(t);
-            if (nxt != null && (!selB || nxt <= selB.end)) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
-            else { mainVideo.pause(); stopPreviewMusic(); playBtn.dataset.state = "paused"; playRAF = 0; return; }
+            if (!mainVideo.seeking) {
+              const nxt = getNextArollStart(t);
+              if (nxt != null && (!selB || nxt <= selB.end)) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
+              else { mainVideo.pause(); stopPreviewMusic(); playBtn.dataset.state = "paused"; playRAF = 0; return; }
+            }
           }
           timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
           if (typeof syncFsControls === "function") syncFsControls(t);
@@ -9645,14 +9680,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
-                    addPt(bs + 0.08); addPt(bs + 0.16); addPt(bs + 0.24);
+                    for (let dt = 0.04; dt <= 0.28; dt += 0.04) addPt(bs + dt);
                   }
                 }
               });
               state.popupCues.forEach((p) => {
                 const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
                 addPt(ps); addPt(pe);
-                addPt(ps + 0.08); addPt(ps + 0.16); addPt(ps + 0.24);
+                for (let dt = 0.04; dt <= 0.28; dt += 0.04) addPt(ps + dt);
                 if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
                   addPt(ps + 0.34); addPt(ps + 0.44);
                 }
@@ -9752,6 +9787,22 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   opacity: c.opacity != null ? Number(c.opacity) : 1,
                   bright: b, contrast: ct, sat: s, warm: wm, gray: gr,
                   layout: c.layout || "auto",
+                  mask: c.mask || "none",
+                  xPct: typeof c.xPct === "number" ? c.xPct : 0.5,
+                  yPct: typeof c.yPct === "number" ? c.yPct : 0.5,
+                  manualPos: Boolean(c.manualPos),
+                  pipX: typeof c.pipX === "number" ? c.pipX : -1,
+                  pipY: typeof c.pipY === "number" ? c.pipY : -1,
+                  pipBoxScale: Number(c.pipBoxScale || 1),
+                  pipInnerZoom: Number(c.pipInnerZoom || 1),
+                  pipInnerX: typeof c.pipInnerX === "number" ? c.pipInnerX : 0.5,
+                  pipInnerY: typeof c.pipInnerY === "number" ? c.pipInnerY : 0.12,
+                  pipBorderColor: c.pipBorderColor || state.pipBorderColor || "#ffffff",
+                  pipBorderWidth: c.pipBorderWidth != null ? Number(c.pipBorderWidth) : (state.pipBorderWidth ?? 2.5),
+                  cropT: Number(c.cropT || 0), cropB: Number(c.cropB || 0),
+                  cropL: Number(c.cropL || 0), cropR: Number(c.cropR || 0),
+                  flipH: Boolean(c.flipH), rotate: Number(c.rotate || 0),
+                  isCircle: c.layout === "pip-circle" || c.pipShape === "circle",
                 };
               });
 
@@ -9784,20 +9835,28 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 clipsJson: JSON.stringify(fullClips),
                 overlaysJson: JSON.stringify(overlaysList),
                 brollVidsJson: JSON.stringify(brollVidsList),
+                camJson: JSON.stringify(state.cameraCues || []),
               });
 
               if (gpuRes && gpuRes.outPath) {
-                await gpuFs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
-                await gpuFs.copy({ from: cacheOutName, directory: "CACHE", to: outRel, toDirectory: "DOCUMENTS" });
-                const docUriRes = await gpuFs.getUri({ path: outRel, directory: "DOCUMENTS" });
-                const webPreviewUrl = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(docUriRes.uri) : "";
-                blob = await (await fetch(webPreviewUrl)).blob();
+                const webPreviewUrl = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(cacheOutUriRes.uri) : "";
                 ext = "mp4";
                 gpuDone = true;
+                state.exportCacheFile = cacheOutName;
+                state.exportSizeBytes = gpuRes.size || 0;
+                state.exportBlob = null;
+                state.exportExt = "mp4";
+                if (state.exportUrl && state.exportUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.exportUrl); } catch {} }
+                state.exportUrl = webPreviewUrl;
+                exportPreviewVideo.src = state.exportUrl;
+                exportPreviewVideo.classList.add("show");
+                downloadBtn.style.display = "inline-flex";
+                shareSaveBtn.style.display = "inline-flex";
+                if ($("clearExportWorkBtn")) $("clearExportWorkBtn").style.display = "inline-flex";
                 exportProgress.style.width = "100%";
                 exportBadge.textContent = "Ready";
-                exportStatus.textContent = `GPU Export Ready (MP4, ${(gpuRes.size / (1024 * 1024)).toFixed(1)} MB) · Saved to Documents/${outRel} ✓`;
-                showToast(`GPU Export saved to Documents/${outRel} ✓`);
+                exportStatus.textContent = `Ready (MP4, ${((gpuRes.size || 0) / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)}) — Tap Download to save`;
+                showToast("Video Export Ready! Tap Download to save.");
               }
             } finally {
               if (progListener && progListener.remove) { try { await progListener.remove(); } catch {} }
@@ -9806,11 +9865,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (state.exportError) {
               throw new Error(state.exportError);
             }
-            if (state.abortFlag || !blob || blob.size === 0) {
+            if (state.abortFlag || (!gpuDone && (!blob || blob.size === 0))) {
               exportBadge.textContent = "Cancelled";
               exportStatus.textContent = "Export cancelled.";
-            } else {
-              if (state.exportUrl) URL.revokeObjectURL(state.exportUrl);
+            } else if (!gpuDone) {
+              if (state.exportUrl && state.exportUrl.startsWith("blob:")) URL.revokeObjectURL(state.exportUrl);
+              state.exportCacheFile = "";
               state.exportBlob = blob;
               state.exportExt = ext;
               state.exportUrl = URL.createObjectURL(blob);
@@ -9821,12 +9881,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if ($("clearExportWorkBtn")) $("clearExportWorkBtn").style.display = "inline-flex";
               exportProgress.style.width = "100%";
               exportBadge.textContent = "Ready";
-              exportStatus.textContent = `Ready (${ext.toUpperCase()}, ${(blob.size / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)})`;
-                            if (!gpuDone) {
-                saveExportInCapacitorApk(blob, ext).then((savedNat) => {
-                  if (savedNat) exportStatus.textContent += " · Saved to Documents/ExecutorPro ✓";
-                });
-              }
+              exportStatus.textContent = `Ready (${ext.toUpperCase()}, ${(blob.size / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)}) — Tap Download to save`;
             }
           } catch (err) {
             exportBadge.textContent = "Error";
@@ -9880,6 +9935,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         downloadBtn.addEventListener("click", async () => {
+          if (isCapNative() && state.exportCacheFile) {
+            try {
+              const fs = window.Capacitor.Plugins.Filesystem;
+              try { await fs.requestPermissions(); } catch {}
+              await fs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
+              const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+              const outRel = `ExecutorPro/executor_${stamp}.${state.exportExt || "mp4"}`;
+              await fs.copy({ from: state.exportCacheFile, directory: "CACHE", to: outRel, toDirectory: "DOCUMENTS" });
+              exportStatus.textContent = `Saved to Documents/${outRel} ✓`;
+              showToast(`Saved to Documents/${outRel} ✓`);
+              return;
+            } catch (err) {
+              console.warn("Manual native copy failed:", err);
+              showToast("Download failed: " + (err && err.message ? err.message : err));
+              return;
+            }
+          }
           if (!state.exportBlob || !state.exportBlob.size) {
             showToast("Exported file is empty — please export again");
             return;
@@ -9900,9 +9972,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         });
 
         shareSaveBtn.addEventListener("click", async () => {
-          if (!state.exportBlob) return;
+          let shareBlob = state.exportBlob;
+          if (!shareBlob && state.exportUrl) {
+            try { shareBlob = await (await fetch(state.exportUrl)).blob(); } catch {}
+          }
+          if (!shareBlob) { showToast("No exported file to share"); return; }
           const filename = `executor_final.${state.exportExt || "mp4"}`;
-          const file = new File([state.exportBlob], filename, { type: state.exportBlob.type || "video/mp4" });
+          const file = new File([shareBlob], filename, { type: shareBlob.type || "video/mp4" });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
               await navigator.share({ files: [file], title: filename });
