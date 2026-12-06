@@ -2851,6 +2851,15 @@ ${styleCnt > 1 ? `{
         // IndexedDB Autosave
         let autosaveTimer = 0;
 
+        function getGpuExportPlugin() {
+          const cap = window.Capacitor;
+          if (!cap) return null;
+          if (cap.Plugins && cap.Plugins.GpuExport) return cap.Plugins.GpuExport;
+          if (typeof cap.registerPlugin === "function") {
+            try { return cap.registerPlugin("GpuExport"); } catch {}
+          }
+          return null;
+        }
         function isCapNative() {
           const cap = window.Capacitor;
           return Boolean(cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.Filesystem);
@@ -9578,7 +9587,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
             let blob = null, ext = "mp4";
             let gpuDone = false;
-            const gpuPlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
+            const gpuPlug = getGpuExportPlugin();
             const gpuFs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
             if (!gpuPlug || !gpuFs) {
               throw new Error("GpuExport plugin APK me nahi mila (Capacitor.Plugins.GpuExport missing). Latest APK rebuild/install karein.");
@@ -9942,7 +9951,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         const refreshGpuStatusLbl = () => {
           const el = $("gpuPluginStatusLbl");
           if (!el) return;
-          const hasGpu = Boolean(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport);
+          const hasGpu = Boolean(getGpuExportPlugin());
           el.innerHTML = hasGpu
             ? 'Phone GPU Plugin: <b style="color:var(--ok);">Active ✓</b>'
             : 'Phone GPU Plugin: <b style="color:var(--danger);">Not Found in APK ✗</b>';
@@ -10036,7 +10045,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   localStorage.setItem("executorOtaSha", pendingOtaCommit.sha);
                 }
                 showToast("Update installed! Reloading...");
-                const gPlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
+                const gPlug = getGpuExportPlugin();
                 if (gPlug && gPlug.applyOtaUpdate) {
                   await gPlug.applyOtaUpdate();
                 } else {
