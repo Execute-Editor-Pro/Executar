@@ -8,8 +8,14 @@ import android.media.MediaCodecInfo;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.media.MediaMuxer;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.opengl.EGL14;
 import android.opengl.EGLConfig;
 import android.opengl.EGLContext;
@@ -34,6 +40,9 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
@@ -161,8 +170,8 @@ public class GpuExportPlugin extends Plugin {
     }
 
     static class BrollVidSeg {
-        double start, end, speed, inPoint;
-        String path, layout;
+        double start, end, speed, inPoint, opacity = 1.0;
+        String path, layout, transition = "fade";
     }
 
     static class VideoDecoderHelper {
@@ -525,27 +534,68 @@ public class GpuExportPlugin extends Plugin {
                     String ovArLay = (activeOv != null && activeOv.arLayout != null && !"auto".equals(activeOv.arLayout)) ? activeOv.arLayout : "auto";
                     String lay = activeBr != null ? activeBr.layout : (!"auto".equals(ovArLay) ? ovArLay : (activeClip != null ? activeClip.layout : "fullscreen"));
                     boolean drawArPipAfterOv = false;
+                    boolean brDrivesSplit = (activeBr != null && brDec != null && ("split-top".equals(activeBr.layout) || "split-bottom".equals(activeBr.layout) || "split-left".equals(activeBr.layout) || "split-right".equals(activeBr.layout)));
+                    float brAlpha = 1f, brZoom = 1f, brDx = 0f, brDy = 0f;
+                    float arTransZoom = 1f, arTransDx = 0f, arTransDy = 0f;
+                    if (activeBr != null) {
+                        double brDur = Math.max(0.4, activeBr.end - activeBr.start);
+                        double brEl = Math.max(0.0, outT - activeBr.start);
+                        String bTr = activeBr.transition != null ? activeBr.transition : "fade";
+                        double inD = "cut".equals(bTr) ? 0.001 : Math.min(0.42, brDur * 0.42);
+                        double pIn = Math.min(1.0, brEl / inD);
+                        double easeIn = "cut".equals(bTr) ? 1.0 : (1.0 - Math.pow(1.0 - pIn, 4));
+                        double remOut = Math.max(0.0, activeBr.end - outT);
+                        double outD = "cut".equals(bTr) ? 0.0 : Math.min(0.26, brDur * 0.30);
+                        double pOut = (outD > 0.01 && remOut < outD) ? Math.max(0.0, Math.min(1.0, remOut / outD)) : 1.0;
+                        double easeOut = pOut * pOut * (3.0 - 2.0 * pOut);
+                        brAlpha = (float) (activeBr.opacity * easeOut * ("fade".equals(bTr) || "dissolve".equals(bTr) ? easeIn : Math.min(1.0, easeIn * 1.45)));
+                        boolean isSp = "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
+                        if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) {
+                            brZoom = (float) (1.14 - 0.14 * easeIn);
+                            arTransZoom = (float) (1.0 + 0.14 * easeIn);
+                        } else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) {
+                            double mult = "whip-pan".equals(bTr) ? 2.3 : 2.0;
+                            brDx = (float) ((1.0 - easeIn) * mult);
+                            arTransDx = isSp ? brDx : (float) (brDx - mult);
+                        } else if ("slide-left".equals(bTr)) {
+                            brDx = (float) (-(1.0 - easeIn) * 2.0);
+                            arTransDx = isSp ? brDx : (float) (brDx + 2.0);
+                        } else if ("slide-up".equals(bTr)) {
+                            brDy = (float) (-(1.0 - easeIn) * 2.0);
+                            arTransDy = isSp ? brDy : (float) (brDy + 2.0);
+                        } else if ("slide-down".equals(bTr)) {
+                            brDy = (float) ((1.0 - easeIn) * 2.0);
+                            arTransDy = isSp ? brDy : (float) (brDy - 2.0);
+                        }
+                    }
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
-                        float[] arRect = "split-top".equals(lay) ? new float[]{-1f, -1f, 1f, 0f} : new float[]{-1f, 0f, 1f, 1f};
-                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w, h / 2, 0.14f, 0f, 0f, camSc, false);
+                        boolean arOnBottom = brDrivesSplit ? "split-top".equals(lay) : "split-bottom".equals(lay);
+                        float[] arRect = arOnBottom ? new float[]{-1f + arTransDx, -1f + arTransDy, 1f + arTransDx, 0f + arTransDy} : new float[]{-1f + arTransDx, 0f + arTransDy, 1f + arTransDx, 1f + arTransDy};
+                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w, h / 2, 0.14f, 0f, 0f, camSc * arTransZoom, false, 1f);
                         if (activeBr != null && brDec != null) {
-                            float[] brRect = "split-top".equals(lay) ? new float[]{-1f, 0f, 1f, 1f} : new float[]{-1f, -1f, 1f, 0f};
-                            drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2, 0.5f, 0f, 0f, 1.0f, false);
+                            float[] brRect = arOnBottom ? new float[]{-1f + brDx, 0f + brDy, 1f + brDx, 1f + brDy} : new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 0f + brDy};
+                            drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         }
                     } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
-                        float[] arRect = "split-left".equals(lay) ? new float[]{0f, -1f, 1f, 1f} : new float[]{-1f, -1f, 0f, 1f};
-                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w / 2, h, 0.14f, 0f, 0f, camSc, false);
+                        boolean arOnRight = brDrivesSplit ? "split-left".equals(lay) : "split-right".equals(lay);
+                        float[] arRect = arOnRight ? new float[]{0f + arTransDx, -1f + arTransDy, 1f + arTransDx, 1f + arTransDy} : new float[]{-1f + arTransDx, -1f + arTransDy, 0f + arTransDx, 1f + arTransDy};
+                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w / 2, h, 0.14f, 0f, 0f, camSc * arTransZoom, false, 1f);
                         if (activeBr != null && brDec != null) {
-                            float[] brRect = "split-left".equals(lay) ? new float[]{-1f, -1f, 0f, 1f} : new float[]{0f, -1f, 1f, 1f};
-                            drawOesQuad(progOes, fb, brDec, brRect, null, w / 2, h, 0.5f, 0f, 0f, 1.0f, false);
+                            float[] brRect = arOnRight ? new float[]{-1f + brDx, -1f + brDy, 0f + brDx, 1f + brDy} : new float[]{0f + brDx, -1f + brDy, 1f + brDx, 1f + brDy};
+                            drawOesQuad(progOes, fb, brDec, brRect, null, w / 2, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         }
                     } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
-                        drawOesQuad(progOes, fb, brDec, new float[]{-1f, -1f, 1f, 1f}, null, w, h, 0.5f, 0f, 0f, 1.0f, false);
+                        if (brAlpha < 0.995f || Math.abs(brDx) > 0.005f || Math.abs(brDy) > 0.005f) {
+                            float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
+                            float[] movedAr = new float[]{baseAr[0] + arTransDx, baseAr[1] + arTransDy, baseAr[2] + arTransDx, baseAr[3] + arTransDy};
+                            drawOesQuad(progOes, fb, arDec, movedAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arTransZoom, false, 1f);
+                        }
+                        drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, null, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         drawArPipAfterOv = true;
                     } else if ("pip-aroll".equals(ovArLay)) {
                         drawArPipAfterOv = true;
                     } else {
-                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false);
+                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                     }
 
                     if (activeOv != null && !loadedOvPath.isEmpty()) {
@@ -571,7 +621,7 @@ public class GpuExportPlugin extends Plugin {
                         float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
                         float bwRaw = activeClip != null ? (float) activeClip.pipBorderWidth : 2.5f;
                         float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
-                        drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, activeClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true);
+                        drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, activeClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, 1f);
                     }
 
                     if (topProgBar && totalFrames > 1) {
@@ -712,7 +762,7 @@ public class GpuExportPlugin extends Plugin {
         }
     }
 
-    private void drawOesQuad(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH, float yBias, float cornerPx, float borderPx, float camSc, boolean isPip) {
+    private void drawOesQuad(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH, float yBias, float cornerPx, float borderPx, float camSc, boolean isPip, float extraOpacity) {
         GLES20.glUseProgram(prog);
         fb.position(0);
         int aPos = GLES20.glGetAttribLocation(prog, "aPos");
@@ -727,7 +777,7 @@ public class GpuExportPlugin extends Plugin {
         float dRatio = (float) boxW / Math.max(1, boxH);
         float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
         float xBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerX)) : 0.5f;
-        float effYBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerY)) : yBias;
+        float effYBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerY)) : (1.0f - yBias);
         if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xBias; }
         else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * effYBias; }
         float sc = isPip
@@ -758,7 +808,7 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSat"), clip != null ? (float) clip.sat : 1f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uGray"), clip != null ? (float) clip.gray : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uWarm"), clip != null ? (float) clip.warm : 0f);
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uOpacity"), clip != null ? (float) clip.opacity : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uOpacity"), (clip != null ? (float) clip.opacity : 1f) * extraOpacity);
         GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uBoxPx"), (float) Math.max(2, boxW), (float) Math.max(2, boxH));
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uCornerPx"), cornerPx);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uBorderPx"), borderPx);
@@ -845,22 +895,28 @@ public class GpuExportPlugin extends Plugin {
             if (t >= c.start && t <= c.end) {
                 double dur = Math.max(0.05, c.end - c.start);
                 double p = Math.max(0.0, Math.min(1.0, (t - c.start) / dur));
+                double smoothP = p * p * (3.0 - 2.0 * p);
                 double maxSc = Math.max(1.0, Math.min(1.35, c.intensity));
+                if ("static".equals(c.effect)) return 1.0f;
                 if ("punch-in".equals(c.effect)) {
-                    double ease = Math.min(1.0, (t - c.start) / 0.16);
-                    return (float) (1.0 + (maxSc - 1.0) * (1.0 - Math.pow(1.0 - ease, 3)));
+                    double inT = Math.min(0.38, dur * 0.45);
+                    double ease = inT > 0.0 ? Math.min(1.0, (t - c.start) / inT) : 1.0;
+                    double tailT = Math.min(0.24, dur * 0.25);
+                    double rem = Math.max(0.0, c.end - t);
+                    double tail = (tailT > 0.0 && rem < tailT) ? (rem / tailT) * (rem / tailT) * (3.0 - 2.0 * (rem / tailT)) : 1.0;
+                    return (float) (1.0 + (maxSc - 1.0) * (1.0 - Math.pow(1.0 - ease, 4)) * tail);
                 }
                 if ("punch-out".equals(c.effect)) {
                     double outSc = maxSc > 1.02 ? maxSc : 1.12;
-                    double ease = Math.min(1.0, (t - c.start) / 0.20);
-                    return (float) (outSc - (outSc - 1.0) * (1.0 - Math.pow(1.0 - ease, 3)));
+                    double inT = Math.min(0.42, dur * 0.55);
+                    double ease = inT > 0.0 ? Math.min(1.0, (t - c.start) / inT) : 1.0;
+                    return (float) (outSc - (outSc - 1.0) * (1.0 - Math.pow(1.0 - ease, 4)));
                 }
                 if ("pull-out".equals(c.effect) || "zoom-out".equals(c.effect)) {
                     double outSc = maxSc > 1.02 ? maxSc : 1.12;
-                    return (float) (outSc - (outSc - 1.0) * p);
+                    return (float) (outSc - (outSc - 1.0) * smoothP);
                 }
-                if ("static".equals(c.effect)) return 1.0f;
-                return (float) (1.0 + (maxSc - 1.0) * p);
+                return (float) (1.0 + (maxSc - 1.0) * smoothP);
             }
         }
         return 1.0f;
@@ -889,6 +945,7 @@ public class GpuExportPlugin extends Plugin {
             b.start = o.optDouble("start", 0); b.end = o.optDouble("end", 0);
             b.speed = o.optDouble("speed", 1); b.inPoint = o.optDouble("inPoint", 0);
             b.path = o.optString("path", ""); b.layout = o.optString("layout", "fullscreen");
+            b.transition = o.optString("transition", "fade"); b.opacity = o.optDouble("opacity", 1.0);
             out.add(b);
         }
         return out;
@@ -925,4 +982,79 @@ public class GpuExportPlugin extends Plugin {
         for (BrollVidSeg b : list) if (t >= b.start && t <= b.end) return b;
         return null;
     }
+
+    @PluginMethod
+    public void saveToGallery(PluginCall call) {
+        String rawSrc = call.getString("srcPath");
+        String reqName = call.getString("fileName", "executor_" + System.currentTimeMillis() + ".mp4");
+        if (rawSrc == null || rawSrc.isEmpty()) {
+            call.reject("Missing srcPath");
+            return;
+        }
+        final String safeName = reqName.replaceAll("[^a-zA-Z0-9._-]", "_");
+        exec.execute(() -> {
+            try {
+                String cleanPath = rawSrc.startsWith("file://") ? Uri.parse(rawSrc).getPath() : rawSrc;
+                File srcFile = new File(cleanPath);
+                if (!srcFile.exists() || srcFile.length() == 0) {
+                    call.reject("Export file missing or empty");
+                    return;
+                }
+                android.content.Context ctx = getContext();
+                String displayPath = "Movies/ExecutorPro/" + safeName;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentResolver resolver = ctx.getContentResolver();
+                    long nowMs = System.currentTimeMillis();
+                    long nowSec = nowMs / 1000L;
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Video.Media.DISPLAY_NAME, safeName);
+                    cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+                    cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ExecutorPro");
+                    cv.put(MediaStore.Video.Media.DATE_ADDED, nowSec);
+                    cv.put(MediaStore.Video.Media.DATE_MODIFIED, nowSec);
+                    cv.put(MediaStore.Video.Media.DATE_TAKEN, nowMs);
+                    cv.put(MediaStore.Video.Media.IS_PENDING, 1);
+                    Uri col = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                    Uri itemUri = resolver.insert(col, cv);
+                    if (itemUri == null) throw new RuntimeException("MediaStore insert returned null");
+                    try (InputStream in = new FileInputStream(srcFile);
+                         OutputStream out = resolver.openOutputStream(itemUri)) {
+                        if (out == null) throw new RuntimeException("Unable to open MediaStore OutputStream");
+                        byte[] buf = new byte[262144];
+                        int n;
+                        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                        out.flush();
+                    }
+                    ContentValues doneCv = new ContentValues();
+                    doneCv.put(MediaStore.Video.Media.IS_PENDING, 0);
+                    resolver.update(itemUri, doneCv, null, null);
+                    JSObject ret = new JSObject();
+                    ret.put("saved", true);
+                    ret.put("uri", itemUri.toString());
+                    ret.put("displayPath", displayPath);
+                    call.resolve(ret);
+                } else {
+                    File moviesDir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "ExecutorPro");
+                    if (!moviesDir.exists()) moviesDir.mkdirs();
+                    File dest = new File(moviesDir, safeName);
+                    try (InputStream in = new FileInputStream(srcFile);
+                         OutputStream out = new FileOutputStream(dest)) {
+                        byte[] buf = new byte[262144];
+                        int n;
+                        while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                        out.flush();
+                    }
+                    MediaScannerConnection.scanFile(ctx, new String[]{ dest.getAbsolutePath() }, new String[]{ "video/mp4" }, null);
+                    JSObject ret = new JSObject();
+                    ret.put("saved", true);
+                    ret.put("uri", Uri.fromFile(dest).toString());
+                    ret.put("displayPath", displayPath);
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                call.reject("saveToGallery failed: " + e.getMessage());
+            }
+        });
+    }
+
 }
