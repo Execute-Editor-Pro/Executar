@@ -1601,8 +1601,8 @@
         <div class="pro-section-lbl">Export Quality</div>
         <div class="row-sub" id="gpuPluginStatusLbl" style="margin-bottom:4px;">Checking GPU Plugin...</div>
         <div class="form-grid">
-          <div class="form-field"><label>Resolution</label><select class="form-sel" id="exportResSel"><option value="720" selected>720p Fast (Best Mobile)</option><option value="1080">1080p Full HD</option></select></div>
-          <div class="form-field"><label>Frame Rate</label><select class="form-sel" id="exportFpsSel"><option value="24" selected>24 FPS (Fast &amp; Smooth)</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></div>
+          <div class="form-field"><label>Resolution</label><select class="form-sel" id="exportResSel"><option value="720">720p Fast</option><option value="1080" selected>1080p Full HD (Default)</option></select></div>
+          <div class="form-field"><label>Frame Rate</label><select class="form-sel" id="exportFpsSel"><option value="24">24 FPS (Fast)</option><option value="30" selected>30 FPS (Smooth Default)</option><option value="60">60 FPS</option></select></div>
         </div>
       </div>
     </div>
@@ -3047,7 +3047,7 @@ ${styleCnt > 1 ? `{
             socialYt: state.socialYt,
             capHighlight: state.capHighlight,
             previewRatio: $("previewRatioSel") ? $("previewRatioSel").value : "auto",
-            exportRes: exportResSel ? exportResSel.value : "720",
+            exportRes: exportResSel ? exportResSel.value : "1080",
             exportFps: exportFpsSel ? exportFpsSel.value : "24",
             colorGrade: state.colorGrade,
             clrBright: state.clrBright,
@@ -5985,7 +5985,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <div class="cc-set-pane" id="arP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edArFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edArRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
                 <div class="cc-set-pane" id="arP_pos"><div class="form-field full" style="margin-bottom:4px;"><label>A-Roll Layout</label><select class="form-sel" id="edArLay"><option value="auto" ${!item.layout||item.layout==="auto"?"selected":""}>Auto (Follow B-Roll)</option><option value="fullscreen" ${item.layout==="fullscreen"?"selected":""}>Fullscreen</option><option value="pip" ${item.layout==="pip"?"selected":""}>PIP (Rect)</option><option value="pip-circle" ${item.layout==="pip-circle"?"selected":""}>PIP (Circle)</option><option value="overlay" ${item.layout==="overlay"?"selected":""}>Overlay (Floating / Pill)</option><option value="split-top" ${item.layout==="split-top"?"selected":""}>Split Top</option><option value="split-bottom" ${item.layout==="split-bottom"?"selected":""}>Split Bottom</option><option value="split-left" ${item.layout==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.layout==="split-right"?"selected":""}>Split Right</option></select></div><div id="arPipOpts" style="display:${(item.layout==="pip"||item.layout==="pip-circle"||state.brollCues.some(bc=>resolveMediaForCue(bc)&&bc.start<=item.end&&bc.end>=item.start&&((bc.layout==="pip"||bc.layout==="pip-circle")||((bc.layout||"fullscreen")==="fullscreen"&&bc.mediaType!=="png"))))?"block":"none"};margin:4px 0 6px;padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">PIP Style (Selected A-Roll)</div><div class="form-grid"><div class="form-field"><label>PIP Size (<span id="edArPipSzLbl">${Number(item.pipBoxScale || 1).toFixed(2)}</span>x)</label><input id="edArPipSz" type="range" min="0.55" max="1.75" step="0.05" value="${Number(item.pipBoxScale || 1)}" /></div><div class="form-field"><label>PIP Zoom (<span id="edArPipZmLbl">${Number(item.pipInnerZoom || 1).toFixed(2)}</span>x)</label><input id="edArPipZm" type="range" min="1.0" max="2.5" step="0.05" value="${Number(item.pipInnerZoom || 1)}" /></div><div class="form-field"><label>Border Color</label><input class="form-inp" id="edArPipClr" type="color" value="${item.pipBorderColor || state.pipBorderColor || "#ffffff"}" /></div><div class="form-field"><label>Border Size (<span id="edArPipWLbl">${Number(item.pipBorderWidth != null ? item.pipBorderWidth : (state.pipBorderWidth ?? 2.5))}</span>px)</label><input id="edArPipW" type="range" min="0" max="10" step="0.5" value="${Number(item.pipBorderWidth != null ? item.pipBorderWidth : (state.pipBorderWidth ?? 2.5))}" /></div><div class="form-field"><label>Inner X (<span id="edArPipInXLbl">${Math.round((typeof item.pipInnerX==="number"?item.pipInnerX:0.5)*100)}</span>%)</label><input id="edArPipInX" type="range" min="0" max="1" step="0.02" data-def="0.5" value="${typeof item.pipInnerX==="number"?item.pipInnerX:0.5}" /></div><div class="form-field"><label>Inner Y (<span id="edArPipInYLbl">${Math.round((typeof item.pipInnerY==="number"?item.pipInnerY:0.12)*100)}</span>%)</label><input id="edArPipInY" type="range" min="0" max="1" step="0.02" data-def="0.12" value="${typeof item.pipInnerY==="number"?item.pipInnerY:0.12}" /></div></div></div><div class="form-grid"><div class="form-field full"><label>X Position (<span id="edArPosXLbl">${Math.round(initArX*100)}</span>%)</label><input id="edArPosX" type="range" min="-50" max="150" step="1" data-def="${Math.round((isArPipMode?defPipX0:0.5)*100)}" value="${Math.round(initArX*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edArPosYLbl">${Math.round(initArY*100)}</span>%)</label><input id="edArPosY" type="range" min="-50" max="150" step="1" data-def="${Math.round((isArPipMode?defPipY0:0.5)*100)}" value="${Math.round(initArY*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edArMoveL" type="button">←</button><button class="pos-nudge-btn" id="edArMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edArMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edArMoveR" type="button">→</button><button class="pos-nudge-btn" id="edArMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
                 <div class="cc-set-pane" id="arP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
-                <div class="cc-set-pane" id="arP_clr"><div class="form-grid"><div class="form-field full"><label>Clip LUT</label><select class="form-sel" id="edArLut"><option value="">Use A-Roll Default</option><option value="none" ${item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edArBrLbl">${Number(item.clrBright ?? state.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edArBr" type="range" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? state.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edArCtLbl">${Number(item.clrContrast ?? state.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edArCt" type="range" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? state.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edArSatLbl">${Number(item.clrSat ?? state.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edArSat" type="range" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? state.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edArWrmLbl">${Number(item.clrWarm ?? state.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edArWrm" type="range" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? state.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Vignette (<span id="edArVigLbl">${Number(state.vignette || 0).toFixed(2)}</span>)</label><input id="edArVig" type="range" min="0" max="0.7" step="0.05" value="${Number(state.vignette || 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="arP_clr"><div class="form-grid"><div class="form-field full"><label>Clip LUT</label><select class="form-sel" id="edArLut"><option value="">Use A-Roll Default</option><option value="none" ${item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edArBrLbl">${Number(item.clrBright ?? state.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edArBr" type="range" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? state.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edArCtLbl">${Number(item.clrContrast ?? state.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edArCt" type="range" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? state.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edArSatLbl">${Number(item.clrSat ?? state.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edArSat" type="range" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? state.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edArWrmLbl">${Number(item.clrWarm ?? state.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edArWrm" type="range" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? state.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Vignette (<span id="edArVigLbl">${Number(state.vignette || 0).toFixed(2)}</span>)</label><input id="edArVig" type="range" min="0" max="0.7" step="0.05" value="${Number(state.vignette || 0)}" /></div><div class="form-field full"><button class="btn btn-accent" id="edArClrApplyTrackBtn" type="button" style="width:100%;">🎨 Apply Color Grade to All A-Roll Clips</button></div></div></div>
               </div>
               <div class="cue-editor-row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
                 <button class="btn" id="edArMute" type="button">${aVol === 0 ? "🔊 Unmute" : "🔇 Mute"}</button>
@@ -6071,6 +6071,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edArSat")) $("edArSat").oninput = (e) => { item.clrSat = parseFloat(e.target.value); if ($("edArSatLbl")) $("edArSatLbl").textContent = item.clrSat.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edArWrm")) $("edArWrm").oninput = (e) => { item.clrWarm = parseFloat(e.target.value) || 0; if ($("edArWrmLbl")) $("edArWrmLbl").textContent = item.clrWarm.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edArVig")) $("edArVig").oninput = (e) => { state.vignette = parseFloat(e.target.value) || 0; if ($("edArVigLbl")) $("edArVigLbl").textContent = state.vignette.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArClrApplyTrackBtn")) $("edArClrApplyTrackBtn").onclick = () => {
+              pushHistory();
+              const clrKeys = ["colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm"];
+              state.arollClips.forEach((c) => {
+                clrKeys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; else delete c[k]; });
+              });
+              if (item.colorGrade !== undefined) {
+                state.colorGrade = item.colorGrade || "none";
+                if (colorGradeSelect) colorGradeSelect.value = state.colorGrade;
+              }
+              if (item.clrBright !== undefined) state.clrBright = item.clrBright;
+              if (item.clrContrast !== undefined) state.clrContrast = item.clrContrast;
+              if (item.clrSat !== undefined) state.clrSat = item.clrSat;
+              if (item.clrWarm !== undefined) state.clrWarm = item.clrWarm;
+              refreshAll();
+              showToast(`Color grade applied to all ${state.arollClips.length} A-Roll clips ✓`);
+            };
           } else if (kind === "sfx") {
             targetHost.innerHTML = `
               <div class="cue-editor-row">
@@ -6492,7 +6509,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               pushHistory();
               let count = 0;
               if (kind === "aroll") {
-                const keys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "xPct", "yPct"];
+                const keys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "xPct", "yPct", "manualPos", "pipX", "pipY"];
                 state.arollClips.forEach((c) => {
                   keys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; else delete c[k]; });
                   count++;
@@ -9581,7 +9598,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             else if (selRatio === "16:9") { targetW = 1920; targetH = 1080; }
             else if (selRatio === "1:1") { targetW = 1080; targetH = 1080; }
             else if (selRatio === "4:5") { targetW = 1080; targetH = 1350; }
-            const maxRes = parseInt(exportResSel && exportResSel.value, 10) || 720;
+            const maxRes = parseInt(exportResSel && exportResSel.value, 10) || 1080;
             const scaleCap = Math.min(1, maxRes / Math.min(targetW, targetH));
             const w = Math.max(16, (Math.round(targetW * scaleCap)) & ~15);
             const h = Math.max(16, (Math.round(targetH * scaleCap)) & ~15);
@@ -9680,7 +9697,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               mixedAudioBuf = await off.startRendering();
             }
 
-            const fps = parseInt(exportFpsSel && exportFpsSel.value, 10) || 24;
+            const fps = parseInt(exportFpsSel && exportFpsSel.value, 10) || 30;
             const pixels = w * h;
             const bitrate = pixels >= 1920 * 1080 ? 12000000 : pixels >= 1280 * 720 ? 7500000 : 4500000;
 
@@ -9744,16 +9761,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
-                    for (let dt = 0.04; dt <= 0.42; dt += 0.04) addPt(bs + dt);
-                    for (let dt = 0.04; dt <= 0.26; dt += 0.04) addPt(be - dt);
+                    for (let dt = 0.033; dt <= 0.43; dt += 0.033) addPt(bs + dt);
+                    for (let dt = 0.033; dt <= 0.27; dt += 0.033) addPt(be - dt);
                   }
                 }
               });
               state.popupCues.forEach((p) => {
                 const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
                 addPt(ps); addPt(pe);
-                for (let dt = 0.04; dt <= 0.34; dt += 0.04) addPt(ps + dt);
-                for (let dt = 0.04; dt <= 0.20; dt += 0.04) addPt(pe - dt);
+                for (let dt = 0.033; dt <= 0.34; dt += 0.033) addPt(ps + dt);
+                for (let dt = 0.033; dt <= 0.21; dt += 0.033) addPt(pe - dt);
                 if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
                   addPt(ps + 0.34); addPt(ps + 0.44);
                 }
@@ -9784,7 +9801,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
                 const s = pts[si], e = pts[si + 1];
-                if (e - s < 0.02) continue;
+                if (e - s < 0.015) continue;
                 const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
                 const activeImgs = state.brollCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
