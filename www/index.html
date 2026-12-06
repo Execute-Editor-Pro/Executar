@@ -1529,7 +1529,7 @@
           <div class="win-title">Phone Projects <span class="win-tag">Local Storage</span></div>
           <button class="btn" data-close-win="winProjects" type="button">✕</button>
         </div>
-        <div class="row-sub" id="projStoragePathLbl">Saved in: Documents/ExecutorPro/Projects/</div>
+        <div class="row-sub" id="projStoragePathLbl">Saved in: App Local Storage (Export saves to Documents/ExecutorPro/)</div>
         <div style="display:flex;gap:6px;align-items:center;">
           <input class="form-inp" id="newProjNameInp" placeholder="New project name..." style="flex:1;" />
           <button class="btn btn-accent" id="createNewProjBtn" type="button">+ New Project</button>
@@ -2336,7 +2336,7 @@ ${styleCnt > 1 ? `{
           if (isCapNative()) {
             const fs = window.Capacitor.Plugins.Filesystem;
             try {
-              await fs.stat({ path: `ExecutorPro/Projects/${newPid}/project.json`, directory: "DOCUMENTS" });
+              await fs.stat({ path: `ExecutorPro/Projects/${newPid}/project.json`, directory: "DATA" });
               newPid = `${newPid}_${Date.now().toString(36).slice(-4)}`;
             } catch {}
           } else {
@@ -2417,12 +2417,12 @@ ${styleCnt > 1 ? `{
         brollInput.addEventListener("change", () => {
           const files = Array.from(brollInput.files || []);
           files.forEach((f) => {
-            if (state.brollFiles.some((ex) => ex.name === f.name && ex.blob && ex.blob.size === f.size)) return;
+            if (state.brollFiles.some((ex) => ex.name === f.name && ((ex.blob && ex.blob.size === f.size) || ex.size === f.size))) return;
             const url = URL.createObjectURL(f);
             const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name);
             if (isImg) {
               const img = new Image();
-              const entry = { id: makeUid(), name: f.name, url, blob: f, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: false };
+              const entry = { id: makeUid(), name: f.name, size: f.size, url, blob: f, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: false };
               img.onload = () => {
                 try {
                   const ac = document.createElement("canvas");
@@ -2455,7 +2455,7 @@ ${styleCnt > 1 ? `{
             } else {
               const v = document.createElement("video");
               v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = url;
-              state.brollFiles.push({ id: makeUid(), name: f.name, url, blob: f, isImage: false, videoEl: v, imgEl: null });
+              state.brollFiles.push({ id: makeUid(), name: f.name, size: f.size, url, blob: f, isImage: false, videoEl: v, imgEl: null });
             }
           });
           brollInput.value = "";
@@ -2872,14 +2872,13 @@ ${styleCnt > 1 ? `{
         async function writeNativeDocFile(relPath, blobOrText, isText = false) {
           if (!isCapNative()) return null;
           const fs = window.Capacitor.Plugins.Filesystem;
-          try { await fs.requestPermissions(); } catch {}
           if (isText) {
-            await fs.writeFile({ path: relPath, data: String(blobOrText), directory: "DOCUMENTS", encoding: "utf8", recursive: true });
+            await fs.writeFile({ path: relPath, data: String(blobOrText), directory: "DATA", encoding: "utf8", recursive: true });
           } else {
             const b64 = await blobToBase64(blobOrText);
-            await fs.writeFile({ path: relPath, data: b64, directory: "DOCUMENTS", recursive: true });
+            await fs.writeFile({ path: relPath, data: b64, directory: "DATA", recursive: true });
           }
-          const uriRes = await fs.getUri({ path: relPath, directory: "DOCUMENTS" });
+          const uriRes = await fs.getUri({ path: relPath, directory: "DATA" });
           const uri = uriRes && uriRes.uri ? uriRes.uri : "";
           const webUrl = uri && window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(uri) : "";
           return { uri, webUrl, relPath };
@@ -2887,15 +2886,16 @@ ${styleCnt > 1 ? `{
         async function resolveNativeDocUrl(relPath) {
           if (!isCapNative() || !relPath) return null;
           const fs = window.Capacitor.Plugins.Filesystem;
-          try {
-            await fs.stat({ path: relPath, directory: "DOCUMENTS" });
-            const uriRes = await fs.getUri({ path: relPath, directory: "DOCUMENTS" });
-            const uri = uriRes && uriRes.uri ? uriRes.uri : "";
-            const webUrl = uri && window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(uri) : "";
-            return { uri, webUrl };
-          } catch {
-            return null;
+          for (const dir of ["DATA", "DOCUMENTS"]) {
+            try {
+              await fs.stat({ path: relPath, directory: dir });
+              const uriRes = await fs.getUri({ path: relPath, directory: dir });
+              const uri = uriRes && uriRes.uri ? uriRes.uri : "";
+              const webUrl = uri && window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(uri) : "";
+              return { uri, webUrl };
+            } catch {}
           }
+          return null;
         }
 
         async function saveBrollFilesToDB() {
@@ -2920,7 +2920,7 @@ ${styleCnt > 1 ? `{
             const ext = (file.name && file.name.includes(".")) ? safeFsName(file.name.split(".").pop(), "mp4") : "mp4";
             const rel = `ExecutorPro/Projects/${state.projectId}/aroll_main.${ext}`;
             if (state.arollRelPath && state.arollRelPath !== rel) {
-              await window.Capacitor.Plugins.Filesystem.deleteFile({ path: state.arollRelPath, directory: "DOCUMENTS" }).catch(() => {});
+              await window.Capacitor.Plugins.Filesystem.deleteFile({ path: state.arollRelPath, directory: "DATA" }).catch(() => {});
             }
             const res = await writeNativeDocFile(rel, file, false);
             if (res && res.uri) {
@@ -3016,7 +3016,7 @@ ${styleCnt > 1 ? `{
             clrWarm: state.clrWarm,
             pipBorderColor: state.pipBorderColor,
             pipBorderWidth: state.pipBorderWidth,
-            expectedMedia: state.brollFiles.map((f) => ({ id: f.id, assignedCueId: f.assignedCueId || null, name: f.name, isImage: Boolean(f.isImage), hasAlpha: Boolean(f.hasAlpha), nativeRelPath: f.nativeRelPath || "" })),
+            expectedMedia: state.brollFiles.map((f) => ({ id: f.id, assignedCueId: f.assignedCueId || null, name: f.name, size: f.size || (f.blob ? f.blob.size : 0), isImage: Boolean(f.isImage), hasAlpha: Boolean(f.hasAlpha), nativeRelPath: f.nativeRelPath || "" })),
             savedAt: Date.now(),
           };
         }
@@ -3067,11 +3067,11 @@ ${styleCnt > 1 ? `{
           let targetPid = safeFsName(cleanName, oldPid);
           if (targetPid !== oldPid) {
             try {
-              await fs.stat({ path: `ExecutorPro/Projects/${targetPid}/project.json`, directory: "DOCUMENTS" });
+              await fs.stat({ path: `ExecutorPro/Projects/${targetPid}/project.json`, directory: "DATA" });
               targetPid = `${targetPid}_${Date.now().toString(36).slice(-4)}`;
             } catch {}
           }
-          const pjRes = await fs.readFile({ path: `ExecutorPro/Projects/${oldPid}/project.json`, directory: "DOCUMENTS", encoding: "utf8" });
+          const pjRes = await fs.readFile({ path: `ExecutorPro/Projects/${oldPid}/project.json`, directory: "DATA", encoding: "utf8" });
           const data = JSON.parse(pjRes.data);
           const oldPrefix = `ExecutorPro/Projects/${oldPid}/`;
           const newPrefix = `ExecutorPro/Projects/${targetPid}/`;
@@ -3079,8 +3079,8 @@ ${styleCnt > 1 ? `{
             await fs.rename({
               from: `ExecutorPro/Projects/${oldPid}`,
               to: `ExecutorPro/Projects/${targetPid}`,
-              directory: "DOCUMENTS",
-              toDirectory: "DOCUMENTS"
+              directory: "DATA",
+              toDirectory: "DATA"
             });
           }
           data.projectId = targetPid;
@@ -3210,13 +3210,13 @@ ${styleCnt > 1 ? `{
                 if (!brRes || !brRes.webUrl) continue;
                 if (em.isImage) {
                   const img = new Image();
-                  const entry = { id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: Boolean(em.hasAlpha) };
+                  const entry = { id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, size: em.size || 0, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: true, imgEl: img, bitmap: null, videoEl: null, hasAlpha: Boolean(em.hasAlpha) };
                   img.src = brRes.webUrl;
                   state.brollFiles.push(entry);
                 } else {
                   const v = document.createElement("video");
                   v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata"; v.src = brRes.webUrl;
-                  state.brollFiles.push({ id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: false, videoEl: v, imgEl: null });
+                  state.brollFiles.push({ id: em.id, assignedCueId: em.assignedCueId || null, name: em.name, size: em.size || 0, url: brRes.webUrl, nativeRelPath: em.nativeRelPath, nativeUri: brRes.uri, isImage: false, videoEl: v, imgEl: null });
                 }
               }
               brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
@@ -3253,15 +3253,15 @@ ${styleCnt > 1 ? `{
           box.innerHTML = '<div class="row-sub">Scanning phone storage...</div>';
           const fs = window.Capacitor.Plugins.Filesystem;
           try {
-            await fs.mkdir({ path: "ExecutorPro/Projects", directory: "DOCUMENTS", recursive: true }).catch(() => {});
-            const dir = await fs.readdir({ path: "ExecutorPro/Projects", directory: "DOCUMENTS" });
+            await fs.mkdir({ path: "ExecutorPro/Projects", directory: "DATA", recursive: true }).catch(() => {});
+            const dir = await fs.readdir({ path: "ExecutorPro/Projects", directory: "DATA" });
             const files = (dir && dir.files) || [];
             const projs = [];
             for (const entry of files) {
               const pid = typeof entry === "string" ? entry : entry.name;
               if (!pid) continue;
               try {
-                const pj = await fs.readFile({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DOCUMENTS", encoding: "utf8" });
+                const pj = await fs.readFile({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DATA", encoding: "utf8" });
                 const data = JSON.parse(pj.data);
                 projs.push({ pid, data });
               } catch {}
@@ -3309,7 +3309,7 @@ ${styleCnt > 1 ? `{
               delB.type = "button"; delB.className = "btn btn-danger-soft"; delB.textContent = "🗑";
               delB.onclick = async () => {
                 if (!confirm(`Delete project "${data.projectName || pid}" from phone storage?`)) return;
-                await fs.rmdir({ path: `ExecutorPro/Projects/${pid}`, directory: "DOCUMENTS", recursive: true }).catch(() => {});
+                await fs.rmdir({ path: `ExecutorPro/Projects/${pid}`, directory: "DATA", recursive: true }).catch(() => {});
                 if (isCur) {
                   state.projectId = "proj_" + Date.now().toString(36);
                   localStorage.setItem("executorActiveProjectId", state.projectId);
@@ -3341,7 +3341,7 @@ ${styleCnt > 1 ? `{
             let pid = safeFsName(nm, "proj");
             if (isCapNative()) {
               try {
-                await window.Capacitor.Plugins.Filesystem.stat({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DOCUMENTS" });
+                await window.Capacitor.Plugins.Filesystem.stat({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DATA" });
                 pid = `${pid}_${Date.now().toString(36).slice(-4)}`;
               } catch {}
             }
@@ -3362,7 +3362,7 @@ ${styleCnt > 1 ? `{
             const pid = localStorage.getItem("executorActiveProjectId");
             if (pid) {
               const fs = window.Capacitor.Plugins.Filesystem;
-              const pj = await fs.readFile({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DOCUMENTS", encoding: "utf8" });
+              const pj = await fs.readFile({ path: `ExecutorPro/Projects/${pid}/project.json`, directory: "DATA", encoding: "utf8" });
               const parsed = JSON.parse(pj.data);
               if (parsed && typeof parsed === "object") {
                 await applyLoadedProjectData(parsed);
@@ -5740,7 +5740,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (prev && prev.url && prev.url.startsWith("blob:")) { try { URL.revokeObjectURL(prev.url); } catch {} }
               if (prev && prev.bitmap && typeof prev.bitmap.close === "function") { try { prev.bitmap.close(); } catch {} }
               if (prev && prev.nativeRelPath && isCapNative()) {
-                window.Capacitor.Plugins.Filesystem.deleteFile({ path: prev.nativeRelPath, directory: "DOCUMENTS" }).catch(() => {});
+                window.Capacitor.Plugins.Filesystem.deleteFile({ path: prev.nativeRelPath, directory: "DATA" }).catch(() => {});
               }
               state.brollFiles[oldIdx] = entry;
               cue.brollIndex = oldIdx + 1;
@@ -9838,8 +9838,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   showToast(`GPU Export saved to Documents/${outRel} ✓`);
                 }
               } catch (gpuErr) {
-                console.warn("GpuExport fallback to WebCodecs:", gpuErr);
-                showToast("GPU fallback: " + (gpuErr && gpuErr.message ? gpuErr.message : gpuErr));
+                const gMsg = gpuErr && gpuErr.message ? gpuErr.message : String(gpuErr);
+                console.warn("GpuExport fallback to WebCodecs:", gMsg);
+                exportStatus.textContent = "GPU Fallback: " + gMsg;
+                showToast("GPU Fallback: " + gMsg);
+                await new Promise((r) => setTimeout(r, 1500));
               } finally {
                 if (progListener && progListener.remove) { try { await progListener.remove(); } catch {} }
               }
