@@ -282,6 +282,7 @@ public class GpuExportPlugin extends Plugin {
         String clipsJson = call.getString("clipsJson", "[]");
         String overlaysJson = call.getString("overlaysJson", "[]");
         String brollVidsJson = call.getString("brollVidsJson", "[]");
+        boolean topProgBar = call.getBoolean("topProgBar", false);
 
         if (arollPath == null || outPath == null) {
             call.reject("Missing arollPath or outPath");
@@ -512,6 +513,19 @@ public class GpuExportPlugin extends Plugin {
                     }
                     if (drawArPipAfterOv) {
                         drawOesQuad(progOes, fb, arDec, new float[]{0.38f, 0.35f, 0.92f, 0.90f}, activeClip, (int)(w * 0.27), (int)(h * 0.27));
+                    }
+
+                    if (topProgBar && totalFrames > 1) {
+                        int barH = Math.max(4, h / 220);
+                        int barW = Math.max(2, (int) Math.round(w * ((fIdx + 1) / (double) totalFrames)));
+                        GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+                        GLES20.glScissor(0, h - barH, w, barH);
+                        GLES20.glClearColor(1f, 1f, 1f, 0.18f);
+                        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+                        GLES20.glScissor(0, h - barH, barW, barH);
+                        GLES20.glClearColor(0.13f, 0.95f, 1f, 1f);
+                        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+                        GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
                     }
 
                     EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, fIdx * frameDurNs);
