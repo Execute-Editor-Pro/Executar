@@ -9663,9 +9663,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const wCnt = (c.words || []).length;
                 for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
               });
-              if (state.topProgBar) {
-                for (let pt = 0; pt < outDur; pt += 0.5) addPt(pt);
-              }
+              // topProgBar is rendered natively on GPU (zero PNG overhead)
               const pts = [...ptsSet].sort((a, b) => a - b);
               const ovCvs = document.createElement("canvas");
               ovCvs.width = w; ovCvs.height = h;
@@ -9680,6 +9678,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 }
                 return keptClips[keptClips.length - 1].end - 0.005;
               };
+              const savedTopBar = state.topProgBar;
+              state.topProgBar = false;
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
                 const s = pts[si], e = pts[si + 1];
@@ -9688,16 +9688,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const activeImgs = state.brollCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
-                if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !state.topProgBar && !(state.socialIg || state.socialFb || state.socialYt)) continue;
+                if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
+                exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
                 ovCtx.clearRect(0, 0, w, h);
                 activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
                 drawPopups(ovCtx, 0, 0, w, h, midSrcT);
                 drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
-                const ovBlob = await new Promise((res) => ovCvs.toBlob(res, "image/png"));
-                if (ovBlob) {
+                const dataUrl = ovCvs.toDataURL("image/png");
+                const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+                if (ovB64) {
                   const ovName = `gpu_ov_${si}.png`;
-                  await gpuFs.writeFile({ path: ovName, data: await blobToBase64(ovBlob), directory: "CACHE" });
+                  await gpuFs.writeFile({ path: ovName, data: ovB64, directory: "CACHE" });
                   const ou = await gpuFs.getUri({ path: ovName, directory: "CACHE" });
                   const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
                   const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
@@ -9705,6 +9707,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout });
                 }
               }
+              state.topProgBar = savedTopBar;
 
               const brollVidsList = [];
               for (const bc of state.brollCues) {
@@ -9759,14 +9762,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const outNativePath = toFsPath(cacheOutUriRes.uri);
 
               exportStatus.textContent = "Phone GPU Rendering (0%)...";
-              progListener = await gpuPlug.addListener("exportProgress", (ev) => {
-                if (ev && typeof ev.pct === "number") {
-                  exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
-                  exportStatus.textContent = `Phone GPU Rendering ${ev.pct}% (${ev.frame}/${ev.total})...`;
-                }
-              });
+              try {
+                Promise.resolve(gpuPlug.addListener("exportProgress", (ev) => {
+                  if (ev && typeof ev.pct === "number") {
+                    exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
+                    exportStatus.textContent = `Phone GPU Rendering ${ev.pct}% (${ev.frame}/${ev.total})...`;
+                  }
+                })).then((h) => { progListener = h; }).catch(() => {});
+              } catch {}
 
               const gpuRes = await gpuPlug.exportVideo({
+                topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
                 audioWavPath: audioWavPath,
                 outPath: outNativePath,
