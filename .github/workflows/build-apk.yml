@@ -42,8 +42,16 @@ jobs:
       - name: Install Native FastMedia Plugin
         run: |
           mkdir -p android/app/src/main/java/com/executor/videostudio
-          cp native/FastMediaPlugin.java android/app/src/main/java/com/executor/videostudio/FastMediaPlugin.java
-          cp native/MainActivity.java android/app/src/main/java/com/executor/videostudio/MainActivity.java
+          if [ -f "native/FastMediaPlugin.java" ]; then
+            cp native/FastMediaPlugin.java android/app/src/main/java/com/executor/videostudio/FastMediaPlugin.java
+          elif [ -f "FastMediaPlugin.java" ]; then
+            cp FastMediaPlugin.java android/app/src/main/java/com/executor/videostudio/FastMediaPlugin.java
+          fi
+          if [ -f "native/MainActivity.java" ]; then
+            cp native/MainActivity.java android/app/src/main/java/com/executor/videostudio/MainActivity.java
+          elif [ -f "MainActivity.java" ]; then
+            cp MainActivity.java android/app/src/main/java/com/executor/videostudio/MainActivity.java
+          fi
 
       - name: Configure AndroidManifest permissions & largeHeap
         run: |
