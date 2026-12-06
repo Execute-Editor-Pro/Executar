@@ -535,6 +535,8 @@ public class GpuExportPlugin extends Plugin {
                     String lay = activeBr != null ? activeBr.layout : (!"auto".equals(ovArLay) ? ovArLay : (activeClip != null ? activeClip.layout : "fullscreen"));
                     boolean drawArPipAfterOv = false;
                     boolean brDrivesSplit = (activeBr != null && brDec != null && ("split-top".equals(activeBr.layout) || "split-bottom".equals(activeBr.layout) || "split-left".equals(activeBr.layout) || "split-right".equals(activeBr.layout)));
+                    boolean ovDrivesSplit = ("split-top".equals(ovArLay) || "split-bottom".equals(ovArLay) || "split-left".equals(ovArLay) || "split-right".equals(ovArLay));
+                    boolean brollDrivesSplit = brDrivesSplit || ovDrivesSplit;
                     float brAlpha = 1f, brZoom = 1f, brDx = 0f, brDy = 0f;
                     float arTransZoom = 1f, arTransDx = 0f, arTransDy = 0f;
                     if (activeBr != null) {
@@ -569,7 +571,7 @@ public class GpuExportPlugin extends Plugin {
                         }
                     }
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
-                        boolean arOnBottom = brDrivesSplit ? "split-top".equals(lay) : "split-bottom".equals(lay);
+                        boolean arOnBottom = brollDrivesSplit ? "split-top".equals(lay) : "split-bottom".equals(lay);
                         float[] arRect = arOnBottom ? new float[]{-1f + arTransDx, -1f + arTransDy, 1f + arTransDx, 0f + arTransDy} : new float[]{-1f + arTransDx, 0f + arTransDy, 1f + arTransDx, 1f + arTransDy};
                         drawOesQuad(progOes, fb, arDec, arRect, activeClip, w, h / 2, 0.14f, 0f, 0f, camSc * arTransZoom, false, 1f);
                         if (activeBr != null && brDec != null) {
@@ -577,7 +579,7 @@ public class GpuExportPlugin extends Plugin {
                             drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         }
                     } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
-                        boolean arOnRight = brDrivesSplit ? "split-left".equals(lay) : "split-right".equals(lay);
+                        boolean arOnRight = brollDrivesSplit ? "split-left".equals(lay) : "split-right".equals(lay);
                         float[] arRect = arOnRight ? new float[]{0f + arTransDx, -1f + arTransDy, 1f + arTransDx, 1f + arTransDy} : new float[]{-1f + arTransDx, -1f + arTransDy, 0f + arTransDx, 1f + arTransDy};
                         drawOesQuad(progOes, fb, arDec, arRect, activeClip, w / 2, h, 0.14f, 0f, 0f, camSc * arTransZoom, false, 1f);
                         if (activeBr != null && brDec != null) {
@@ -593,6 +595,7 @@ public class GpuExportPlugin extends Plugin {
                         drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, null, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         drawArPipAfterOv = true;
                     } else if ("pip-aroll".equals(ovArLay)) {
+                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                         drawArPipAfterOv = true;
                     } else {
                         drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
