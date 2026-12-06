@@ -31,6 +31,19 @@ jobs:
       - name: Install Capacitor dependencies
         run: npm install
 
+      - name: Inject GitHub Commit SHA for Auto-Update
+        run: |
+          python3 - << 'PYEOF'
+          p = "www/index.html"
+          with open(p, "r", encoding="utf-8") as f:
+              s = f.read()
+          tag = f'<script>window.__APP_COMMIT_SHA__="${{ github.sha }}";</script>'
+          if "__APP_COMMIT_SHA__" not in s:
+              s = s.replace("</head>", tag + "\n  </head>", 1)
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(s)
+          PYEOF
+
       - name: Add & Sync Android platform
         run: |
           if [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
