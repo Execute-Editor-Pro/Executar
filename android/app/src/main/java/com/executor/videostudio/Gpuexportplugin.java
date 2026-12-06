@@ -92,7 +92,7 @@ public class GpuExportPlugin extends Plugin {
         "uniform float uOpacity;\n" +
         "uniform vec2 uBoxPx;\n" +
         "uniform float uCornerPx;\n" +
-        "uniform float uBorderPx;\n"
+        "uniform float uBorderPx;\n" +
         "uniform vec3 uBorderClr;\n" +
         "void main() {\n" +
         "  vec4 c = texture2D(uTex, vTex);\n" +
