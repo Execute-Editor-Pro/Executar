@@ -1538,6 +1538,26 @@
       </div>
     </div>
 
+    <!-- POPUP WINDOW: Auto-Update from GitHub -->
+    <div class="win-backdrop" id="winAppUpdate">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Update Available <span class="win-tag">GitHub OTA</span></div>
+          <button class="btn" data-close-win="winAppUpdate" type="button">✕</button>
+        </div>
+        <div class="row-card">
+          <div style="min-width:0;">
+            <div class="row-title" id="updCommitTitle">Naya update GitHub par available hai!</div>
+            <div class="row-sub" id="updCommitMeta">Commit check...</div>
+          </div>
+        </div>
+        <div class="win-actions-bar">
+          <button class="btn" data-close-win="winAppUpdate" type="button">Later</button>
+          <button class="btn btn-accent" id="installOtaUpdateBtn" type="button">Update Now →</button>
+        </div>
+      </div>
+    </div>
+
     <!-- POPUP WINDOW 9: Studio Settings (Occasional Utilities, Project, Cache & Recovery) -->
     <div class="win-backdrop" id="winSettings">
       <div class="win-card">
@@ -1561,6 +1581,13 @@
           <label class="btn" for="loadProjInput">📂 Open .exproj</label>
           <input type="file" id="loadProjInput" accept=".exproj,.json" hidden />
           <button class="btn btn-danger-soft" id="clearStorageBtn" type="button" style="grid-column:1/-1;">🗑 Reset Workspace</button>
+        </div>
+        <div class="pro-section-lbl">GitHub Auto-Update</div>
+        <div class="form-grid">
+          <div class="form-field full"><label>GitHub Repo (owner/repo)</label><input class="form-inp" id="otaRepoInp" value="Execute-Editor-Pro/Executor" /></div>
+          <div class="form-field full"><label>GitHub Token (Only if Private Repo)</label><input class="form-inp" id="otaTokenInp" type="password" placeholder="Optional ghp_..." /></div>
+          <button class="btn btn-accent" id="checkUpdateBtn" type="button">🔄 Check Update</button>
+          <button class="btn" id="resetOtaBtn" type="button">↺ Reset OTA</button>
         </div>
         <div class="pro-section-lbl">Export Quality</div>
         <div class="form-grid">
@@ -1981,7 +2008,7 @@
 
         const WIN_MAP = { "1": "winPrompt", "2": "winRecipe", "3": "drawerMedia", "4": "drawerCues" };
         function closeAllStudioWindows() {
-          ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
+          ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
             const el = $(id);
             if (el) el.classList.remove("open");
           });
@@ -1999,7 +2026,7 @@
             if (el) el.classList.remove("open");
             });
         });
-        ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
+        ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
           const el = $(id);
           if (el) el.addEventListener("click", (e) => { if (e.target === el) closeAllStudioWindows(); });
         });
@@ -2390,6 +2417,7 @@ ${styleCnt > 1 ? `{
         brollInput.addEventListener("change", () => {
           const files = Array.from(brollInput.files || []);
           files.forEach((f) => {
+            if (state.brollFiles.some((ex) => ex.name === f.name && ex.blob && ex.blob.size === f.size)) return;
             const url = URL.createObjectURL(f);
             const isImg = f.type.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name);
             if (isImg) {
@@ -2873,12 +2901,15 @@ ${styleCnt > 1 ? `{
         async function saveBrollFilesToDB() {
           if (!isCapNative()) return;
           for (const f of state.brollFiles) {
-            if (!f.nativeRelPath && f.blob) {
+            if (!f.nativeRelPath && !f._savingNative && f.blob) {
+              f._savingNative = true;
               try {
-                const rel = `ExecutorPro/Projects/${state.projectId}/broll_${f.id}_${safeFsName(f.name, "media")}`;
+                const ext = (f.name && f.name.includes(".")) ? safeFsName(f.name.split(".").pop(), f.isImage ? "png" : "mp4") : (f.isImage ? "png" : "mp4");
+                const rel = `ExecutorPro/Projects/${state.projectId}/broll_${f.id}.${ext}`;
                 const res = await writeNativeDocFile(rel, f.blob, false);
                 if (res) { f.nativeRelPath = rel; f.nativeUri = res.uri; }
               } catch (e) { console.warn("Native broll save:", e); }
+              finally { f._savingNative = false; }
             }
           }
         }
@@ -2886,7 +2917,11 @@ ${styleCnt > 1 ? `{
         async function saveArollPersistent(file) {
           if (!isCapNative() || !file) return;
           try {
-            const rel = `ExecutorPro/Projects/${state.projectId}/aroll_${safeFsName(file.name, "video.mp4")}`;
+            const ext = (file.name && file.name.includes(".")) ? safeFsName(file.name.split(".").pop(), "mp4") : "mp4";
+            const rel = `ExecutorPro/Projects/${state.projectId}/aroll_main.${ext}`;
+            if (state.arollRelPath && state.arollRelPath !== rel) {
+              await window.Capacitor.Plugins.Filesystem.deleteFile({ path: state.arollRelPath, directory: "DOCUMENTS" }).catch(() => {});
+            }
             const res = await writeNativeDocFile(rel, file, false);
             if (res && res.uri) {
               state.arollRelPath = rel;
@@ -5704,6 +5739,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const prev = state.brollFiles[oldIdx];
               if (prev && prev.url && prev.url.startsWith("blob:")) { try { URL.revokeObjectURL(prev.url); } catch {} }
               if (prev && prev.bitmap && typeof prev.bitmap.close === "function") { try { prev.bitmap.close(); } catch {} }
+              if (prev && prev.nativeRelPath && isCapNative()) {
+                window.Capacitor.Plugins.Filesystem.deleteFile({ path: prev.nativeRelPath, directory: "DOCUMENTS" }).catch(() => {});
+              }
               state.brollFiles[oldIdx] = entry;
               cue.brollIndex = oldIdx + 1;
             } else {
@@ -9426,20 +9464,32 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           let renderVid = null, wakeLock = null, videoEncoder = null;
           try {
             if ("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen").catch(() => null);
-            renderVid = document.createElement("video");
-            renderVid.playsInline = true; renderVid.muted = true; renderVid.preload = "auto";
-            renderVid.style.cssText = "position:fixed;left:0;top:0;width:120px;height:120px;opacity:0.002;pointer-events:none;z-index:1;";
-            document.body.appendChild(renderVid);
-            renderVid.src = state.videoUrl;
-            await new Promise((res, rej) => {
-              const timer = setTimeout(() => rej(new Error("Video load timed out (10s)")), 10000);
-              renderVid.onloadeddata = () => { clearTimeout(timer); res(); };
-              renderVid.onerror = () => { clearTimeout(timer); rej(new Error("Failed to load A-Roll video for export")); };
-            });
-            try { await renderVid.play(); renderVid.pause(); } catch {}
+            const ensureRenderVid = async () => {
+              if (renderVid && renderVid.readyState >= 2) return renderVid;
+              if (!renderVid) {
+                renderVid = document.createElement("video");
+                renderVid.playsInline = true; renderVid.muted = true; renderVid.preload = "auto";
+                renderVid.style.cssText = "position:fixed;left:0;top:0;width:120px;height:120px;opacity:0.002;pointer-events:none;z-index:1;";
+                document.body.appendChild(renderVid);
+              }
+              const srcUrl = state.arollFile ? URL.createObjectURL(state.arollFile) : state.videoUrl;
+              renderVid.src = srcUrl;
+              await new Promise((res, rej) => {
+                const timer = setTimeout(() => rej(new Error("Video load timed out (10s)")), 10000);
+                renderVid.onloadeddata = () => { clearTimeout(timer); res(); };
+                renderVid.onerror = () => { clearTimeout(timer); rej(new Error("Failed to load A-Roll video for export")); };
+              });
+              try { await renderVid.play(); renderVid.pause(); } catch {}
+              return renderVid;
+            };
 
-            const rawW = renderVid.videoWidth || 1280;
-            const rawH = renderVid.videoHeight || 720;
+            const gpuReadyAtStart = Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport && window.Capacitor.Plugins.Filesystem && (state.arollNativeUri || state.arollFile || state.videoUrl));
+            if (!gpuReadyAtStart) {
+              await ensureRenderVid();
+            }
+
+            const rawW = (renderVid && renderVid.videoWidth) || mainVideo.videoWidth || 1280;
+            const rawH = (renderVid && renderVid.videoHeight) || mainVideo.videoHeight || 720;
             const selRatio = $("previewRatioSel") ? $("previewRatioSel").value : "auto";
             let targetW = rawW, targetH = rawH;
             if (selRatio === "9:16") { targetW = 1080; targetH = 1920; }
@@ -9454,7 +9504,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             canvas.width = w; canvas.height = h;
             const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
 
-            const rawDur = Math.max(0.1, state.duration || renderVid.duration || 1);
+            const rawDur = Math.max(0.1, state.duration || (renderVid && renderVid.duration) || mainVideo.duration || 1);
             const keptClips = (state.arollClips && state.arollClips.length
               ? [...state.arollClips].sort((a, b) => a.start - b.start)
               : [{ start: 0, end: rawDur }]
@@ -9553,7 +9603,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
 
             const fps = parseInt(exportFpsSel && exportFpsSel.value, 10) || 30;
-            const totalDur = Math.max(0.1, state.duration || renderVid.duration || 1);
+            const totalDur = Math.max(0.1, state.duration || (renderVid && renderVid.duration) || mainVideo.duration || 1);
             const totalFrames = Math.max(1, Math.ceil(totalDur * fps));
             const frameUs = Math.round(1_000_000 / fps);
             const pixels = w * h;
@@ -9795,6 +9845,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               }
             }
 
+            if (!gpuDone) {
+              await ensureRenderVid();
+            }
             if (gpuDone) {
               // Skip WebCodecs loop
             } else if (useWebCodecs) {
@@ -10140,7 +10193,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           });
         }
         document.addEventListener("pointerdown", (ev) => {
-          const openEls = ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"]
+          const openEls = ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"]
             .map((id) => $(id)).filter((el) => el && el.classList.contains("open"));
           if (!openEls.length) return;
           if (ev.target.closest(".win-card, .slider-sheet, .modal-card, #capcutMainDock, #capcutContextDock, [data-go], .dock-tool, .cc-tool-tile, #exportBtn, #openStudioMenuBtn")) return;
@@ -10172,6 +10225,113 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             pane.classList.toggle("active", pane.id === targetId);
           });
         });
+
+        // === GitHub OTA Auto-Updater ===
+        const otaRepoInp = $("otaRepoInp");
+        const otaTokenInp = $("otaTokenInp");
+        if (otaRepoInp) {
+          otaRepoInp.value = localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor";
+          otaRepoInp.onchange = () => localStorage.setItem("executorOtaRepo", otaRepoInp.value.trim() || "Execute-Editor-Pro/Executor");
+        }
+        if (otaTokenInp) {
+          otaTokenInp.value = localStorage.getItem("executorOtaToken") || "";
+          otaTokenInp.onchange = () => localStorage.setItem("executorOtaToken", otaTokenInp.value.trim());
+        }
+
+        let pendingOtaCommit = null;
+        async function checkForGithubUpdate(manual = false) {
+          const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
+          const token = (localStorage.getItem("executorOtaToken") || "").trim();
+          const headers = { "Accept": "application/vnd.github.v3+json" };
+          if (token) headers["Authorization"] = `token ${token}`;
+          try {
+            if (manual) showToast("Checking GitHub for updates...");
+            const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=www/index.html&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
+            if (!resp.ok) {
+              if (manual) showToast(resp.status === 404 ? "Repo private hai ya path nahi mila (Settings me Token dalein)" : `Update check failed (${resp.status})`);
+              return;
+            }
+            const arr = await resp.json();
+            const latest = Array.isArray(arr) && arr[0];
+            if (!latest || !latest.sha) return;
+            const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
+            if (!currentSha) {
+              localStorage.setItem("executorOtaSha", latest.sha);
+              if (manual) showToast("App is up to date ✓");
+              return;
+            }
+            if (latest.sha !== currentSha) {
+              pendingOtaCommit = latest;
+              const msg = (latest.commit && latest.commit.message ? latest.commit.message.split("\n")[0] : "New update").slice(0, 80);
+              const dt = (latest.commit && latest.commit.author && latest.commit.author.date) ? new Date(latest.commit.author.date).toLocaleString() : "";
+              if ($("updCommitTitle")) $("updCommitTitle").textContent = msg;
+              if ($("updCommitMeta")) $("updCommitMeta").textContent = `Commit ${latest.sha.slice(0, 7)} · ${dt}`;
+              closeAllStudioWindows();
+              if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
+            } else if (manual) {
+              showToast("Already on latest version ✓");
+            }
+          } catch (e) {
+            if (manual) showToast("Offline / GitHub unreachable");
+          }
+        }
+
+        if ($("checkUpdateBtn")) $("checkUpdateBtn").onclick = () => checkForGithubUpdate(true);
+        if ($("resetOtaBtn")) {
+          $("resetOtaBtn").onclick = async () => {
+            localStorage.removeItem("executorOtaSha");
+            if (isCapNative()) {
+              await window.Capacitor.Plugins.Filesystem.rmdir({ path: "ota_www", directory: "DATA", recursive: true }).catch(() => {});
+            }
+            showToast("OTA cache reset — reloading built-in version...");
+            setTimeout(() => location.reload(), 600);
+          };
+        }
+        if ($("installOtaUpdateBtn")) {
+          $("installOtaUpdateBtn").onclick = async () => {
+            const btn = $("installOtaUpdateBtn");
+            const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
+            const token = (localStorage.getItem("executorOtaToken") || "").trim();
+            const branch = (pendingOtaCommit && pendingOtaCommit.sha) ? pendingOtaCommit.sha : "main";
+            btn.disabled = true;
+            btn.textContent = "Downloading...";
+            try {
+              const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
+              const url = token
+                ? `https://api.github.com/repos/${repo}/contents/www/index.html?ref=${branch}`
+                : `https://raw.githubusercontent.com/${repo}/${branch}/www/index.html?_=${Date.now()}`;
+              const r = await fetch(url, { headers, cache: "no-store" });
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              const newHtml = await r.text();
+              if (!newHtml || newHtml.length < 5000 || !newHtml.includes("Executor")) {
+                throw new Error("Invalid index.html received");
+              }
+              if (isCapNative()) {
+                const fs = window.Capacitor.Plugins.Filesystem;
+                await fs.writeFile({ path: "ota_www/index.html", data: newHtml, directory: "DATA", encoding: "utf8", recursive: true });
+                if (pendingOtaCommit && pendingOtaCommit.sha) {
+                  localStorage.setItem("executorOtaSha", pendingOtaCommit.sha);
+                }
+                showToast("Update installed! Reloading...");
+                const gPlug = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
+                if (gPlug && gPlug.applyOtaUpdate) {
+                  await gPlug.applyOtaUpdate();
+                } else {
+                  setTimeout(() => location.reload(), 500);
+                }
+              } else {
+                showToast("Downloaded latest HTML (OTA reload works inside APK)");
+              }
+            } catch (err) {
+              showToast("Update failed: " + (err && err.message ? err.message : err));
+              btn.disabled = false;
+              btn.textContent = "Update Now →";
+            }
+          };
+        }
+
+        setTimeout(() => { checkForGithubUpdate(false); }, 1800);
+
       })();
     </script>
 
