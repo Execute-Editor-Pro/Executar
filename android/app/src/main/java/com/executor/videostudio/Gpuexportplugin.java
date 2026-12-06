@@ -544,41 +544,60 @@ public class GpuExportPlugin extends Plugin {
                     float arTransZoom = 1f, arTransDx = 0f, arTransDy = 0f;
                     if (activeBr != null) {
                         double brDur = Math.max(0.4, activeBr.end - activeBr.start);
-                        double brEl = Math.max(0.0, outT - activeBr.start);
                         String bTr = activeBr.transition != null ? activeBr.transition : "fade";
-                        double inD = "cut".equals(bTr) ? 0.001 : Math.min(0.42, brDur * 0.42);
-                        double pIn = Math.min(1.0, brEl / inD);
-                        double easeIn = "cut".equals(bTr) ? 1.0 : (1.0 - Math.pow(1.0 - pIn, 4));
+                        double half = "cut".equals(bTr) ? 0.0 : Math.min(0.22, brDur * 0.28);
                         boolean hasAdjNext = false;
                         for (BrollVidSeg ob : brollVids) {
                             if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.14) { hasAdjNext = true; break; }
                         }
-                        double remOut = Math.max(0.0, activeBr.end - outT);
-                        double outD = ("cut".equals(bTr) || hasAdjNext) ? 0.0 : Math.min(0.26, brDur * 0.30);
-                        double pOut = (outD > 0.01 && remOut < outD) ? Math.max(0.0, Math.min(1.0, remOut / outD)) : 1.0;
-                        double easeOut = pOut * pOut * (3.0 - 2.0 * pOut);
+                        boolean inWin = half > 0.01 && outT >= activeBr.start - half && outT <= activeBr.start + half;
+                        boolean outWin = !hasAdjNext && half > 0.01 && outT >= activeBr.end - half && outT <= activeBr.end + half;
+                        double uIn = inWin ? Math.max(0.0, Math.min(1.0, (outT - (activeBr.start - half)) / (2.0 * half))) : (outT < activeBr.start - half ? 0.0 : 1.0);
+                        double easeIn = uIn * uIn * uIn * (uIn * (uIn * 6.0 - 15.0) + 10.0);
+                        double uOut = outWin ? Math.max(0.0, Math.min(1.0, (outT - (activeBr.end - half)) / (2.0 * half))) : (outT > activeBr.end + half ? 1.0 : 0.0);
+                        double outS = uOut * uOut * uOut * (uOut * (uOut * 6.0 - 15.0) + 10.0);
+                        double easeOut = hasAdjNext ? 1.0 : (1.0 - outS);
                         brAlpha = (float) (activeBr.opacity * easeOut * ("fade".equals(bTr) || "dissolve".equals(bTr) ? easeIn : Math.min(1.0, easeIn * 1.45)));
                         boolean isSp = "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
-                        if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) {
-                            brZoom = (float) (1.14 - 0.14 * easeIn);
-                            arTransZoom = (float) (1.0 + 0.14 * easeIn);
-                        } else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) {
-                            double mult = "whip-pan".equals(bTr) ? 2.3 : 2.0;
-                            brDx = (float) ((1.0 - easeIn) * mult);
-                            arTransDx = isSp ? brDx : (float) (brDx - mult);
-                        } else if ("slide-left".equals(bTr)) {
-                            brDx = (float) (-(1.0 - easeIn) * 2.0);
-                            arTransDx = isSp ? brDx : (float) (brDx + 2.0);
-                        } else if ("slide-up".equals(bTr)) {
-                            brDy = (float) (-(1.0 - easeIn) * 2.0);
-                            arTransDy = isSp ? brDy : (float) (brDy + 2.0);
-                        } else if ("slide-down".equals(bTr)) {
-                            brDy = (float) ((1.0 - easeIn) * 2.0);
-                            arTransDy = isSp ? brDy : (float) (brDy - 2.0);
+                        double mult = "whip-pan".equals(bTr) ? 2.3 : 2.0;
+                        if (inWin) {
+                            if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) {
+                                brZoom = (float) (0.88 + 0.12 * easeIn);
+                                arTransZoom = isSp ? brZoom : (float) (1.0 + 0.16 * easeIn);
+                            } else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) {
+                                brDx = (float) ((1.0 - easeIn) * mult);
+                                arTransDx = isSp ? brDx : (float) (-easeIn * mult);
+                            } else if ("slide-left".equals(bTr)) {
+                                brDx = (float) (-(1.0 - easeIn) * 2.0);
+                                arTransDx = isSp ? brDx : (float) (easeIn * 2.0);
+                            } else if ("slide-up".equals(bTr)) {
+                                brDy = (float) (-(1.0 - easeIn) * 2.0);
+                                arTransDy = isSp ? brDy : (float) (easeIn * 2.0);
+                            } else if ("slide-down".equals(bTr)) {
+                                brDy = (float) ((1.0 - easeIn) * 2.0);
+                                arTransDy = isSp ? brDy : (float) (-easeIn * 2.0);
+                            }
+                        } else if (outWin) {
+                            if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) {
+                                brZoom = (float) (1.0 + 0.16 * outS);
+                                arTransZoom = isSp ? brZoom : (float) (0.88 + 0.12 * outS);
+                            } else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) {
+                                brDx = (float) (-outS * mult);
+                                arTransDx = isSp ? brDx : (float) ((1.0 - outS) * mult);
+                            } else if ("slide-left".equals(bTr)) {
+                                brDx = (float) (outS * 2.0);
+                                arTransDx = isSp ? brDx : (float) (-(1.0 - outS) * 2.0);
+                            } else if ("slide-up".equals(bTr)) {
+                                brDy = (float) (outS * 2.0);
+                                arTransDy = isSp ? brDy : (float) (-(1.0 - outS) * 2.0);
+                            } else if ("slide-down".equals(bTr)) {
+                                brDy = (float) (-outS * 2.0);
+                                arTransDy = isSp ? brDy : (float) ((1.0 - outS) * 2.0);
+                            }
                         }
                     }
-                    float splitXBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.xPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, activeClip.xPct)) : 0.5f;
-                    float splitYBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.yPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, activeClip.yPct)) : 0.14f;
+                    float splitXBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.xPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, 1.0 - activeClip.xPct)) : 0.5f;
+                    float splitYBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.yPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, 0.14 - (activeClip.yPct - 0.5))) : 0.14f;
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
                         if (activeBr != null && brAlpha < 0.995f) {
                             drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
@@ -998,7 +1017,10 @@ public class GpuExportPlugin extends Plugin {
     }
 
     private BrollVidSeg findBrollVidAt(List<BrollVidSeg> list, double t) {
-        for (BrollVidSeg b : list) if (t >= b.start && t <= b.end) return b;
+        for (BrollVidSeg b : list) {
+            double h = "cut".equals(b.transition) ? 0.0 : Math.min(0.22, Math.max(0.4, b.end - b.start) * 0.28);
+            if (t >= b.start - h && t <= b.end + h) return b;
+        }
         return null;
     }
 
