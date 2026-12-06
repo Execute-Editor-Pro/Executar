@@ -72,6 +72,11 @@ jobs:
             cp GpuExportPlugin.java android/app/src/main/java/com/executor/videostudio/GpuExportPlugin.java
           fi
 
+          if [ ! -f "android/app/src/main/java/com/executor/videostudio/GpuExportPlugin.java" ] || [ ! -f "android/app/src/main/java/com/executor/videostudio/MainActivity.java" ]; then
+            echo "ERROR: GpuExportPlugin.java or MainActivity.java missing in repo!"
+            exit 1
+          fi
+
       - name: Configure AndroidManifest permissions & largeHeap
         run: |
           python3 - << 'PYEOF'
