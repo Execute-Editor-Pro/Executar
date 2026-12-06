@@ -1,0 +1,730 @@
+package com.executor.videostudio;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.SurfaceTexture;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
+import android.media.MediaMuxer;
+import android.net.Uri;
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLExt;
+import android.opengl.EGLSurface;
+import android.opengl.GLES11Ext;
+import android.opengl.GLES20;
+import android.opengl.GLUtils;
+import android.opengl.Matrix;
+import android.view.Surface;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+@CapacitorPlugin(name = "GpuExport")
+public class GpuExportPlugin extends Plugin {
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private volatile boolean cancelled = false;
+
+    private static final float[] FULL_QUAD = {
+        -1f, -1f, 0f, 0f,
+         1f, -1f, 1f, 0f,
+        -1f,  1f, 0f, 1f,
+         1f,  1f, 1f, 1f
+    };
+
+    private static final String VS_OES =
+        "attribute vec2 aPos;\n" +
+        "attribute vec2 aTex;\n" +
+        "uniform mat4 uSTMatrix;\n" +
+        "uniform vec4 uRect;\n" +
+        "uniform vec4 uCrop;\n" +
+        "varying vec2 vTex;\n" +
+        "void main() {\n" +
+        "  vec2 pos = vec2(mix(uRect.x, uRect.z, (aPos.x + 1.0) * 0.5), mix(uRect.y, uRect.w, (aPos.y + 1.0) * 0.5));\n" +
+        "  gl_Position = vec4(pos, 0.0, 1.0);\n" +
+        "  vec2 cTex = uCrop.xy + aTex * uCrop.zw;\n" +
+        "  vTex = (uSTMatrix * vec4(cTex, 0.0, 1.0)).xy;\n" +
+        "}";
+
+    private static final String FS_OES =
+        "#extension GL_OES_EGL_image_external : require\n" +
+        "precision mediump float;\n" +
+        "varying vec2 vTex;\n" +
+        "uniform samplerExternalOES uTex;\n" +
+        "uniform float uBright;\n" +
+        "uniform float uContrast;\n" +
+        "uniform float uSat;\n" +
+        "uniform float uGray;\n" +
+        "uniform float uWarm;\n" +
+        "uniform float uOpacity;\n" +
+        "void main() {\n" +
+        "  vec4 c = texture2D(uTex, vTex);\n" +
+        "  c.rgb *= uBright;\n" +
+        "  c.rgb = (c.rgb - 0.5) * uContrast + 0.5;\n" +
+        "  float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n" +
+        "  c.rgb = mix(vec3(luma), c.rgb, uSat);\n" +
+        "  if (uWarm > 0.01) {\n" +
+        "    vec3 sepia = vec3(dot(c.rgb, vec3(0.393, 0.769, 0.189)), dot(c.rgb, vec3(0.349, 0.686, 0.168)), dot(c.rgb, vec3(0.272, 0.534, 0.131)));\n" +
+        "    c.rgb = mix(c.rgb, sepia, uWarm);\n" +
+        "  }\n" +
+        "  if (uGray > 0.5) c.rgb = vec3(luma);\n" +
+        "  gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a * uOpacity);\n" +
+        "}";
+
+    private static final String VS_2D =
+        "attribute vec2 aPos;\n" +
+        "attribute vec2 aTex;\n" +
+        "varying vec2 vTex;\n" +
+        "void main() {\n" +
+        "  gl_Position = vec4(aPos, 0.0, 1.0);\n" +
+        "  vTex = vec2(aTex.x, 1.0 - aTex.y);\n" +
+        "}";
+
+    private static final String FS_2D =
+        "precision mediump float;\n" +
+        "varying vec2 vTex;\n" +
+        "uniform sampler2D uTex;\n" +
+        "void main() {\n" +
+        "  gl_FragColor = texture2D(uTex, vTex);\n" +
+        "}";
+
+    static class ClipSeg {
+        double start, end, speed, scale, opacity, bright, contrast, sat, warm, gray;
+        String layout;
+        double pipX, pipY, pipScale;
+        boolean isCircle;
+    }
+
+    static class OverlaySeg {
+        double start, end;
+        String path;
+        String arLayout;
+    }
+
+    static class BrollVidSeg {
+        double start, end, speed, inPoint;
+        String path, layout;
+    }
+
+    static class VideoDecoderHelper {
+        MediaExtractor extractor;
+        MediaCodec codec;
+        SurfaceTexture st;
+        Surface surf;
+        int texId;
+        int vidW = 720, vidH = 1280;
+        boolean inputDone = false, outputDone = false;
+        long lastPtsUs = -1;
+        final Object sync = new Object();
+        boolean avail = false;
+        final float[] stMatrix = new float[16];
+
+        void open(android.content.Context ctx, String path) throws Exception {
+            Matrix.setIdentityM(stMatrix, 0);
+            int[] t = new int[1];
+            GLES20.glGenTextures(1, t, 0);
+            texId = t[0];
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId);
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+
+            st = new SurfaceTexture(texId);
+            st.setOnFrameAvailableListener(s -> {
+                synchronized (sync) { avail = true; sync.notifyAll(); }
+            });
+            surf = new Surface(st);
+
+            extractor = new MediaExtractor();
+            if (path.startsWith("content://") || path.startsWith("file://")) {
+                extractor.setDataSource(ctx, Uri.parse(path), null);
+            } else {
+                extractor.setDataSource(path);
+            }
+            int trk = -1;
+            MediaFormat fmt = null;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                MediaFormat f = extractor.getTrackFormat(i);
+                String m = f.getString(MediaFormat.KEY_MIME);
+                if (m != null && m.startsWith("video/")) { trk = i; fmt = f; break; }
+            }
+            if (trk < 0 || fmt == null) throw new RuntimeException("No video track");
+            extractor.selectTrack(trk);
+
+            int rawW = fmt.getInteger(MediaFormat.KEY_WIDTH);
+            int rawH = fmt.getInteger(MediaFormat.KEY_HEIGHT);
+            int rot = fmt.containsKey(MediaFormat.KEY_ROTATION) ? fmt.getInteger(MediaFormat.KEY_ROTATION) : 0;
+            if (rot == 90 || rot == 270) { vidW = rawH; vidH = rawW; }
+            else { vidW = rawW; vidH = rawH; }
+
+            codec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME));
+            codec.configure(fmt, surf, null, 0);
+            codec.start();
+        }
+
+        void decodeTo(long targetUs) {
+            if (codec == null || extractor == null) return;
+            try {
+                if (lastPtsUs >= 0 && (targetUs < lastPtsUs - 200_000L || targetUs > lastPtsUs + 2_000_000L)) {
+                    extractor.seekTo(Math.max(0L, targetUs), MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                    codec.flush();
+                    inputDone = false;
+                    outputDone = false;
+                    lastPtsUs = -1;
+                }
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                int guard = 0;
+                while (!outputDone && guard < 400) {
+                    guard++;
+                    if (!inputDone) {
+                        int inIdx = codec.dequeueInputBuffer(5000);
+                        if (inIdx >= 0) {
+                            ByteBuffer b = codec.getInputBuffer(inIdx);
+                            int sz = extractor.readSampleData(b, 0);
+                            if (sz < 0) {
+                                codec.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inputDone = true;
+                            } else {
+                                codec.queueInputBuffer(inIdx, 0, sz, extractor.getSampleTime(), 0);
+                                extractor.advance();
+                            }
+                        }
+                    }
+                    int outIdx = codec.dequeueOutputBuffer(info, 8000);
+                    if (outIdx >= 0) {
+                        if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
+                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - 12000L || outputDone);
+                        if (render) {
+                            synchronized (sync) { avail = false; }
+                            codec.releaseOutputBuffer(outIdx, true);
+                            lastPtsUs = info.presentationTimeUs;
+                            synchronized (sync) {
+                                long dl = System.currentTimeMillis() + 250;
+                                while (!avail && System.currentTimeMillis() < dl) {
+                                    try { sync.wait(30); } catch (InterruptedException ignored) { break; }
+                                }
+                            }
+                            st.updateTexImage();
+                            st.getTransformMatrix(stMatrix);
+                            break;
+                        } else {
+                            codec.releaseOutputBuffer(outIdx, false);
+                            lastPtsUs = info.presentationTimeUs;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        void release() {
+            if (codec != null) { try { codec.stop(); codec.release(); } catch (Exception ignored) {} codec = null; }
+            if (extractor != null) { try { extractor.release(); } catch (Exception ignored) {} extractor = null; }
+            if (surf != null) { try { surf.release(); } catch (Exception ignored) {} surf = null; }
+            if (st != null) { try { st.release(); } catch (Exception ignored) {} st = null; }
+            if (texId != 0) { try { GLES20.glDeleteTextures(1, new int[]{texId}, 0); } catch (Exception ignored) {} texId = 0; }
+        }
+    }
+
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        cancelled = true;
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void exportVideo(PluginCall call) {
+        cancelled = false;
+        String arollPath = call.getString("arollPath");
+        String audioWavPath = call.getString("audioWavPath");
+        String outPath = call.getString("outPath");
+        int w = Math.max(2, call.getInt("width", 720) & ~1);
+        int h = Math.max(2, call.getInt("height", 1280) & ~1);
+        int fps = call.getInt("fps", 24);
+        int bitrate = call.getInt("bitrate", 8000000);
+        double outDur = call.getDouble("outDuration", 1.0);
+        String clipsJson = call.getString("clipsJson", "[]");
+        String overlaysJson = call.getString("overlaysJson", "[]");
+        String brollVidsJson = call.getString("brollVidsJson", "[]");
+
+        if (arollPath == null || outPath == null) {
+            call.reject("Missing arollPath or outPath");
+            return;
+        }
+
+        executor.submit(() -> {
+            MediaCodec vEnc = null, aEnc = null;
+            MediaMuxer muxer = null;
+            EGLDisplay eglDisplay = EGL14.EGL_NO_DISPLAY;
+            EGLContext eglContext = EGL14.EGL_NO_CONTEXT;
+            EGLSurface eglSurface = EGL14.EGL_NO_SURFACE;
+            VideoDecoderHelper arDec = new VideoDecoderHelper();
+            VideoDecoderHelper brDec = null;
+            String activeBrPath = "";
+            int ovTexId = 0;
+
+            try {
+                List<ClipSeg> clips = parseClips(clipsJson);
+                List<OverlaySeg> overlays = parseOverlays(overlaysJson);
+                List<BrollVidSeg> brollVids = parseBrollVids(brollVidsJson);
+
+                File outFile = new File(outPath);
+                if (outFile.getParentFile() != null) outFile.getParentFile().mkdirs();
+
+                boolean hasAudio = audioWavPath != null && new File(audioWavPath).exists();
+                muxer = new MediaMuxer(outPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+
+                // Configure Hardware Video Encoder
+                MediaFormat vFmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
+                vFmt.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                vFmt.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
+                vFmt.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+                vFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+                vEnc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+                vEnc.configure(vFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                Surface encSurface = vEnc.createInputSurface();
+                vEnc.start();
+
+                // Setup EGL on Encoder Surface
+                eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+                int[] ver = new int[2];
+                EGL14.eglInitialize(eglDisplay, ver, 0, ver, 1);
+                int[] cfgAttr = {
+                    EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                    0x3142, 1, // EGL_RECORDABLE_ANDROID
+                    EGL14.EGL_NONE
+                };
+                EGLConfig[] cfgs = new EGLConfig[1];
+                int[] num = new int[1];
+                EGL14.eglChooseConfig(eglDisplay, cfgAttr, 0, cfgs, 0, 1, num, 0);
+                eglContext = EGL14.eglCreateContext(eglDisplay, cfgs[0], EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+                eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, cfgs[0], encSurface, new int[]{EGL14.EGL_NONE}, 0);
+                EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
+
+                int progOes = buildProgram(VS_OES, FS_OES);
+                int prog2d = buildProgram(VS_2D, FS_2D);
+
+                int[] ovTexArr = new int[1];
+                GLES20.glGenTextures(1, ovTexArr, 0);
+                ovTexId = ovTexArr[0];
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovTexId);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+
+                arDec.open(getContext(), arollPath);
+
+                // Configure Audio Encoder if WAV exists
+                int aTrack = -1, vTrack = -1;
+                boolean muxerStarted = false;
+                if (hasAudio) {
+                    MediaFormat aFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 48000, 2);
+                    aFmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+                    aFmt.setInteger(MediaFormat.KEY_BIT_RATE, 192000);
+                    aFmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+                    aEnc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+                    aEnc.configure(aFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                    aEnc.start();
+                }
+
+                // Wait for encoder format before muxer start if needed
+                List<byte[]> pendingVData = new ArrayList<>();
+                List<MediaCodec.BufferInfo> pendingVInfo = new ArrayList<>();
+                MediaFormat vOutFmt = null;
+                MediaFormat aOutFmt = null;
+
+                // Encode Audio first into memory/muxer or interleaved?
+                // Interleaving: we can encode all audio buffers first, collect aac packets, then muxer starts as soon as both formats are known!
+                List<byte[]> aacPackets = new ArrayList<>();
+                List<MediaCodec.BufferInfo> aacInfos = new ArrayList<>();
+                if (hasAudio && aEnc != null) {
+                    try (FileInputStream fis = new FileInputStream(audioWavPath)) {
+                        fis.skip(44); // WAV header
+                        byte[] pcmBuf = new byte[4096];
+                        boolean aInDone = false, aOutDone = false;
+                        long samplesRead = 0;
+                        MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
+                        while (!aOutDone && !cancelled) {
+                            if (!aInDone) {
+                                int inIdx = aEnc.dequeueInputBuffer(5000);
+                                if (inIdx >= 0) {
+                                    ByteBuffer ib = aEnc.getInputBuffer(inIdx);
+                                    int r = fis.read(pcmBuf, 0, Math.min(pcmBuf.length, ib.capacity()));
+                                    if (r <= 0) {
+                                        aEnc.queueInputBuffer(inIdx, 0, 0, (samplesRead * 1_000_000L) / 48000L, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                        aInDone = true;
+                                    } else {
+                                        ib.clear();
+                                        ib.put(pcmBuf, 0, r);
+                                        long pts = (samplesRead * 1_000_000L) / 48000L;
+                                        samplesRead += r / 4; // 16-bit stereo = 4 bytes/sample
+                                        aEnc.queueInputBuffer(inIdx, 0, r, pts, 0);
+                                    }
+                                }
+                            }
+                            int outIdx = aEnc.dequeueOutputBuffer(aInfo, 5000);
+                            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                                aOutFmt = aEnc.getOutputFormat();
+                            } else if (outIdx >= 0) {
+                                if ((aInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) aOutDone = true;
+                                if ((aInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aInfo.size > 0) {
+                                    ByteBuffer ob = aEnc.getOutputBuffer(outIdx);
+                                    byte[] pkt = new byte[aInfo.size];
+                                    ob.position(aInfo.offset);
+                                    ob.get(pkt);
+                                    MediaCodec.BufferInfo copyInfo = new MediaCodec.BufferInfo();
+                                    copyInfo.set(0, aInfo.size, aInfo.presentationTimeUs, aInfo.flags);
+                                    aacPackets.add(pkt);
+                                    aacInfos.add(copyInfo);
+                                }
+                                aEnc.releaseOutputBuffer(outIdx, false);
+                            }
+                        }
+                    }
+                    aEnc.stop(); aEnc.release(); aEnc = null;
+                }
+
+                int totalFrames = Math.max(1, (int) Math.ceil(outDur * fps));
+                long frameDurNs = 1_000_000_000L / fps;
+                String loadedOvPath = "";
+                MediaCodec.BufferInfo vInfo = new MediaCodec.BufferInfo();
+                int aPktIdx = 0;
+
+                FloatBuffer fb = ByteBuffer.allocateDirect(FULL_QUAD.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+                fb.put(FULL_QUAD).position(0);
+
+                for (int fIdx = 0; fIdx < totalFrames && !cancelled; fIdx++) {
+                    double outT = fIdx / (double) fps;
+                    ClipSeg activeClip = findClipAt(clips, outT);
+                    double srcT = mapOutToSrc(clips, outT);
+
+                    arDec.decodeTo((long) (srcT * 1_000_000.0));
+
+                    BrollVidSeg activeBr = findBrollVidAt(brollVids, outT);
+                    if (activeBr != null) {
+                        if (brDec == null || !activeBr.path.equals(activeBrPath)) {
+                            if (brDec != null) brDec.release();
+                            brDec = new VideoDecoderHelper();
+                            brDec.open(getContext(), activeBr.path);
+                            activeBrPath = activeBr.path;
+                        }
+                        double bt = Math.max(0.0, activeBr.inPoint + (outT - activeBr.start) * activeBr.speed);
+                        brDec.decodeTo((long) (bt * 1_000_000.0));
+                    }
+
+                    OverlaySeg activeOv = findOverlayAt(overlays, outT);
+                    if (activeOv != null && !activeOv.path.equals(loadedOvPath)) {
+                        Bitmap bmp = BitmapFactory.decodeFile(activeOv.path);
+                        if (bmp != null) {
+                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovTexId);
+                            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
+                            bmp.recycle();
+                            loadedOvPath = activeOv.path;
+                        }
+                    }
+
+                    GLES20.glViewport(0, 0, w, h);
+                    GLES20.glClearColor(0f, 0f, 0f, 1f);
+                    GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+                    GLES20.glEnable(GLES20.GL_BLEND);
+                    GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+
+                    String ovArLay = (activeOv != null && activeOv.arLayout != null && !"auto".equals(activeOv.arLayout)) ? activeOv.arLayout : "auto";
+                    String lay = activeBr != null ? activeBr.layout : (!"auto".equals(ovArLay) ? ovArLay : (activeClip != null ? activeClip.layout : "fullscreen"));
+                    boolean drawArPipAfterOv = false;
+                    if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
+                        float[] arRect = "split-top".equals(lay) ? new float[]{-1f, -1f, 1f, 0f} : new float[]{-1f, 0f, 1f, 1f};
+                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w, h / 2);
+                        if (activeBr != null && brDec != null) {
+                            float[] brRect = "split-top".equals(lay) ? new float[]{-1f, 0f, 1f, 1f} : new float[]{-1f, -1f, 1f, 0f};
+                            drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2);
+                        }
+                    } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
+                        float[] arRect = "split-left".equals(lay) ? new float[]{0f, -1f, 1f, 1f} : new float[]{-1f, -1f, 0f, 1f};
+                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w / 2, h);
+                        if (activeBr != null && brDec != null) {
+                            float[] brRect = "split-left".equals(lay) ? new float[]{-1f, -1f, 0f, 1f} : new float[]{0f, -1f, 1f, 1f};
+                            drawOesQuad(progOes, fb, brDec, brRect, null, w / 2, h);
+                        }
+                    } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
+                        drawOesQuad(progOes, fb, brDec, new float[]{-1f, -1f, 1f, 1f}, null, w, h);
+                        drawArPipAfterOv = true;
+                    } else if ("pip-aroll".equals(ovArLay)) {
+                        drawArPipAfterOv = true;
+                    } else {
+                        drawOesQuad(progOes, fb, arDec, new float[]{-1f, -1f, 1f, 1f}, activeClip, w, h);
+                    }
+
+                    if (activeOv != null && !loadedOvPath.isEmpty()) {
+                        draw2dOverlay(prog2d, fb, ovTexId);
+                    }
+                    if (drawArPipAfterOv) {
+                        drawOesQuad(progOes, fb, arDec, new float[]{0.38f, 0.35f, 0.92f, 0.90f}, activeClip, (int)(w * 0.27), (int)(h * 0.27));
+                    }
+
+                    EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, fIdx * frameDurNs);
+                    EGL14.eglSwapBuffers(eglDisplay, eglSurface);
+
+                    // Drain video encoder
+                    while (true) {
+                        int outIdx = vEnc.dequeueOutputBuffer(vInfo, 0);
+                        if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                            vOutFmt = vEnc.getOutputFormat();
+                            vTrack = muxer.addTrack(vOutFmt);
+                            if (hasAudio && aOutFmt != null) aTrack = muxer.addTrack(aOutFmt);
+                            muxer.start();
+                            muxerStarted = true;
+                        } else if (outIdx >= 0) {
+                            if ((vInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && vInfo.size > 0 && muxerStarted) {
+                                ByteBuffer ob = vEnc.getOutputBuffer(outIdx);
+                                ob.position(vInfo.offset);
+                                ob.limit(vInfo.offset + vInfo.size);
+                                while (aTrack >= 0 && aPktIdx < aacPackets.size() && aacInfos.get(aPktIdx).presentationTimeUs <= vInfo.presentationTimeUs) {
+                                    muxer.writeSampleData(aTrack, ByteBuffer.wrap(aacPackets.get(aPktIdx)), aacInfos.get(aPktIdx));
+                                    aPktIdx++;
+                                }
+                                muxer.writeSampleData(vTrack, ob, vInfo);
+                            }
+                            vEnc.releaseOutputBuffer(outIdx, false);
+                        } else {
+                            break;
+                        }
+                    }
+
+                    if (fIdx % 8 == 0 || fIdx == totalFrames - 1) {
+                        JSObject prog = new JSObject();
+                        prog.put("frame", fIdx + 1);
+                        prog.put("total", totalFrames);
+                        prog.put("pct", Math.min(99, (int) Math.round(((fIdx + 1) * 100.0) / totalFrames)));
+                        notifyListeners("exportProgress", prog);
+                    }
+                }
+
+                // Signal EOS to video encoder
+                vEnc.signalEndOfInputStream();
+                boolean vDone = false;
+                while (!vDone) {
+                    int outIdx = vEnc.dequeueOutputBuffer(vInfo, 10000);
+                    if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        if (!muxerStarted) {
+                            vOutFmt = vEnc.getOutputFormat();
+                            vTrack = muxer.addTrack(vOutFmt);
+                            if (hasAudio && aOutFmt != null) aTrack = muxer.addTrack(aOutFmt);
+                            muxer.start();
+                            muxerStarted = true;
+                        }
+                    } else if (outIdx >= 0) {
+                        if ((vInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) vDone = true;
+                        if ((vInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && vInfo.size > 0 && muxerStarted) {
+                            ByteBuffer ob = vEnc.getOutputBuffer(outIdx);
+                            ob.position(vInfo.offset);
+                            ob.limit(vInfo.offset + vInfo.size);
+                            muxer.writeSampleData(vTrack, ob, vInfo);
+                        }
+                        vEnc.releaseOutputBuffer(outIdx, false);
+                    } else if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                        break;
+                    }
+                }
+
+                if (muxerStarted) {
+                    while (aTrack >= 0 && aPktIdx < aacPackets.size()) {
+                        muxer.writeSampleData(aTrack, ByteBuffer.wrap(aacPackets.get(aPktIdx)), aacInfos.get(aPktIdx));
+                        aPktIdx++;
+                    }
+                }
+
+                if (cancelled) {
+                    call.reject("Export cancelled");
+                } else {
+                    JSObject ret = new JSObject();
+                    ret.put("outPath", outPath);
+                    ret.put("size", outFile.length());
+                    call.resolve(ret);
+                }
+            } catch (Exception e) {
+                call.reject("GpuExport failed: " + e.getMessage(), e);
+            } finally {
+                arDec.release();
+                if (brDec != null) brDec.release();
+                if (ovTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovTexId}, 0); } catch (Exception ignored) {} }
+                if (vEnc != null) { try { vEnc.stop(); vEnc.release(); } catch (Exception ignored) {} }
+                if (aEnc != null) { try { aEnc.stop(); aEnc.release(); } catch (Exception ignored) {} }
+                if (muxer != null) { try { muxer.stop(); muxer.release(); } catch (Exception ignored) {} }
+                if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                    EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+                    if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface);
+                    if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext);
+                    EGL14.eglTerminate(eglDisplay);
+                }
+            }
+        });
+    }
+
+    private void drawOesQuad(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH) {
+        GLES20.glUseProgram(prog);
+        fb.position(0);
+        int aPos = GLES20.glGetAttribLocation(prog, "aPos");
+        int aTex = GLES20.glGetAttribLocation(prog, "aTex");
+        GLES20.glEnableVertexAttribArray(aPos);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, fb);
+        fb.position(2);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
+
+        float vRatio = (float) dec.vidW / Math.max(1, dec.vidH);
+        float dRatio = (float) boxW / Math.max(1, boxH);
+        float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
+        if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * 0.5f; }
+        else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * 0.5f; }
+        float sc = clip != null ? (float) Math.max(1.0, clip.scale) : 1f;
+        if (sc > 1.001f) {
+            float ncw = cw / sc, nch = ch / sc;
+            cx += (cw - ncw) * 0.5f;
+            cy += (ch - nch) * 0.5f;
+            cw = ncw; ch = nch;
+        }
+
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(prog, "uSTMatrix"), 1, false, dec.stMatrix, 0);
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uRect"), rect[0], rect[1], rect[2], rect[3]);
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uCrop"), cx, cy, cw, ch);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uBright"), clip != null ? (float) clip.bright : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uContrast"), clip != null ? (float) clip.contrast : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSat"), clip != null ? (float) clip.sat : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uGray"), clip != null ? (float) clip.gray : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uWarm"), clip != null ? (float) clip.warm : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uOpacity"), clip != null ? (float) clip.opacity : 1f);
+
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, dec.texId);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    private void draw2dOverlay(int prog, FloatBuffer fb, int texId) {
+        GLES20.glUseProgram(prog);
+        fb.position(0);
+        int aPos = GLES20.glGetAttribLocation(prog, "aPos");
+        int aTex = GLES20.glGetAttribLocation(prog, "aTex");
+        GLES20.glEnableVertexAttribArray(aPos);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, fb);
+        fb.position(2);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    private int buildProgram(String vsSrc, String fsSrc) {
+        int vs = GLES20.glCreateShader(GLES20.GL_VERTEX_SHADER);
+        GLES20.glShaderSource(vs, vsSrc); GLES20.glCompileShader(vs);
+        int fs = GLES20.glCreateShader(GLES20.GL_FRAGMENT_SHADER);
+        GLES20.glShaderSource(fs, fsSrc); GLES20.glCompileShader(fs);
+        int p = GLES20.glCreateProgram();
+        GLES20.glAttachShader(p, vs); GLES20.glAttachShader(p, fs); GLES20.glLinkProgram(p);
+        return p;
+    }
+
+    private List<ClipSeg> parseClips(String js) throws Exception {
+        JSONArray arr = new JSONArray(js);
+        List<ClipSeg> out = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.getJSONObject(i);
+            ClipSeg c = new ClipSeg();
+            c.start = o.optDouble("start", 0); c.end = o.optDouble("end", 1);
+            c.speed = o.optDouble("speed", 1); c.scale = o.optDouble("scale", 1);
+            c.opacity = o.optDouble("opacity", 1); c.bright = o.optDouble("bright", 1);
+            c.contrast = o.optDouble("contrast", 1); c.sat = o.optDouble("sat", 1);
+            c.warm = o.optDouble("warm", 0); c.gray = o.optDouble("gray", 0);
+            c.layout = o.optString("layout", "auto");
+            out.add(c);
+        }
+        return out;
+    }
+
+    private List<OverlaySeg> parseOverlays(String js) throws Exception {
+        JSONArray arr = new JSONArray(js);
+        List<OverlaySeg> out = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.getJSONObject(i);
+            OverlaySeg ov = new OverlaySeg();
+            ov.start = o.optDouble("start", 0); ov.end = o.optDouble("end", 0);
+            ov.path = o.optString("path", "");
+            ov.arLayout = o.optString("arLayout", "auto");
+            out.add(ov);
+        }
+        return out;
+    }
+
+    private List<BrollVidSeg> parseBrollVids(String js) throws Exception {
+        JSONArray arr = new JSONArray(js);
+        List<BrollVidSeg> out = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.getJSONObject(i);
+            BrollVidSeg b = new BrollVidSeg();
+            b.start = o.optDouble("start", 0); b.end = o.optDouble("end", 0);
+            b.speed = o.optDouble("speed", 1); b.inPoint = o.optDouble("inPoint", 0);
+            b.path = o.optString("path", ""); b.layout = o.optString("layout", "fullscreen");
+            out.add(b);
+        }
+        return out;
+    }
+
+    private ClipSeg findClipAt(List<ClipSeg> clips, double outT) {
+        double acc = 0;
+        for (ClipSeg c : clips) {
+            double d = (c.end - c.start) / Math.max(0.25, c.speed);
+            if (outT <= acc + d) return c;
+            acc += d;
+        }
+        return clips.isEmpty() ? null : clips.get(clips.size() - 1);
+    }
+
+    private double mapOutToSrc(List<ClipSeg> clips, double outT) {
+        double acc = 0;
+        for (ClipSeg c : clips) {
+            double spd = Math.max(0.25, c.speed);
+            double d = (c.end - c.start) / spd;
+            if (outT <= acc + d) return Math.min(c.end - 0.005, c.start + (outT - acc) * spd);
+            acc += d;
+        }
+        if (clips.isEmpty()) return outT;
+        return clips.get(clips.size() - 1).end - 0.005;
+    }
+
+    private OverlaySeg findOverlayAt(List<OverlaySeg> list, double t) {
+        for (OverlaySeg o : list) if (t >= o.start && t <= o.end) return o;
+        return null;
+    }
+
+    private BrollVidSeg findBrollVidAt(List<BrollVidSeg> list, double t) {
+        for (BrollVidSeg b : list) if (t >= b.start && t <= b.end) return b;
+        return null;
+    }
+}
