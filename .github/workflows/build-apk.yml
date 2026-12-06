@@ -26,30 +26,26 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-34 build-tools;34.0.0
 
       - name: Install Capacitor dependencies
         run: npm install
 
       - name: Add & Sync Android platform
         run: |
-          if [ ! -d "android/app/src/main" ]; then
+          if [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
+            rm -rf android
             npx cap add android
           fi
           npx cap sync android
 
+      - name: Install Native FastMedia Plugin
+        run: |
+          mkdir -p android/app/src/main/java/com/executor/videostudio
+          cp native/FastMediaPlugin.java android/app/src/main/java/com/executor/videostudio/FastMediaPlugin.java
+          cp native/MainActivity.java android/app/src/main/java/com/executor/videostudio/MainActivity.java
+
       - name: Configure AndroidManifest permissions & largeHeap
         run: |
-          manifest_path="android/app/src/main/AndroidManifest.xml"
-          if [ ! -f "$manifest_path" ]; then
-            echo "AndroidManifest.xml not found, running cap sync..."
-            npx cap sync android || true
-          fi
-          if [ ! -f "$manifest_path" ]; then
-            echo "Still missing $manifest_path"
-            exit 1
-          fi
           python3 - << 'PYEOF'
           import xml.etree.ElementTree as ET
           manifest_path = "android/app/src/main/AndroidManifest.xml"
@@ -57,6 +53,7 @@ jobs:
           tree = ET.parse(manifest_path)
           root = tree.getroot()
           ns = "{http://schemas.android.com/apk/res/android}"
+
           perms = [
               "android.permission.INTERNET",
               "android.permission.WAKE_LOCK",
@@ -75,11 +72,13 @@ jobs:
                   if p == "android.permission.WRITE_EXTERNAL_STORAGE":
                       up.set(ns + "maxSdkVersion", "29")
                   root.insert(0, up)
+
           app_el = root.find("application")
           if app_el is not None:
               app_el.set(ns + "largeHeap", "true")
               app_el.set(ns + "requestLegacyExternalStorage", "true")
               app_el.set(ns + "usesCleartextTraffic", "true")
+
           tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           PYEOF
 
