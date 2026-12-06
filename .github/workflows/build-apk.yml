@@ -39,13 +39,6 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Install Native FastMedia Plugin
-        run: |
-          PKG_DIR="android/app/src/main/java/com/executor/videostudio"
-          mkdir -p "$PKG_DIR"
-          cp Fastmediaplugin.java "$PKG_DIR/FastMediaPlugin.java"
-          cp Mainactivity.java "$PKG_DIR/MainActivity.java"
-
       - name: Configure AndroidManifest permissions & largeHeap
         run: |
           python3 - << 'PYEOF'
