@@ -91,7 +91,8 @@
       }
       .stage-inner{position:relative;width:100%;height:100%;max-width:100%;max-height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:#000;box-shadow:0 8px 32px rgba(0,0,0,.65)}
       #mainVideo,#exportPreviewVideo{background:#000 !important}
-      #mainVideo::-webkit-media-controls-start-playback-button,#mainVideo::-webkit-media-controls-overlay-play-button,#exportPreviewVideo::-webkit-media-controls-start-playback-button,#exportPreviewVideo::-webkit-media-controls-overlay-play-button{display:none !important;-webkit-appearance:none !important;opacity:0 !important}
+      #mainVideo::-webkit-media-controls-start-playback-button,#mainVideo::-webkit-media-controls-overlay-play-button{display:none !important;-webkit-appearance:none !important;opacity:0 !important}
+      #exportPreviewVideo{pointer-events:auto !important;z-index:2}
       #mainVideo{
         max-width:100%;max-height:100%;width:100%;height:100%;object-fit:cover;display:block;
       }
@@ -4801,18 +4802,19 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 dragMoved = false;
                 const hudEl = $("tlHud");
                 const snapEl = $("tlSnapLine");
+                try { if (div.setPointerCapture) div.setPointerCapture(ev.pointerId); } catch {}
                 const holdTimer = holdReady ? null : setTimeout(() => {
                   holdReady = true;
                   window._clipHoldDragging = true;
                   div.classList.add("holding");
                   if (hudEl) { hudEl.textContent = "Hold active — drag to move"; hudEl.classList.add("show"); }
                   try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
-                }, 240);
+                }, 220);
                 const onMove = (mv) => {
                   const dx = mv.clientX - startX;
                   const dy = mv.clientY - startY;
                   if (!holdReady) {
-                    if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+                    if (Math.abs(dx) > 14 || Math.abs(dy) > 14) {
                       if (holdTimer) clearTimeout(holdTimer);
                     }
                     return;
@@ -4877,8 +4879,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   if (snapEl) snapEl.style.display = "none";
                   window.removeEventListener("pointermove", onMove);
                   window.removeEventListener("pointerup", onUp);
+                  try { if (div.releasePointerCapture) div.releasePointerCapture(ev.pointerId); } catch {}
                   if (dragMoved) {
-                    validateCues(); renderTimeline(); renderCueList(); scheduleAutosave();
+                    validateCues(); renderTimeline(); renderCueList(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
                   } else {
                     let curT = mainVideo.currentTime || 0;
                     const alreadySel = state.selectedCue && state.selectedCue.kind === kind && state.selectedCue.idx === idx;
@@ -7179,41 +7182,63 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           return { x: bx, y: by, w: bw, h: bh, isSplit: false, isOverlay: false };
         }
+        function getBrollTransHalf(bCue) {
+          if (!bCue || (bCue.transition || "fade") === "cut") return 0;
+          const cueDur = Math.max(0.4, (bCue.end || (bCue.start + 3)) - bCue.start);
+          return Math.min(0.22, cueDur * 0.28);
+        }
         function getUnifiedBrollTransition(bCue, t, vw, vh) {
           if (!bCue) return null;
-          const elapsed = Math.max(0, t - bCue.start);
-          const cueDur = Math.max(0.4, (bCue.end || (bCue.start + 3)) - bCue.start);
           const tr = bCue.transition || "fade";
-          const inDur = tr === "cut" ? 0.001 : Math.min(0.42, cueDur * 0.42);
-          const p = Math.min(1, elapsed / inDur);
-          const ease = tr === "cut" ? 1 : (1 - Math.pow(1 - p, 4));
+          const half = getBrollTransHalf(bCue);
+          const quint = (u) => { const c = Math.max(0, Math.min(1, u)); return c * c * c * (c * (c * 6 - 15) + 10); };
           const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.14 && resolveMediaForCue(ob));
-          const remOut = Math.max(0, (bCue.end || (bCue.start + cueDur)) - t);
-          const outDur = (tr === "cut" || hasAdjNext) ? 0 : Math.min(0.26, cueDur * 0.30);
-          const outP = outDur > 0.01 && remOut < outDur ? Math.max(0, Math.min(1, remOut / outDur)) : 1;
-          const outAlpha = outP * outP * (3 - 2 * outP);
+          const inWin = half > 0.01 && t >= bCue.start - half && t <= bCue.start + half;
+          const outWin = !hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end + half;
+          const ease = inWin ? quint((t - (bCue.start - half)) / (2 * half)) : (t < bCue.start - half ? 0 : 1);
+          const outS = outWin ? quint((t - (bCue.end - half)) / (2 * half)) : (t > bCue.end + half ? 1 : 0);
+          const outAlpha = hasAdjNext ? 1 : (1 - outS);
           const lay = bCue.layout || "fullscreen";
           const isSplit = lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right";
           let brDx = 0, brDy = 0, brZoom = 1, arDx = 0, arDy = 0, arZoom = 1;
-          if (tr === "slide" || tr === "whip-pan") {
-            const mult = tr === "whip-pan" ? 1.15 : 1.0;
-            brDx = (1 - ease) * vw * mult;
-            arDx = isSplit ? brDx : (brDx - vw * mult);
-          } else if (tr === "slide-left") {
-            brDx = -(1 - ease) * vw;
-            arDx = isSplit ? brDx : (brDx + vw);
-          } else if (tr === "slide-up") {
-            brDy = (1 - ease) * vh;
-            arDy = isSplit ? brDy : (brDy - vh);
-          } else if (tr === "slide-down") {
-            brDy = -(1 - ease) * vh;
-            arDy = isSplit ? brDy : (brDy + vh);
-          } else if (tr === "zoom" || tr === "zoom-in") {
-            brZoom = 1.14 - 0.14 * ease;
-            arZoom = 1.0 + 0.14 * ease;
+          const mult = tr === "whip-pan" ? 1.15 : 1.0;
+          if (inWin) {
+            if (tr === "slide" || tr === "whip-pan") {
+              brDx = (1 - ease) * vw * mult;
+              arDx = isSplit ? brDx : (-ease * vw * mult);
+            } else if (tr === "slide-left") {
+              brDx = -(1 - ease) * vw;
+              arDx = isSplit ? brDx : (ease * vw);
+            } else if (tr === "slide-up") {
+              brDy = (1 - ease) * vh;
+              arDy = isSplit ? brDy : (-ease * vh);
+            } else if (tr === "slide-down") {
+              brDy = -(1 - ease) * vh;
+              arDy = isSplit ? brDy : (ease * vh);
+            } else if (tr === "zoom" || tr === "zoom-in") {
+              brZoom = 0.88 + 0.12 * ease;
+              arZoom = isSplit ? brZoom : (1.0 + 0.16 * ease);
+            }
+          } else if (outWin) {
+            if (tr === "slide" || tr === "whip-pan") {
+              brDx = -outS * vw * mult;
+              arDx = isSplit ? brDx : ((1 - outS) * vw * mult);
+            } else if (tr === "slide-left") {
+              brDx = outS * vw;
+              arDx = isSplit ? brDx : (-(1 - outS) * vw);
+            } else if (tr === "slide-up") {
+              brDy = -outS * vh;
+              arDy = isSplit ? brDy : ((1 - outS) * vh);
+            } else if (tr === "slide-down") {
+              brDy = outS * vh;
+              arDy = isSplit ? brDy : (-(1 - outS) * vh);
+            } else if (tr === "zoom" || tr === "zoom-in") {
+              brZoom = 1.0 + 0.16 * outS;
+              arZoom = isSplit ? brZoom : (0.88 + 0.12 * outS);
+            }
           }
-          const isTransitioning = tr !== "cut" && (ease < 0.999 || outP < 0.999);
-          return { tr, ease, outAlpha, isSplit, brDx, brDy, brZoom, arDx, arDy, arZoom, isTransitioning };
+          const isTransitioning = inWin || outWin;
+          return { tr, ease, outAlpha, isSplit, brDx, brDy, brZoom, arDx, arDy, arZoom, isTransitioning, inWin, outWin };
         }
         function drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, splitLay, t) {
           let srcEl = vidEl;
@@ -7229,7 +7254,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (lctx) lctx.drawImage(srcEl, 0, 0, sw0, sh0);
           }
           const arKf = interpolateKeyframes(activeAr, t);
-          const activeTransBr = state.brollCues.find((x) => t >= x.start && t <= x.end && resolveMediaForCue(x) && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
+          const activeTransBr = state.brollCues.find((x) => {
+            const h = getBrollTransHalf(x);
+            if (!(t >= x.start - h && t <= x.end + h)) return false;
+            if (state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted) return false;
+            const fo = resolveMediaForCue(x);
+            if (!fo) return false;
+            const xLay = x.layout || "fullscreen";
+            const isOvGfx = xLay === "overlay" || (!x.manualLayout && fo.isImage && (x.mediaType === "png" || fo.hasAlpha) && !xLay.startsWith("split-") && xLay !== "pip" && xLay !== "pip-circle");
+            if (isOvGfx || xLay === "pip" || xLay === "pip-circle") return false;
+            return true;
+          });
           const uTr = activeTransBr ? getUnifiedBrollTransition(activeTransBr, t, bw, bh) : null;
           const arSc = (arKf ? Number(arKf.scale || 1) : (activeAr && activeAr.scale ? Number(activeAr.scale) : 1)) * camSc * (uTr ? uTr.arZoom : 1);
           const arRot = arKf ? Number(arKf.rotate || 0) : (activeAr && activeAr.rotate ? Number(activeAr.rotate) : 0);
@@ -7269,8 +7304,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const vw0 = srcEl.videoWidth || srcEl.width || bw, vh0 = srcEl.videoHeight || srcEl.height || bh;
             const dRatio = tb.w / tb.h, vRatio = vw0 / vh0;
             let sx = 0, sy = 0, sw = vw0, sh = vh0;
-            const arBx = tb.isSplit ? Math.max(0, Math.min(1, safeArX)) : 0.5;
-            const arBy = tb.isSplit ? Math.max(0, Math.min(1, hasManualArPos ? safeArY : 0.14)) : 0.5;
+            const arBx = tb.isSplit ? Math.max(0, Math.min(1, 1.0 - safeArX)) : 0.5;
+            const arBy = tb.isSplit ? Math.max(0, Math.min(1, hasManualArPos ? (0.14 - (safeArY - 0.5)) : 0.14)) : 0.5;
             if (vRatio > dRatio) { sw = vh0 * dRatio; sx = (vw0 - sw) * Math.max(0, Math.min(1, arBx)); }
             else if (vRatio < dRatio) { sh = vw0 / dRatio; sy = (vh0 - sh) * Math.max(0, Math.min(1, arBy)); }
             if (!tb.isOverlay && arSc > 1.001) {
@@ -7417,9 +7452,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           });
         });
         voiceVolSlider.addEventListener("input", () => {
-          state.voiceVol = parseFloat(voiceVolSlider.value) || 1;
+          const parsed = parseFloat(voiceVolSlider.value);
+          state.voiceVol = Number.isFinite(parsed) ? parsed : 1;
           voiceVolLbl.textContent = state.voiceVol.toFixed(2);
-          mainVideo.volume = Math.min(1, state.voiceVol);
+          ensurePreviewAudio();
+          if (previewVoiceGain) {
+            previewVoiceGain.gain.value = Math.max(0, state.voiceVol);
+            mainVideo.volume = 1;
+          } else {
+            mainVideo.volume = Math.max(0, Math.min(1, state.voiceVol));
+          }
+          scheduleAutosave();
         });
         sfxVolSlider.addEventListener("input", () => {
           state.sfxVol = parseFloat(sfxVolSlider.value) || 1;
@@ -7611,15 +7654,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const elapsed = Math.max(0, t - bCue.start);
           const cueDur = Math.max(0.4, (bCue.end || (bCue.start + 3)) - bCue.start);
           const cueProg = Math.max(0, Math.min(1, elapsed / cueDur));
-          const tr = bCue.transition || "fade";
-          const inDur = tr === "cut" ? 0.001 : Math.min(0.42, cueDur * 0.42);
-          const p = Math.min(1, elapsed / inDur);
-          const ease = tr === "cut" ? 1 : (1 - Math.pow(1 - p, 4));
-          const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.14 && resolveMediaForCue(ob));
-          const remOut = Math.max(0, (bCue.end || (bCue.start + cueDur)) - t);
-          const outDur = (tr === "cut" || hasAdjNext) ? 0 : Math.min(0.26, cueDur * 0.30);
-          const outP = outDur > 0.01 && remOut < outDur ? Math.max(0, Math.min(1, remOut / outDur)) : 1;
-          const outAlpha = outP * outP * (3 - 2 * outP);
+          const uTrM = getUnifiedBrollTransition(bCue, t, vw, vh);
+          const tr = uTrM.tr;
+          const ease = uTrM.ease;
+          const outAlpha = uTrM.outAlpha;
           const lay = bCue.layout || "fullscreen";
           const isOverlayGraphic = lay === "overlay" || (!bCue.manualLayout && fileObj.isImage && (bCue.mediaType === "png" || fileObj.hasAlpha) && lay !== "split-top" && lay !== "split-bottom" && lay !== "split-left" && lay !== "split-right" && lay !== "pip");
           const bKf = interpolateKeyframes(bCue, t);
@@ -8822,18 +8860,28 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const arSpd = activeAr && activeAr.speed ? Number(activeAr.speed) : 1;
           const arVol = activeAr && activeAr.volume != null ? Number(activeAr.volume) : 1;
           if (Math.abs((mainVideo.playbackRate || 1) - arSpd) > 0.01) { try { mainVideo.playbackRate = arSpd; } catch {} }
-          const targetVol = Math.max(0, Math.min(1, arVol * (state.voiceVol != null ? Number(state.voiceVol) : 1)));
-          if (Math.abs((mainVideo.volume ?? 1) - targetVol) > 0.02) { try { mainVideo.volume = targetVol; } catch {} }
+          const rawTargetVol = Math.max(0, arVol * (state.voiceVol != null ? Number(state.voiceVol) : 1));
+          if (previewVoiceGain) {
+            if (Math.abs(previewVoiceGain.gain.value - rawTargetVol) > 0.02) previewVoiceGain.gain.value = rawTargetVol;
+            if (Math.abs((mainVideo.volume ?? 1) - 1) > 0.02) { try { mainVideo.volume = 1; } catch {} }
+          } else {
+            const clampedVol = Math.min(1, rawTargetVol);
+            if (Math.abs((mainVideo.volume ?? 1) - clampedVol) > 0.02) { try { mainVideo.volume = clampedVol; } catch {} }
+          }
           const camSc = getCameraScaleAt(t) * arSc;
           const prevSplit = (state.brollCues.find((x) => t >= x.start && t <= x.end && resolveMediaForCue(x) && (x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right")) || {}).layout || "";
-          const activeBrollsPre = state.brollCues.filter((x) => t >= x.start && t <= x.end && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
+          const activeBrollsPre = state.brollCues.filter((x) => { const h = getBrollTransHalf(x); return t >= x.start - h && t <= x.end + h && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted); });
           const arZ = getClipZ(activeAr, "aroll", 0);
           const fCssCheck = getColorFilterCss(state.colorGrade, activeAr, true);
           const hasArKfs = Boolean(activeAr && Array.isArray(activeAr.keyframes) && activeAr.keyframes.length > 0);
           const hasArCropFlag = Boolean(activeAr && (activeAr.cropT || activeAr.cropB || activeAr.cropL || activeAr.cropR));
           const ratioOverride = Boolean($("previewRatioSel") && $("previewRatioSel").value !== "auto");
           const hasUnifiedTransPrev = activeBrollsPre.some((bc) => {
-            if (!resolveMediaForCue(bc)) return false;
+            const fo = resolveMediaForCue(bc);
+            if (!fo) return false;
+            const bLay = bc.layout || "fullscreen";
+            const isOvGfx = bLay === "overlay" || (!bc.manualLayout && fo.isImage && (bc.mediaType === "png" || fo.hasAlpha) && !bLay.startsWith("split-") && bLay !== "pip" && bLay !== "pip-circle");
+            if (isOvGfx || bLay === "pip" || bLay === "pip-circle") return false;
             const ut = getUnifiedBrollTransition(bc, t, 100, 100);
             return Boolean(ut && ut.isTransitioning);
           });
@@ -9038,6 +9086,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         let previewAudioCtx = null;
         let previewMusicSrc = null;
         let previewMusicGain = null;
+        let previewVoiceGain = null;
+        let previewVoiceConnected = false;
         let lastAudioT = -1;
         let firedAudioKeys = new Set();
 
@@ -9048,6 +9098,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           if (previewAudioCtx && previewAudioCtx.state === "suspended") {
             previewAudioCtx.resume().catch(() => {});
+          }
+          if (previewAudioCtx && !previewVoiceConnected && mainVideo) {
+            try {
+              const vSrc = previewAudioCtx.createMediaElementSource(mainVideo);
+              previewVoiceGain = previewAudioCtx.createGain();
+              previewVoiceGain.gain.value = state.voiceVol != null ? Number(state.voiceVol) : 1.0;
+              vSrc.connect(previewVoiceGain);
+              previewVoiceGain.connect(previewAudioCtx.destination);
+              previewVoiceConnected = true;
+            } catch (e) {}
           }
           return previewAudioCtx;
         }
@@ -9886,8 +9946,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
-                    for (let dt = 0.033; dt <= 0.43; dt += 0.033) addPt(bs + dt);
-                    for (let dt = 0.033; dt <= 0.27; dt += 0.033) addPt(be - dt);
+                    const h = getBrollTransHalf(b) || 0.22;
+                    for (let dt = -h; dt <= h; dt += 0.033) { addPt(bs + dt); addPt(be + dt); }
                   }
                 }
               });
@@ -9928,7 +9988,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const s = pts[si], e = pts[si + 1];
                 if (e - s < 0.015) continue;
                 const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
-                const activeImgs = state.brollCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
+                const activeImgs = state.brollCues.filter((x) => { const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
                 if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
