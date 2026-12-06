@@ -992,7 +992,7 @@ public class GpuExportPlugin extends Plugin {
             return;
         }
         final String safeName = reqName.replaceAll("[^a-zA-Z0-9._-]", "_");
-        exec.execute(() -> {
+        executor.execute(() -> {
             try {
                 String cleanPath = rawSrc.startsWith("file://") ? Uri.parse(rawSrc).getPath() : rawSrc;
                 File srcFile = new File(cleanPath);
