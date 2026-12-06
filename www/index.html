@@ -9748,9 +9748,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
                 const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
                 const outRel = `ExecutorPro/executor_${stamp}.mp4`;
-                await gpuFs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
-                const outUriRes = await gpuFs.getUri({ path: outRel, directory: "DOCUMENTS" });
-                const outNativePath = toFsPath(outUriRes.uri);
+                const cacheOutName = "gpu_export_out.mp4";
+                const cacheOutUriRes = await gpuFs.getUri({ path: cacheOutName, directory: "CACHE" });
+                const outNativePath = toFsPath(cacheOutUriRes.uri);
 
                 exportStatus.textContent = "Phone GPU Rendering (0%)...";
                 progListener = await gpuPlug.addListener("exportProgress", (ev) => {
@@ -9775,7 +9775,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 });
 
                 if (gpuRes && gpuRes.outPath) {
-                  const webPreviewUrl = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(outUriRes.uri) : "";
+                  await gpuFs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
+                  await gpuFs.copy({ from: cacheOutName, directory: "CACHE", to: outRel, toDirectory: "DOCUMENTS" });
+                  const docUriRes = await gpuFs.getUri({ path: outRel, directory: "DOCUMENTS" });
+                  const webPreviewUrl = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(docUriRes.uri) : "";
                   blob = await (await fetch(webPreviewUrl)).blob();
                   ext = "mp4";
                   gpuDone = true;
@@ -9786,6 +9789,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 }
               } catch (gpuErr) {
                 console.warn("GpuExport fallback to WebCodecs:", gpuErr);
+                showToast("GPU fallback: " + (gpuErr && gpuErr.message ? gpuErr.message : gpuErr));
               } finally {
                 if (progListener && progListener.remove) { try { await progListener.remove(); } catch {} }
               }
