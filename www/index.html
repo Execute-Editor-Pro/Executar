@@ -9579,7 +9579,221 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
 
             let blob = null, ext = "mp4";
-            if (useWebCodecs) {
+            let gpuDone = false;
+            const gpuPlug = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
+            const gpuFs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+            if (gpuPlug && gpuFs && (state.arollNativeUri || state.arollFile || state.videoUrl)) {
+              let progListener = null;
+              try {
+                exportStatus.textContent = "Preparing Phone GPU Export...";
+                exportProgress.style.width = "6%";
+                try { await gpuFs.requestPermissions(); } catch {}
+                const toFsPath = (u) => String(u || "").replace(/^file:\/\//, "");
+
+                let arPath = state.arollNativeUri ? toFsPath(state.arollNativeUri) : "";
+                if (!arPath) {
+                  const srcBlob = state.arollFile || await (await fetch(state.videoUrl)).blob();
+                  const b64 = await blobToBase64(srcBlob);
+                  await gpuFs.writeFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                  const u = await gpuFs.getUri({ path: "gpu_aroll_tmp.mp4", directory: "CACHE" });
+                  arPath = toFsPath(u.uri);
+                }
+
+                // 1. Write mixedAudioBuf as 16-bit PCM WAV if present
+                let audioWavPath = null;
+                if (mixedAudioBuf) {
+                  const ch0 = mixedAudioBuf.getChannelData(0);
+                  const ch1 = mixedAudioBuf.numberOfChannels > 1 ? mixedAudioBuf.getChannelData(1) : ch0;
+                  const nSamples = ch0.length;
+                  const wavBuf = new ArrayBuffer(44 + nSamples * 4);
+                  const dv = new DataView(wavBuf);
+                  const ws = (off, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+                  ws(0, "RIFF"); dv.setUint32(4, 36 + nSamples * 4, true); ws(8, "WAVE");
+                  ws(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+                  dv.setUint16(22, 2, true); dv.setUint32(24, 48000, true);
+                  dv.setUint32(28, 48000 * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true);
+                  ws(36, "data"); dv.setUint32(40, nSamples * 4, true);
+                  let p = 44;
+                  for (let i = 0; i < nSamples; i++) {
+                    const l = Math.max(-1, Math.min(1, ch0[i]));
+                    const r = Math.max(-1, Math.min(1, ch1[i]));
+                    dv.setInt16(p, l < 0 ? l * 0x8000 : l * 0x7fff, true);
+                    dv.setInt16(p + 2, r < 0 ? r * 0x8000 : r * 0x7fff, true);
+                    p += 4;
+                  }
+                  const wavB64 = await blobToBase64(new Blob([wavBuf], { type: "audio/wav" }));
+                  await gpuFs.writeFile({ path: "gpu_audio.wav", data: wavB64, directory: "CACHE" });
+                  const au = await gpuFs.getUri({ path: "gpu_audio.wav", directory: "CACHE" });
+                  audioWavPath = toFsPath(au.uri);
+                }
+
+                // 2. Pre-render transparent overlay PNGs (image B-Rolls, Text Popups, Captions, Watermark, ProgBar)
+                exportStatus.textContent = "Preparing Overlays & Text...";
+                const ptsSet = new Set([0, outDur]);
+                const addPt = (v) => { if (Number.isFinite(v) && v >= 0 && v <= outDur) ptsSet.add(Number(v.toFixed(2))); };
+                state.brollCues.forEach((b) => {
+                  const fo = resolveMediaForCue(b);
+                  if (!fo || fo.isImage) {
+                    const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
+                    addPt(bs); addPt(be);
+                    if (b.transition && b.transition !== "cut") {
+                      addPt(bs + 0.08); addPt(bs + 0.16); addPt(bs + 0.24);
+                    }
+                  }
+                });
+                state.popupCues.forEach((p) => {
+                  const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
+                  addPt(ps); addPt(pe);
+                  addPt(ps + 0.08); addPt(ps + 0.16); addPt(ps + 0.24);
+                  if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
+                    addPt(ps + 0.34); addPt(ps + 0.44);
+                  }
+                });
+                (state.captionCues || []).forEach((c) => {
+                  const cs = mapSrcToOut(c.start), ce = mapSrcToOut(c.end);
+                  addPt(cs); addPt(ce);
+                  const wCnt = (c.words || []).length;
+                  for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
+                });
+                if (state.topProgBar) {
+                  for (let pt = 0; pt < outDur; pt += 0.5) addPt(pt);
+                }
+                const pts = [...ptsSet].sort((a, b) => a - b);
+                const ovCvs = document.createElement("canvas");
+                ovCvs.width = w; ovCvs.height = h;
+                const ovCtx = ovCvs.getContext("2d");
+                const overlaysList = [];
+                const mapOutToSrcSimple = (ot) => {
+                  let acc = 0;
+                  for (const c of keptClips) {
+                    const d = (c.end - c.start) / c.speed;
+                    if (ot <= acc + d) return Math.min(c.end - 0.005, c.start + (ot - acc) * c.speed);
+                    acc += d;
+                  }
+                  return keptClips[keptClips.length - 1].end - 0.005;
+                };
+                for (let si = 0; si < pts.length - 1; si++) {
+                  if (state.abortFlag) break;
+                  const s = pts[si], e = pts[si + 1];
+                  if (e - s < 0.02) continue;
+                  const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
+                  const activeImgs = state.brollCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
+                  const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
+                  const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
+                  if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !state.topProgBar && !(state.socialIg || state.socialFb || state.socialYt)) continue;
+
+                  ovCtx.clearRect(0, 0, w, h);
+                  activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
+                  drawPopups(ovCtx, 0, 0, w, h, midSrcT);
+                  drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
+                  const ovBlob = await new Promise((res) => ovCvs.toBlob(res, "image/png"));
+                  if (ovBlob) {
+                    const ovName = `gpu_ov_${si}.png`;
+                    await gpuFs.writeFile({ path: ovName, data: await blobToBase64(ovBlob), directory: "CACHE" });
+                    const ou = await gpuFs.getUri({ path: ovName, directory: "CACHE" });
+                    const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
+                    const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
+                    const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
+                    overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout });
+                  }
+                }
+
+                // 3. Collect B-Roll Videos
+                const brollVidsList = [];
+                for (const bc of state.brollCues) {
+                  const fo = resolveMediaForCue(bc);
+                  if (fo && !fo.isImage) {
+                    let bp = fo.nativeUri ? toFsPath(fo.nativeUri) : "";
+                    if (!bp && fo.blob) {
+                      const bn = `gpu_br_${bc.cueId || brollVidsList.length}.mp4`;
+                      await gpuFs.writeFile({ path: bn, data: await blobToBase64(fo.blob), directory: "CACHE" });
+                      const bu = await gpuFs.getUri({ path: bn, directory: "CACHE" });
+                      bp = toFsPath(bu.uri);
+                    }
+                    if (bp) {
+                      brollVidsList.push({
+                        start: mapSrcToOut(bc.start),
+                        end: mapSrcToOut(bc.end),
+                        speed: Number(bc.speed || 1),
+                        inPoint: Number(bc.inPoint || 0),
+                        path: bp,
+                        layout: bc.layout || "fullscreen",
+                      });
+                    }
+                  }
+                }
+
+                // 4. Build A-Roll clip metadata with color & layout
+                const fullClips = (state.arollClips && state.arollClips.length ? [...state.arollClips].sort((a, b) => a.start - b.start) : [{ start: 0, end: rawDur }]).map((c) => {
+                  const g = normalizeColorGrade(c.colorGrade != null ? c.colorGrade : state.colorGrade);
+                  let b = c.clrBright != null ? Number(c.clrBright) : state.clrBright;
+                  let ct = c.clrContrast != null ? Number(c.clrContrast) : state.clrContrast;
+                  let s = c.clrSat != null ? Number(c.clrSat) : state.clrSat;
+                  let wm = c.clrWarm != null ? Number(c.clrWarm) : state.clrWarm;
+                  let gr = 0;
+                  if (g === "cinematic") { ct *= 1.12; s *= 1.15; b *= 0.97; }
+                  else if (g === "warm") { wm = Math.max(wm, 0.16); s *= 1.20; ct *= 1.06; }
+                  else if (g === "punchy") { ct *= 1.22; s *= 1.28; b *= 1.03; }
+                  else if (g === "bw") { gr = 1; ct *= 1.20; }
+                  return {
+                    start: Math.max(0, c.start),
+                    end: Math.min(rawDur, c.end),
+                    speed: Math.max(0.25, Math.min(3.0, Number(c.speed) || 1)),
+                    scale: Number(c.scale || 1),
+                    opacity: c.opacity != null ? Number(c.opacity) : 1,
+                    bright: b, contrast: ct, sat: s, warm: wm, gray: gr,
+                    layout: c.layout || "auto",
+                  };
+                });
+
+                const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+                const outRel = `ExecutorPro/executor_${stamp}.mp4`;
+                await gpuFs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
+                const outUriRes = await gpuFs.getUri({ path: outRel, directory: "DOCUMENTS" });
+                const outNativePath = toFsPath(outUriRes.uri);
+
+                exportStatus.textContent = "Phone GPU Rendering (0%)...";
+                progListener = await gpuPlug.addListener("exportProgress", (ev) => {
+                  if (ev && typeof ev.pct === "number") {
+                    exportProgress.style.width = `${Math.max(10, Math.min(99, ev.pct))}%`;
+                    exportStatus.textContent = `Phone GPU Rendering ${ev.pct}% (${ev.frame}/${ev.total})...`;
+                  }
+                });
+
+                const gpuRes = await gpuPlug.exportVideo({
+                  arollPath: arPath,
+                  audioWavPath: audioWavPath,
+                  outPath: outNativePath,
+                  width: w,
+                  height: h,
+                  fps: fps,
+                  bitrate: bitrate,
+                  outDuration: outDur,
+                  clipsJson: JSON.stringify(fullClips),
+                  overlaysJson: JSON.stringify(overlaysList),
+                  brollVidsJson: JSON.stringify(brollVidsList),
+                });
+
+                if (gpuRes && gpuRes.outPath) {
+                  const webPreviewUrl = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(outUriRes.uri) : "";
+                  blob = await (await fetch(webPreviewUrl)).blob();
+                  ext = "mp4";
+                  gpuDone = true;
+                  exportProgress.style.width = "100%";
+                  exportBadge.textContent = "Ready";
+                  exportStatus.textContent = `GPU Export Ready (MP4, ${(gpuRes.size / (1024 * 1024)).toFixed(1)} MB) · Saved to Documents/${outRel} ✓`;
+                  showToast(`GPU Export saved to Documents/${outRel} ✓`);
+                }
+              } catch (gpuErr) {
+                console.warn("GpuExport fallback to WebCodecs:", gpuErr);
+              } finally {
+                if (progListener && progListener.remove) { try { await progListener.remove(); } catch {} }
+              }
+            }
+
+            if (gpuDone) {
+              // Skip WebCodecs loop
+            } else if (useWebCodecs) {
               exportStatus.textContent = useMP4 ? "Encoding AAC audio..." : "Encoding Opus audio...";
               let audioRes = mixedAudioBuf ? await encodeAudioBuffer(mixedAudioBuf, useMP4 ? "mp4a.40.2" : "opus") : null;
               if (useMP4 && mixedAudioBuf && !audioRes) {
@@ -9823,9 +10037,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               exportProgress.style.width = "100%";
               exportBadge.textContent = "Ready";
               exportStatus.textContent = `Ready (${ext.toUpperCase()}, ${(blob.size / (1024 * 1024)).toFixed(1)} MB, ${fmt(outDur)})`;
-                            saveExportInCapacitorApk(blob, ext).then((savedNat) => {
-                if (savedNat) exportStatus.textContent += " · Saved to Documents/ExecutorPro ✓";
-              });
+                            if (!gpuDone) {
+                saveExportInCapacitorApk(blob, ext).then((savedNat) => {
+                  if (savedNat) exportStatus.textContent += " · Saved to Documents/ExecutorPro ✓";
+                });
+              }
             }
           } catch (err) {
             exportBadge.textContent = "Error";
