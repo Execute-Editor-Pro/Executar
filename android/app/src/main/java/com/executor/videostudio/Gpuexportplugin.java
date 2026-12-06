@@ -60,11 +60,21 @@ public class GpuExportPlugin extends Plugin {
         "uniform mat4 uSTMatrix;\n" +
         "uniform vec4 uRect;\n" +
         "uniform vec4 uCrop;\n" +
+        "uniform float uFlipH;\n" +
+        "uniform float uRotRad;\n" +
         "varying vec2 vTex;\n" +
+        "varying vec2 vLocal;\n" +
         "void main() {\n" +
         "  vec2 pos = vec2(mix(uRect.x, uRect.z, (aPos.x + 1.0) * 0.5), mix(uRect.y, uRect.w, (aPos.y + 1.0) * 0.5));\n" +
         "  gl_Position = vec4(pos, 0.0, 1.0);\n" +
-        "  vec2 cTex = uCrop.xy + aTex * uCrop.zw;\n" +
+        "  vLocal = aTex;\n" +
+        "  vec2 t = aTex - 0.5;\n" +
+        "  if (uFlipH > 0.5) t.x = -t.x;\n" +
+        "  if (abs(uRotRad) > 0.01) {\n" +
+        "    float cs = cos(uRotRad); float sn = sin(uRotRad);\n" +
+        "    t = vec2(t.x * cs - t.y * sn, t.x * sn + t.y * cs);\n" +
+        "  }\n" +
+        "  vec2 cTex = uCrop.xy + (t + 0.5) * uCrop.zw;\n" +
         "  vTex = (uSTMatrix * vec4(cTex, 0.0, 1.0)).xy;\n" +
         "}";
 
@@ -72,6 +82,7 @@ public class GpuExportPlugin extends Plugin {
         "#extension GL_OES_EGL_image_external : require\n" +
         "precision mediump float;\n" +
         "varying vec2 vTex;\n" +
+        "varying vec2 vLocal;\n" +
         "uniform samplerExternalOES uTex;\n" +
         "uniform float uBright;\n" +
         "uniform float uContrast;\n" +
@@ -79,6 +90,10 @@ public class GpuExportPlugin extends Plugin {
         "uniform float uGray;\n" +
         "uniform float uWarm;\n" +
         "uniform float uOpacity;\n" +
+        "uniform vec2 uBoxPx;\n" +
+        "uniform float uCornerPx;\n" +
+        "uniform float uBorderPx;\n"
+        "uniform vec3 uBorderClr;\n" +
         "void main() {\n" +
         "  vec4 c = texture2D(uTex, vTex);\n" +
         "  c.rgb *= uBright;\n" +
@@ -90,7 +105,23 @@ public class GpuExportPlugin extends Plugin {
         "    c.rgb = mix(c.rgb, sepia, uWarm);\n" +
         "  }\n" +
         "  if (uGray > 0.5) c.rgb = vec3(luma);\n" +
-        "  gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a * uOpacity);\n" +
+        "  vec3 rgb = clamp(c.rgb, 0.0, 1.0);\n" +
+        "  float alpha = c.a * uOpacity;\n" +
+        "  if (uCornerPx > 0.5 || uBorderPx > 0.5) {\n" +
+        "    vec2 halfB = uBoxPx * 0.5;\n" +
+        "    vec2 p = (vLocal - 0.5) * uBoxPx;\n" +
+        "    float r = min(uCornerPx, min(halfB.x, halfB.y));\n" +
+        "    vec2 q = abs(p) - (halfB - vec2(r));\n" +
+        "    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;\n" +
+        "    if (d > 1.0) discard;\n" +
+        "    float edgeAA = 1.0 - smoothstep(-0.5, 1.0, d);\n" +
+        "    if (uBorderPx > 0.2 && d > -uBorderPx) {\n" +
+        "      float bMix = smoothstep(-uBorderPx - 1.0, -uBorderPx + 0.5, d);\n" +
+        "      rgb = mix(rgb, uBorderClr, bMix);\n" +
+        "    }\n" +
+        "    alpha *= edgeAA;\n" +
+        "  }\n" +
+        "  gl_FragColor = vec4(rgb, alpha);\n" +
         "}";
 
     private static final String VS_2D =
@@ -112,9 +143,15 @@ public class GpuExportPlugin extends Plugin {
 
     static class ClipSeg {
         double start, end, speed, scale, opacity, bright, contrast, sat, warm, gray;
-        String layout;
-        double pipX, pipY, pipScale;
-        boolean isCircle;
+        String layout, mask, pipBorderColor;
+        double xPct, yPct, pipX, pipY, pipBoxScale, pipInnerZoom, pipInnerX, pipInnerY, pipBorderWidth;
+        double cropT, cropB, cropL, cropR, rotate;
+        boolean flipH, manualPos, isCircle;
+    }
+
+    static class CamSeg {
+        double start, end, intensity;
+        String effect;
     }
 
     static class OverlaySeg {
@@ -282,6 +319,7 @@ public class GpuExportPlugin extends Plugin {
         String clipsJson = call.getString("clipsJson", "[]");
         String overlaysJson = call.getString("overlaysJson", "[]");
         String brollVidsJson = call.getString("brollVidsJson", "[]");
+        String camJson = call.getString("camJson", "[]");
         boolean topProgBar = call.getBoolean("topProgBar", false);
 
         if (arollPath == null || outPath == null) {
@@ -304,6 +342,7 @@ public class GpuExportPlugin extends Plugin {
                 List<ClipSeg> clips = parseClips(clipsJson);
                 List<OverlaySeg> overlays = parseOverlays(overlaysJson);
                 List<BrollVidSeg> brollVids = parseBrollVids(brollVidsJson);
+                List<CamSeg> camCues = parseCams(camJson);
 
                 File outFile = new File(outPath);
                 if (outFile.getParentFile() != null) outFile.getParentFile().mkdirs();
@@ -450,6 +489,7 @@ public class GpuExportPlugin extends Plugin {
                     double outT = fIdx / (double) fps;
                     ClipSeg activeClip = findClipAt(clips, outT);
                     double srcT = mapOutToSrc(clips, outT);
+                    float camSc = getCameraScaleAt(camCues, srcT);
 
                     arDec.decodeTo((long) (srcT * 1_000_000.0));
 
@@ -487,32 +527,51 @@ public class GpuExportPlugin extends Plugin {
                     boolean drawArPipAfterOv = false;
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
                         float[] arRect = "split-top".equals(lay) ? new float[]{-1f, -1f, 1f, 0f} : new float[]{-1f, 0f, 1f, 1f};
-                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w, h / 2);
+                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w, h / 2, 0.14f, 0f, 0f, camSc, false);
                         if (activeBr != null && brDec != null) {
                             float[] brRect = "split-top".equals(lay) ? new float[]{-1f, 0f, 1f, 1f} : new float[]{-1f, -1f, 1f, 0f};
-                            drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2);
+                            drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2, 0.5f, 0f, 0f, 1.0f, false);
                         }
                     } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
                         float[] arRect = "split-left".equals(lay) ? new float[]{0f, -1f, 1f, 1f} : new float[]{-1f, -1f, 0f, 1f};
-                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w / 2, h);
+                        drawOesQuad(progOes, fb, arDec, arRect, activeClip, w / 2, h, 0.14f, 0f, 0f, camSc, false);
                         if (activeBr != null && brDec != null) {
                             float[] brRect = "split-left".equals(lay) ? new float[]{-1f, -1f, 0f, 1f} : new float[]{0f, -1f, 1f, 1f};
-                            drawOesQuad(progOes, fb, brDec, brRect, null, w / 2, h);
+                            drawOesQuad(progOes, fb, brDec, brRect, null, w / 2, h, 0.5f, 0f, 0f, 1.0f, false);
                         }
                     } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
-                        drawOesQuad(progOes, fb, brDec, new float[]{-1f, -1f, 1f, 1f}, null, w, h);
+                        drawOesQuad(progOes, fb, brDec, new float[]{-1f, -1f, 1f, 1f}, null, w, h, 0.5f, 0f, 0f, 1.0f, false);
                         drawArPipAfterOv = true;
                     } else if ("pip-aroll".equals(ovArLay)) {
                         drawArPipAfterOv = true;
                     } else {
-                        drawOesQuad(progOes, fb, arDec, new float[]{-1f, -1f, 1f, 1f}, activeClip, w, h);
+                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false);
                     }
 
                     if (activeOv != null && !loadedOvPath.isEmpty()) {
                         draw2dOverlay(prog2d, fb, ovTexId);
                     }
                     if (drawArPipAfterOv) {
-                        drawOesQuad(progOes, fb, arDec, new float[]{0.38f, 0.35f, 0.92f, 0.90f}, activeClip, (int)(w * 0.27), (int)(h * 0.27));
+                        boolean isCir = "pip-circle".equals(ovArLay) || (activeClip != null && (activeClip.isCircle || "pip-circle".equals(activeClip.layout)));
+                        float boxSc = activeClip != null ? (float) Math.max(0.55, Math.min(1.75, activeClip.pipBoxScale > 0 ? activeClip.pipBoxScale : activeClip.scale)) : 1.0f;
+                        float pipW = w * 0.27f * boxSc;
+                        float maxPipH = h * 0.32f * boxSc;
+                        float rawRatio = (float) arDec.vidH / Math.max(1, arDec.vidW);
+                        float pipH = isCir ? pipW : Math.min(maxPipH, pipW * rawRatio);
+                        if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
+                        boolean isLand = w >= h;
+                        float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
+                        float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
+                        float px = (activeClip != null && activeClip.pipX >= 0) ? (float)(activeClip.pipX * w - pipW * 0.5f) : defPx;
+                        float pyTop = (activeClip != null && activeClip.pipY >= 0) ? (float)(activeClip.pipY * h - pipH * 0.5f) : defPy;
+                        float glL = (px / w) * 2f - 1f;
+                        float glR = ((px + pipW) / w) * 2f - 1f;
+                        float glT = 1f - (pyTop / h) * 2f;
+                        float glB = 1f - ((pyTop + pipH) / h) * 2f;
+                        float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
+                        float bwRaw = activeClip != null ? (float) activeClip.pipBorderWidth : 2.5f;
+                        float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
+                        drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, activeClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true);
                     }
 
                     if (topProgBar && totalFrames > 1) {
@@ -628,7 +687,32 @@ public class GpuExportPlugin extends Plugin {
         });
     }
 
-    private void drawOesQuad(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH) {
+    private float[] applyArPos(float[] rect, ClipSeg clip) {
+        if (clip == null || (!clip.manualPos && Math.abs(clip.xPct - 0.5) <= 0.06 && Math.abs(clip.yPct - 0.5) <= 0.06)) return rect;
+        float dx = (float) ((clip.xPct - 0.5) * 2.0);
+        float dy = (float) (-(clip.yPct - 0.5) * 2.0);
+        return new float[]{rect[0] + dx, rect[1] + dy, rect[2] + dx, rect[3] + dy};
+    }
+
+    private float getClipCornerPx(ClipSeg clip, int w, int h) {
+        if (clip == null || clip.mask == null) return 0f;
+        if ("circle".equals(clip.mask)) return Math.min(w, h) * 0.5f;
+        if ("rounded".equals(clip.mask)) return Math.min(w, h) * 0.14f;
+        if ("pill".equals(clip.mask)) return Math.min(w, h) * 0.5f;
+        return 0f;
+    }
+
+    private float[] parseHexRgb(String hex) {
+        try {
+            String h = (hex == null ? "#ffffff" : hex).replace("#", "");
+            int v = (int) Long.parseLong(h, 16);
+            return new float[]{((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f};
+        } catch (Exception e) {
+            return new float[]{1f, 1f, 1f};
+        }
+    }
+
+    private void drawOesQuad(int prog, FloatBuffer fb, VideoDecoderHelper dec, float[] rect, ClipSeg clip, int boxW, int boxH, float yBias, float cornerPx, float borderPx, float camSc, boolean isPip) {
         GLES20.glUseProgram(prog);
         fb.position(0);
         int aPos = GLES20.glGetAttribLocation(prog, "aPos");
@@ -642,25 +726,43 @@ public class GpuExportPlugin extends Plugin {
         float vRatio = (float) dec.vidW / Math.max(1, dec.vidH);
         float dRatio = (float) boxW / Math.max(1, boxH);
         float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
-        if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * 0.5f; }
-        else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * 0.5f; }
-        float sc = clip != null ? (float) Math.max(1.0, clip.scale) : 1f;
+        float xBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerX)) : 0.5f;
+        float effYBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerY)) : yBias;
+        if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xBias; }
+        else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * effYBias; }
+        float sc = isPip
+            ? (clip != null ? (float) Math.max(1.0, clip.pipInnerZoom) : 1f)
+            : ((clip != null ? (float) Math.max(1.0, clip.scale) : 1f) * camSc);
         if (sc > 1.001f) {
             float ncw = cw / sc, nch = ch / sc;
-            cx += (cw - ncw) * 0.5f;
-            cy += (ch - nch) * 0.5f;
+            cx += (cw - ncw) * xBias;
+            cy += (ch - nch) * effYBias;
             cw = ncw; ch = nch;
         }
+        if (clip != null && (clip.cropL > 0 || clip.cropR > 0 || clip.cropT > 0 || clip.cropB > 0)) {
+            float cl = (float)(clip.cropL / 100.0), cr = (float)(clip.cropR / 100.0);
+            float ct = (float)(clip.cropT / 100.0), cb = (float)(clip.cropB / 100.0);
+            cx += cw * cl; cy += ch * cb;
+            cw = Math.max(0.02f, cw * (1f - cl - cr));
+            ch = Math.max(0.02f, ch * (1f - ct - cb));
+        }
 
+        float[] bRgb = parseHexRgb(clip != null ? clip.pipBorderColor : "#ffffff");
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(prog, "uSTMatrix"), 1, false, dec.stMatrix, 0);
         GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uRect"), rect[0], rect[1], rect[2], rect[3]);
         GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uCrop"), cx, cy, cw, ch);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uFlipH"), (clip != null && clip.flipH) ? 1f : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uRotRad"), clip != null ? (float) Math.toRadians(clip.rotate) : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uBright"), clip != null ? (float) clip.bright : 1f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uContrast"), clip != null ? (float) clip.contrast : 1f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSat"), clip != null ? (float) clip.sat : 1f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uGray"), clip != null ? (float) clip.gray : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uWarm"), clip != null ? (float) clip.warm : 0f);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uOpacity"), clip != null ? (float) clip.opacity : 1f);
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uBoxPx"), (float) Math.max(2, boxW), (float) Math.max(2, boxH));
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uCornerPx"), cornerPx);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uBorderPx"), borderPx);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "uBorderClr"), bRgb[0], bRgb[1], bRgb[2]);
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, dec.texId);
@@ -706,9 +808,62 @@ public class GpuExportPlugin extends Plugin {
             c.contrast = o.optDouble("contrast", 1); c.sat = o.optDouble("sat", 1);
             c.warm = o.optDouble("warm", 0); c.gray = o.optDouble("gray", 0);
             c.layout = o.optString("layout", "auto");
+            c.mask = o.optString("mask", "none");
+            c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
+            c.manualPos = o.optBoolean("manualPos", false);
+            c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
+            c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
+            c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
+            c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", 0.12);
+            c.pipBorderColor = o.optString("pipBorderColor", "#ffffff");
+            c.pipBorderWidth = o.optDouble("pipBorderWidth", 2.5);
+            c.cropT = o.optDouble("cropT", 0); c.cropB = o.optDouble("cropB", 0);
+            c.cropL = o.optDouble("cropL", 0); c.cropR = o.optDouble("cropR", 0);
+            c.flipH = o.optBoolean("flipH", false); c.rotate = o.optDouble("rotate", 0);
+            c.isCircle = o.optBoolean("isCircle", false);
             out.add(c);
         }
         return out;
+    }
+
+    private List<CamSeg> parseCams(String js) throws Exception {
+        JSONArray arr = new JSONArray(js);
+        List<CamSeg> out = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.getJSONObject(i);
+            CamSeg cm = new CamSeg();
+            cm.start = o.optDouble("start", 0); cm.end = o.optDouble("end", 0);
+            cm.intensity = o.optDouble("intensity", 1.12);
+            cm.effect = o.optString("effect", "push-in");
+            out.add(cm);
+        }
+        return out;
+    }
+
+    private float getCameraScaleAt(List<CamSeg> cams, double t) {
+        for (CamSeg c : cams) {
+            if (t >= c.start && t <= c.end) {
+                double dur = Math.max(0.05, c.end - c.start);
+                double p = Math.max(0.0, Math.min(1.0, (t - c.start) / dur));
+                double maxSc = Math.max(1.0, Math.min(1.35, c.intensity));
+                if ("punch-in".equals(c.effect)) {
+                    double ease = Math.min(1.0, (t - c.start) / 0.16);
+                    return (float) (1.0 + (maxSc - 1.0) * (1.0 - Math.pow(1.0 - ease, 3)));
+                }
+                if ("punch-out".equals(c.effect)) {
+                    double outSc = maxSc > 1.02 ? maxSc : 1.12;
+                    double ease = Math.min(1.0, (t - c.start) / 0.20);
+                    return (float) (outSc - (outSc - 1.0) * (1.0 - Math.pow(1.0 - ease, 3)));
+                }
+                if ("pull-out".equals(c.effect) || "zoom-out".equals(c.effect)) {
+                    double outSc = maxSc > 1.02 ? maxSc : 1.12;
+                    return (float) (outSc - (outSc - 1.0) * p);
+                }
+                if ("static".equals(c.effect)) return 1.0f;
+                return (float) (1.0 + (maxSc - 1.0) * p);
+            }
+        }
+        return 1.0f;
     }
 
     private List<OverlaySeg> parseOverlays(String js) throws Exception {
