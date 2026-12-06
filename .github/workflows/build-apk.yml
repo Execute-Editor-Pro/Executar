@@ -34,13 +34,22 @@ jobs:
 
       - name: Add & Sync Android platform
         run: |
-          if [ ! -d "android" ]; then
+          if [ ! -d "android/app/src/main" ]; then
             npx cap add android
           fi
           npx cap sync android
 
       - name: Configure AndroidManifest permissions & largeHeap
         run: |
+          manifest_path="android/app/src/main/AndroidManifest.xml"
+          if [ ! -f "$manifest_path" ]; then
+            echo "AndroidManifest.xml not found, running cap sync..."
+            npx cap sync android || true
+          fi
+          if [ ! -f "$manifest_path" ]; then
+            echo "Still missing $manifest_path"
+            exit 1
+          fi
           python3 - << 'PYEOF'
           import xml.etree.ElementTree as ET
           manifest_path = "android/app/src/main/AndroidManifest.xml"
