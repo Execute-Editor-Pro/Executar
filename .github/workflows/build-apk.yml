@@ -53,6 +53,12 @@ jobs:
             cp MainActivity.java android/app/src/main/java/com/executor/videostudio/MainActivity.java
           fi
 
+          if [ -f "native/GpuExportPlugin.java" ]; then
+            cp native/GpuExportPlugin.java android/app/src/main/java/com/executor/videostudio/GpuExportPlugin.java
+          elif [ -f "GpuExportPlugin.java" ]; then
+            cp GpuExportPlugin.java android/app/src/main/java/com/executor/videostudio/GpuExportPlugin.java
+          fi
+
       - name: Configure AndroidManifest permissions & largeHeap
         run: |
           python3 - << 'PYEOF'
