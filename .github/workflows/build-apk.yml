@@ -47,7 +47,9 @@ jobs:
       - name: Add & Sync Android platform
         run: |
           mkdir -p /tmp/saved_java
-          find . -maxdepth 9 -name "*.java" -exec cp {} /tmp/saved_java/ \; 2>/dev/null || true
+          find . -maxdepth 9 -iname "*fast*media*.java" -exec cp {} /tmp/saved_java/FastMediaPlugin.java \; 2>/dev/null || true
+          find . -maxdepth 9 -iname "*gpu*export*.java" -exec cp {} /tmp/saved_java/GpuExportPlugin.java \; 2>/dev/null || true
+          find . -maxdepth 9 -iname "mainactivity.java" -exec cp {} /tmp/saved_java/MainActivity.java \; 2>/dev/null || true
           if [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
             rm -rf android
             npx cap add android
@@ -57,9 +59,8 @@ jobs:
       - name: Install Native FastMedia Plugin
         run: |
           mkdir -p android/app/src/main/java/com/executor/videostudio
-          cp /tmp/saved_java/FastMediaPlugin.java android/app/src/main/java/com/executor/videostudio/ 2>/dev/null || true
-          cp /tmp/saved_java/GpuExportPlugin.java android/app/src/main/java/com/executor/videostudio/ 2>/dev/null || true
-          cp /tmp/saved_java/MainActivity.java android/app/src/main/java/com/executor/videostudio/ 2>/dev/null || true
+          cp /tmp/saved_java/*.java android/app/src/main/java/com/executor/videostudio/ 2>/dev/null || true
+          ls -la android/app/src/main/java/com/executor/videostudio/
           if [ ! -f "android/app/src/main/java/com/executor/videostudio/GpuExportPlugin.java" ] || [ ! -f "android/app/src/main/java/com/executor/videostudio/MainActivity.java" ]; then
             echo "ERROR: GpuExportPlugin.java or MainActivity.java missing in repo!"
             exit 1
