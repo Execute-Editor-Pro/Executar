@@ -273,6 +273,7 @@ public class GpuExportPlugin extends Plugin {
         String arollPath = call.getString("arollPath");
         String audioWavPath = call.getString("audioWavPath");
         String outPath = call.getString("outPath");
+        final String[] stage = {"init"};
         int w = Math.max(16, call.getInt("width", 720) & ~15);
         int h = Math.max(16, call.getInt("height", 1280) & ~15);
         int fps = call.getInt("fps", 24);
@@ -315,12 +316,14 @@ public class GpuExportPlugin extends Plugin {
                 vFmt.setInteger(MediaFormat.KEY_BIT_RATE, bitrate);
                 vFmt.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
                 vFmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+                stage[0] = "video-encoder-init";
                 vEnc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
                 vEnc.configure(vFmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
                 Surface encSurface = vEnc.createInputSurface();
                 vEnc.start();
 
                 // Setup EGL on Encoder Surface
+                stage[0] = "egl-init";
                 eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
                 int[] ver = new int[2];
                 EGL14.eglInitialize(eglDisplay, ver, 0, ver, 1);
@@ -358,6 +361,7 @@ public class GpuExportPlugin extends Plugin {
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 
+                stage[0] = "aroll-open";
                 arDec.open(getContext(), arollPath);
 
                 // Configure Audio Encoder if WAV exists
@@ -383,6 +387,7 @@ public class GpuExportPlugin extends Plugin {
                 // Interleaving: we can encode all audio buffers first, collect aac packets, then muxer starts as soon as both formats are known!
                 List<byte[]> aacPackets = new ArrayList<>();
                 List<MediaCodec.BufferInfo> aacInfos = new ArrayList<>();
+                stage[0] = "audio-encode";
                 if (hasAudio && aEnc != null) {
                     try (FileInputStream fis = new FileInputStream(audioWavPath)) {
                         fis.skip(44); // WAV header
@@ -439,6 +444,7 @@ public class GpuExportPlugin extends Plugin {
                 FloatBuffer fb = ByteBuffer.allocateDirect(FULL_QUAD.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
                 fb.put(FULL_QUAD).position(0);
 
+                stage[0] = "gpu-frame-loop";
                 for (int fIdx = 0; fIdx < totalFrames && !cancelled; fIdx++) {
                     double outT = fIdx / (double) fps;
                     ClipSeg activeClip = findClipAt(clips, outT);
@@ -547,6 +553,7 @@ public class GpuExportPlugin extends Plugin {
                 }
 
                 // Signal EOS to video encoder
+                stage[0] = "muxer-finalize";
                 vEnc.signalEndOfInputStream();
                 boolean vDone = false;
                 while (!vDone) {
@@ -589,7 +596,7 @@ public class GpuExportPlugin extends Plugin {
                     call.resolve(ret);
                 }
             } catch (Exception e) {
-                call.reject("GpuExport failed: " + e.getMessage(), e);
+                call.reject("GpuExport [" + stage[0] + "] failed: " + e.getClass().getSimpleName() + ": " + e.getMessage(), e);
             } finally {
                 arDec.release();
                 if (brDec != null) brDec.release();
