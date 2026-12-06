@@ -249,6 +249,19 @@ public class GpuExportPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void applyOtaUpdate(PluginCall call) {
+        File otaDir = new File(getContext().getFilesDir(), "ota_www");
+        if (new File(otaDir, "index.html").exists()) {
+            getActivity().runOnUiThread(() -> {
+                getBridge().setServerBasePath(otaDir.getAbsolutePath());
+                call.resolve();
+            });
+        } else {
+            call.reject("OTA file missing");
+        }
+    }
+
+    @PluginMethod
     public void cancel(PluginCall call) {
         cancelled = true;
         call.resolve();
