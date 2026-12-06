@@ -477,9 +477,12 @@
       .modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
       .toast{
         position:fixed;bottom:76px;left:50%;transform:translateX(-50%) translateY(16px);
-        background:#1c1c22;color:#fff;border:1px solid var(--line-2);
-        padding:7px 14px;border-radius:99px;font-size:11.5px;font-weight:600;
-        opacity:0;pointer-events:none;transition:all .2s;z-index:99;white-space:nowrap;
+        max-width:calc(100vw - 24px);width:max-content;box-sizing:border-box;
+        background:#141826;color:#fff;border:1px solid rgba(0,229,255,.35);
+        padding:8px 14px;border-radius:14px;font-size:11.5px;font-weight:600;line-height:1.35;
+        text-align:center;white-space:normal;word-break:break-word;overflow-wrap:anywhere;
+        box-shadow:0 8px 28px rgba(0,0,0,.78);
+        opacity:0;pointer-events:none;transition:all .2s;z-index:99;
       }
       .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
@@ -7048,6 +7051,41 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           return { x: bx, y: by, w: bw, h: bh, isSplit: false, isOverlay: false };
         }
+        function getUnifiedBrollTransition(bCue, t, vw, vh) {
+          if (!bCue) return null;
+          const elapsed = Math.max(0, t - bCue.start);
+          const cueDur = Math.max(0.4, (bCue.end || (bCue.start + 3)) - bCue.start);
+          const tr = bCue.transition || "fade";
+          const inDur = tr === "cut" ? 0.001 : Math.min(0.42, cueDur * 0.42);
+          const p = Math.min(1, elapsed / inDur);
+          const ease = tr === "cut" ? 1 : (1 - Math.pow(1 - p, 4));
+          const remOut = Math.max(0, (bCue.end || (bCue.start + cueDur)) - t);
+          const outDur = tr === "cut" ? 0 : Math.min(0.26, cueDur * 0.30);
+          const outP = outDur > 0.01 && remOut < outDur ? Math.max(0, Math.min(1, remOut / outDur)) : 1;
+          const outAlpha = outP * outP * (3 - 2 * outP);
+          const lay = bCue.layout || "fullscreen";
+          const isSplit = lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right";
+          let brDx = 0, brDy = 0, brZoom = 1, arDx = 0, arDy = 0, arZoom = 1;
+          if (tr === "slide" || tr === "whip-pan") {
+            const mult = tr === "whip-pan" ? 1.15 : 1.0;
+            brDx = (1 - ease) * vw * mult;
+            arDx = isSplit ? brDx : (brDx - vw * mult);
+          } else if (tr === "slide-left") {
+            brDx = -(1 - ease) * vw;
+            arDx = isSplit ? brDx : (brDx + vw);
+          } else if (tr === "slide-up") {
+            brDy = (1 - ease) * vh;
+            arDy = isSplit ? brDy : (brDy - vh);
+          } else if (tr === "slide-down") {
+            brDy = -(1 - ease) * vh;
+            arDy = isSplit ? brDy : (brDy + vh);
+          } else if (tr === "zoom" || tr === "zoom-in") {
+            brZoom = 1.14 - 0.14 * ease;
+            arZoom = 1.0 + 0.14 * ease;
+          }
+          const isTransitioning = tr !== "cut" && (ease < 0.999 || outP < 0.999);
+          return { tr, ease, outAlpha, isSplit, brDx, brDy, brZoom, arDx, arDy, arZoom, isTransitioning };
+        }
         function drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, splitLay, t) {
           let srcEl = vidEl;
           if (!srcEl || srcEl.readyState < 2) {
@@ -7062,7 +7100,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (lctx) lctx.drawImage(srcEl, 0, 0, sw0, sh0);
           }
           const arKf = interpolateKeyframes(activeAr, t);
-          const arSc = (arKf ? Number(arKf.scale || 1) : (activeAr && activeAr.scale ? Number(activeAr.scale) : 1)) * camSc;
+          const activeTransBr = state.brollCues.find((x) => t >= x.start && t <= x.end && resolveMediaForCue(x) && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted));
+          const uTr = activeTransBr ? getUnifiedBrollTransition(activeTransBr, t, bw, bh) : null;
+          const arSc = (arKf ? Number(arKf.scale || 1) : (activeAr && activeAr.scale ? Number(activeAr.scale) : 1)) * camSc * (uTr ? uTr.arZoom : 1);
           const arRot = arKf ? Number(arKf.rotate || 0) : (activeAr && activeAr.rotate ? Number(activeAr.rotate) : 0);
           const arFlip = activeAr && activeAr.flipH ? -1 : 1;
           const arOp = arKf ? Number(arKf.opacity ?? 1) : (activeAr && activeAr.opacity != null ? Number(activeAr.opacity) : 1);
@@ -7074,8 +7114,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const hasManualArPos = Boolean(activeAr && activeAr.manualPos);
           const safeArX = (activeAr && typeof activeAr.xPct === "number" && (hasManualArPos || Math.abs(activeAr.xPct - 0.5) > 0.06)) ? activeAr.xPct : 0.5;
           const safeArY = (activeAr && typeof activeAr.yPct === "number" && (hasManualArPos || Math.abs(activeAr.yPct - 0.5) > 0.06)) ? activeAr.yPct : 0.5;
-          const arDx = (!tb.isOverlay && activeAr) ? (tb.isSplit ? (safeArX - 0.5) * tb.w * 0.45 : (safeArX - 0.5) * bw) : 0;
-          const arDy = (!tb.isOverlay && activeAr) ? (tb.isSplit ? (safeArY - 0.5) * tb.h * 0.45 : (safeArY - 0.5) * bh) : 0;
+          const arDx = ((!tb.isOverlay && activeAr) ? (tb.isSplit ? (safeArX - 0.5) * tb.w * 0.45 : (safeArX - 0.5) * bw) : 0) + (uTr && uTr.isTransitioning ? uTr.arDx : 0);
+          const arDy = ((!tb.isOverlay && activeAr) ? (tb.isSplit ? (safeArY - 0.5) * tb.h * 0.45 : (safeArY - 0.5) * bh) : 0) + (uTr && uTr.isTransitioning ? uTr.arDy : 0);
 
           ctx2d.save();
           ctx2d.globalAlpha = arOp;
@@ -7318,23 +7358,30 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (!c) return 1;
           const dur = Math.max(0.05, c.end - c.start);
           const p = Math.max(0, Math.min(1, (t - c.start) / dur));
+          const smoothP = p * p * (3 - 2 * p);
           const maxSc = Math.max(1.0, Math.min(1.35, Number(c.intensity) || 1.12));
           const eff = c.effect || "push-in";
-          if (eff === "punch-in") {
-            const ease = Math.min(1, (t - c.start) / 0.16);
-            return 1 + (maxSc - 1) * (1 - Math.pow(1 - ease, 3));
-          }
-          if (eff === "punch-out") {
-            const outSc = maxSc > 1.02 ? maxSc : 1.12;
-            const ease = Math.min(1, (t - c.start) / 0.20);
-            return outSc - (outSc - 1) * (1 - Math.pow(1 - ease, 3));
-          }
-          if (eff === "pull-out" || eff === "zoom-out") {
-            const outSc = maxSc > 1.02 ? maxSc : 1.12;
-            return outSc - (outSc - 1) * p;
-          }
           if (eff === "static") return 1;
-          return 1 + (maxSc - 1) * p;
+          let sc = 1;
+          if (eff === "punch-in") {
+            const inT = Math.min(0.38, dur * 0.45);
+            const ease = inT > 0 ? Math.min(1, (t - c.start) / inT) : 1;
+            const tailT = Math.min(0.24, dur * 0.25);
+            const rem = Math.max(0, c.end - t);
+            const tail = tailT > 0 && rem < tailT ? (rem / tailT) * (rem / tailT) * (3 - 2 * (rem / tailT)) : 1;
+            sc = 1 + (maxSc - 1) * (1 - Math.pow(1 - ease, 4)) * tail;
+          } else if (eff === "punch-out") {
+            const outSc = maxSc > 1.02 ? maxSc : 1.12;
+            const inT = Math.min(0.42, dur * 0.55);
+            const ease = inT > 0 ? Math.min(1, (t - c.start) / inT) : 1;
+            sc = outSc - (outSc - 1) * (1 - Math.pow(1 - ease, 4));
+          } else if (eff === "pull-out" || eff === "zoom-out") {
+            const outSc = maxSc > 1.02 ? maxSc : 1.12;
+            sc = outSc - (outSc - 1) * smoothP;
+          } else {
+            sc = 1 + (maxSc - 1) * smoothP;
+          }
+          return sc;
         }
 
         function buildMaskPath(ctx2d, mask, x, y, w, h) {
@@ -7430,12 +7477,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const cueDur = Math.max(0.4, (bCue.end || (bCue.start + 3)) - bCue.start);
           const cueProg = Math.max(0, Math.min(1, elapsed / cueDur));
           const tr = bCue.transition || "fade";
-          const p = Math.min(1, elapsed / 0.28);
-          const ease = 1 - Math.pow(1 - p, 3);
+          const inDur = tr === "cut" ? 0.001 : Math.min(0.42, cueDur * 0.42);
+          const p = Math.min(1, elapsed / inDur);
+          const ease = tr === "cut" ? 1 : (1 - Math.pow(1 - p, 4));
+          const remOut = Math.max(0, (bCue.end || (bCue.start + cueDur)) - t);
+          const outDur = tr === "cut" ? 0 : Math.min(0.26, cueDur * 0.30);
+          const outP = outDur > 0.01 && remOut < outDur ? Math.max(0, Math.min(1, remOut / outDur)) : 1;
+          const outAlpha = outP * outP * (3 - 2 * outP);
           const lay = bCue.layout || "fullscreen";
           const isOverlayGraphic = lay === "overlay" || (!bCue.manualLayout && fileObj.isImage && (bCue.mediaType === "png" || fileObj.hasAlpha) && lay !== "split-top" && lay !== "split-bottom" && lay !== "split-left" && lay !== "split-right" && lay !== "pip");
           const bKf = interpolateKeyframes(bCue, t);
-          const op = bKf ? Number(bKf.opacity ?? 1) : (bCue.opacity != null ? Number(bCue.opacity) : 1);
+          const baseOp = bKf ? Number(bKf.opacity ?? 1) : (bCue.opacity != null ? Number(bCue.opacity) : 1);
+          const op = baseOp * outAlpha;
           const kfBScale = bKf ? Number(bKf.scale || 1) : null;
           const kfBX = bKf && typeof bKf.xPct === "number" ? bKf.xPct : null;
           const kfBY = bKf && typeof bKf.yPct === "number" ? bKf.yPct : null;
@@ -7601,6 +7654,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             if (tr === "fade" || tr === "dissolve") { ctx2d.globalAlpha = ease * op; drawSrc(rx, ry, rw, rh); }
             else if (tr === "slide" || tr === "whip-pan") {
+              ctx2d.globalAlpha = Math.min(1, ease * 1.45) * op;
               const shift = (1 - ease) * rw * (tr === "whip-pan" ? 1.15 : 1.0);
               if (tr === "whip-pan" && ease < 0.95) ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 6).toFixed(1)}px)`;
               drawSrc(rx + shift, ry, rw, rh);
@@ -7979,8 +8033,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
           const elapsed = Math.max(0, t - p.start);
-          const anim = Math.min(1, elapsed / 0.18);
-          const ease = 1 - Math.pow(1 - anim, 3);
+          const popDur = Math.max(0.25, (p.end || (p.start + 2)) - p.start);
+          const anim = Math.min(1, elapsed / Math.min(0.34, popDur * 0.4));
+          const ease = 1 - Math.pow(1 - anim, 4);
+          const popRem = Math.max(0, (p.end || (p.start + popDur)) - t);
+          const popOutDur = Math.min(0.20, popDur * 0.28);
+          const popOutP = popOutDur > 0.01 && popRem < popOutDur ? Math.max(0, Math.min(1, popRem / popOutDur)) : 1;
+          const popOutAlpha = popOutP * popOutP * (3 - 2 * popOutP);
           const styleType = p.style || "badge";
           const animType = p.anim || "pop";
           const pKf = interpolateKeyframes(p, t);
@@ -8139,7 +8198,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           const popOp = pKf ? Number(pKf.opacity ?? 1) : (p.opacity != null ? Number(p.opacity) : 1);
           if (window._renderedBoxes && p._idx != null) window._renderedBoxes["popup_" + p._idx] = { x: bx, y: by, w: bw, h: bh, isCircle: false };
-          ctx2d.globalAlpha = (animType === "fade" ? anim : ease) * popOp;
+          ctx2d.globalAlpha = (animType === "fade" ? anim : ease) * popOutAlpha * popOp;
           const cx = bx + bw * 0.5, cy = by + bh * 0.5;
           let popScaleX = 1, popScaleY = 1;
           if (animType === "pop" || animType === "word-pop") { popScaleX = popScaleY = 0.86 + 0.14 * ease; }
@@ -8637,7 +8696,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const hasArKfs = Boolean(activeAr && Array.isArray(activeAr.keyframes) && activeAr.keyframes.length > 0);
           const hasArCropFlag = Boolean(activeAr && (activeAr.cropT || activeAr.cropB || activeAr.cropL || activeAr.cropR));
           const ratioOverride = Boolean($("previewRatioSel") && $("previewRatioSel").value !== "auto");
-          const needCanvasAroll = Boolean(fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
+          const hasUnifiedTransPrev = activeBrollsPre.some((bc) => {
+            if (!resolveMediaForCue(bc)) return false;
+            const ut = getUnifiedBrollTransition(bc, t, 100, 100);
+            return Boolean(ut && ut.isTransitioning);
+          });
+          const needCanvasAroll = Boolean(hasUnifiedTransPrev || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
           mainVideo.style.transformOrigin = "center center";
           mainVideo.style.opacity = needCanvasAroll ? "0" : String(arOp);
           const hasManualArPosPrev = Boolean(activeAr && activeAr.manualPos);
@@ -9680,14 +9744,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
-                    for (let dt = 0.04; dt <= 0.28; dt += 0.04) addPt(bs + dt);
+                    for (let dt = 0.04; dt <= 0.42; dt += 0.04) addPt(bs + dt);
+                    for (let dt = 0.04; dt <= 0.26; dt += 0.04) addPt(be - dt);
                   }
                 }
               });
               state.popupCues.forEach((p) => {
                 const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
                 addPt(ps); addPt(pe);
-                for (let dt = 0.04; dt <= 0.28; dt += 0.04) addPt(ps + dt);
+                for (let dt = 0.04; dt <= 0.34; dt += 0.04) addPt(ps + dt);
+                for (let dt = 0.04; dt <= 0.20; dt += 0.04) addPt(pe - dt);
                 if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
                   addPt(ps + 0.34); addPt(ps + 0.44);
                 }
@@ -9763,6 +9829,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       inPoint: Number(bc.inPoint || 0),
                       path: bp,
                       layout: bc.layout || "fullscreen",
+                      transition: bc.transition || "fade",
+                      opacity: bc.opacity != null ? Number(bc.opacity) : 1,
                     });
                   }
                 }
@@ -9843,9 +9911,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 ext = "mp4";
                 gpuDone = true;
                 state.exportCacheFile = cacheOutName;
+                state.exportNativePath = gpuRes.outPath || outNativePath;
                 state.exportSizeBytes = gpuRes.size || 0;
                 state.exportBlob = null;
                 state.exportExt = "mp4";
+                downloadBtn.textContent = "Download";
+                downloadBtn.disabled = false;
                 if (state.exportUrl && state.exportUrl.startsWith("blob:")) { try { URL.revokeObjectURL(state.exportUrl); } catch {} }
                 state.exportUrl = webPreviewUrl;
                 exportPreviewVideo.src = state.exportUrl;
@@ -9936,20 +10007,44 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         downloadBtn.addEventListener("click", async () => {
           if (isCapNative() && state.exportCacheFile) {
+            const origLabel = downloadBtn.textContent;
+            downloadBtn.disabled = true;
+            downloadBtn.textContent = "Downloading...";
+            exportBadge.textContent = "Saving";
+            exportStatus.textContent = "Downloading video to Phone Photos / Gallery...";
             try {
-              const fs = window.Capacitor.Plugins.Filesystem;
+              const cap = window.Capacitor;
+              const gpuPlug = (cap.Plugins && cap.Plugins.GpuExport) || (cap.registerPlugin ? cap.registerPlugin("GpuExport") : null);
+              const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+              const fileName = `executor_${stamp}.${state.exportExt || "mp4"}`;
+              if (gpuPlug && typeof gpuPlug.saveToGallery === "function" && state.exportNativePath) {
+                const res = await gpuPlug.saveToGallery({ srcPath: state.exportNativePath, fileName });
+                const disp = (res && res.displayPath) ? res.displayPath : `Movies/ExecutorPro/${fileName}`;
+                exportBadge.textContent = "Saved";
+                exportStatus.textContent = `Saved to Photos (${disp}) ✓`;
+                downloadBtn.textContent = "Downloaded ✓";
+                showToast(`Saved to Photos (${disp}) ✓`);
+                return;
+              }
+              const fs = cap.Plugins.Filesystem;
               try { await fs.requestPermissions(); } catch {}
               await fs.mkdir({ path: "ExecutorPro", directory: "DOCUMENTS", recursive: true }).catch(() => {});
-              const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-              const outRel = `ExecutorPro/executor_${stamp}.${state.exportExt || "mp4"}`;
+              const outRel = `ExecutorPro/${fileName}`;
               await fs.copy({ from: state.exportCacheFile, directory: "CACHE", to: outRel, toDirectory: "DOCUMENTS" });
+              exportBadge.textContent = "Saved";
               exportStatus.textContent = `Saved to Documents/${outRel} ✓`;
+              downloadBtn.textContent = "Downloaded ✓";
               showToast(`Saved to Documents/${outRel} ✓`);
               return;
             } catch (err) {
-              console.warn("Manual native copy failed:", err);
+              console.warn("Manual native save failed:", err);
+              exportBadge.textContent = "Ready";
+              exportStatus.textContent = "Download failed: " + (err && err.message ? err.message : err);
+              downloadBtn.textContent = origLabel || "Download";
               showToast("Download failed: " + (err && err.message ? err.message : err));
               return;
+            } finally {
+              downloadBtn.disabled = false;
             }
           }
           if (!state.exportBlob || !state.exportBlob.size) {
