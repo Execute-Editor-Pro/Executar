@@ -611,8 +611,8 @@ public class GpuExportPlugin extends Plugin {
                     }
                     boolean isLandAr = arDec != null && arDec.vidW > arDec.vidH;
                     float defSplitY = isLandAr ? 0.45f : 0.14f;
-                    float splitXBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.xPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, 1.0 - activeClip.xPct)) : 0.5f;
-                    float splitYBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.yPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, defSplitY - (activeClip.yPct - 0.5))) : defSplitY;
+                    float splitXBias = activeClip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - activeClip.xPct)) : 0.5f;
+                    float splitYBias = activeClip != null ? (float) Math.max(0.0, Math.min(1.0, defSplitY - (activeClip.yPct - 0.5))) : defSplitY;
                     boolean splitMoving = (activeBr != null && (brAlpha < 0.995f || Math.abs(brDx) > 0.005f || Math.abs(brDy) > 0.005f))
                         || Math.abs(arTransDx) > 0.005f || Math.abs(arTransDy) > 0.005f || (activeOv != null && activeOv.arTrans);
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
@@ -866,7 +866,7 @@ public class GpuExportPlugin extends Plugin {
         if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xBias; }
         else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * effYBias; }
         float sc = isPip
-            ? Math.max(isLandSrcPip ? 1.55f : 1.0f, clip != null ? (float) Math.max(1.0, clip.pipInnerZoom) : 1f)
+            ? (clip != null && clip.pipInnerZoom >= 1.0 ? (float) clip.pipInnerZoom : (isLandSrcPip ? 1.55f : 1.0f))
             : ((clip != null ? (float) Math.max(1.0, clip.scale) : 1f) * camSc);
         if (sc > 1.001f) {
             float ncw = cw / sc, nch = ch / sc;
