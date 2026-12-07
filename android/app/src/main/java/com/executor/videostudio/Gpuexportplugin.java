@@ -596,8 +596,10 @@ public class GpuExportPlugin extends Plugin {
                             }
                         }
                     }
+                    boolean isLandAr = arDec != null && arDec.vidW > arDec.vidH;
+                    float defSplitY = isLandAr ? 0.45f : 0.14f;
                     float splitXBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.xPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, 1.0 - activeClip.xPct)) : 0.5f;
-                    float splitYBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.yPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, 0.14 - (activeClip.yPct - 0.5))) : 0.14f;
+                    float splitYBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.yPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, defSplitY - (activeClip.yPct - 0.5))) : defSplitY;
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
                         if (activeBr != null && brAlpha < 0.995f) {
                             drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
@@ -638,12 +640,12 @@ public class GpuExportPlugin extends Plugin {
                     if (drawArPipAfterOv) {
                         boolean isCir = "pip-circle".equals(ovArLay) || (activeClip != null && (activeClip.isCircle || "pip-circle".equals(activeClip.layout)));
                         float boxSc = activeClip != null ? (float) Math.max(0.55, Math.min(1.75, activeClip.pipBoxScale > 0 ? activeClip.pipBoxScale : activeClip.scale)) : 1.0f;
-                        float pipW = w * 0.27f * boxSc;
-                        float maxPipH = h * 0.32f * boxSc;
+                        boolean isLand = w > h;
+                        float pipW = w * (isLand ? 0.19f : 0.27f) * boxSc;
+                        float maxPipH = h * (isLand ? 0.38f : 0.32f) * boxSc;
                         float rawRatio = (float) arDec.vidH / Math.max(1, arDec.vidW);
-                        float pipH = isCir ? pipW : Math.min(maxPipH, pipW * rawRatio);
+                        float pipH = isCir ? pipW : Math.min(maxPipH, isLand ? (pipW * 0.90f) : (pipW * rawRatio));
                         if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
-                        boolean isLand = w >= h;
                         float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
                         float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
                         float px = (activeClip != null && activeClip.pipX >= 0) ? (float)(activeClip.pipX * w - pipW * 0.5f) : defPx;
@@ -814,12 +816,15 @@ public class GpuExportPlugin extends Plugin {
         float vRatio = (float) dec.vidW / Math.max(1, dec.vidH);
         float dRatio = (float) boxW / Math.max(1, boxH);
         float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
+        boolean isLandSrcPip = isPip && boxW >= boxH * 0.95f && dec.vidW > dec.vidH;
+        float defPipInY = isLandSrcPip ? 0.48f : 0.12f;
+        float effPipInY = (clip != null && clip.pipInnerY >= 0) ? (float) clip.pipInnerY : defPipInY;
         float xBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerX)) : xBiasIn;
-        float effYBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - clip.pipInnerY)) : (1.0f - yBias);
+        float effYBias = isPip ? (float) Math.max(0.0, Math.min(1.0, 1.0 - effPipInY)) : (1.0f - yBias);
         if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xBias; }
         else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * effYBias; }
         float sc = isPip
-            ? (clip != null ? (float) Math.max(1.0, clip.pipInnerZoom) : 1f)
+            ? Math.max(isLandSrcPip ? 1.55f : 1.0f, clip != null ? (float) Math.max(1.0, clip.pipInnerZoom) : 1f)
             : ((clip != null ? (float) Math.max(1.0, clip.scale) : 1f) * camSc);
         if (sc > 1.001f) {
             float ncw = cw / sc, nch = ch / sc;
@@ -902,7 +907,7 @@ public class GpuExportPlugin extends Plugin {
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
             c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
-            c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", 0.12);
+            c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", -1.0);
             c.pipBorderColor = o.optString("pipBorderColor", "#ffffff");
             c.pipBorderWidth = o.optDouble("pipBorderWidth", 2.5);
             c.cropT = o.optDouble("cropT", 0); c.cropB = o.optDouble("cropB", 0);
