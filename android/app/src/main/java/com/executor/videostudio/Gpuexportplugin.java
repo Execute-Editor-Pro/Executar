@@ -167,11 +167,14 @@ public class GpuExportPlugin extends Plugin {
         double start, end;
         String path;
         String arLayout;
+        double arDx = 0, arDy = 0, arZoom = 1.0, pipAlpha = 1.0;
+        boolean arTrans = false;
     }
 
     static class BrollVidSeg {
         double start, end, speed, inPoint, opacity = 1.0;
-        String path, layout, transition = "fade";
+        String path, layout, transition = "fade", fit = "cover";
+        ClipSeg clip;
     }
 
     static class VideoDecoderHelper {
@@ -542,13 +545,21 @@ public class GpuExportPlugin extends Plugin {
                     boolean brollDrivesSplit = brDrivesSplit || ovDrivesSplit;
                     float brAlpha = 1f, brZoom = 1f, brDx = 0f, brDy = 0f;
                     float arTransZoom = 1f, arTransDx = 0f, arTransDy = 0f;
+                    float pipAlpha = (activeOv != null) ? (float) Math.max(0.0, Math.min(1.0, activeOv.pipAlpha)) : 1f;
+                    if (ovDrivesSplit && activeOv != null && activeOv.arTrans) {
+                        arTransDx = (float) activeOv.arDx;
+                        arTransDy = (float) activeOv.arDy;
+                        arTransZoom = (float) activeOv.arZoom;
+                    }
                     if (activeBr != null) {
                         double brDur = Math.max(0.4, activeBr.end - activeBr.start);
                         String bTr = activeBr.transition != null ? activeBr.transition : "fade";
                         double half = "cut".equals(bTr) ? 0.0 : Math.min(0.22, brDur * 0.28);
                         boolean hasAdjNext = false;
+                        boolean hasAdjPrev = false;
                         for (BrollVidSeg ob : brollVids) {
-                            if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.14) { hasAdjNext = true; break; }
+                            if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.14) hasAdjNext = true;
+                            if (ob != activeBr && Math.abs(ob.end - activeBr.start) < 0.14) hasAdjPrev = true;
                         }
                         boolean inWin = half > 0.01 && outT >= activeBr.start - half && outT <= activeBr.start + half;
                         boolean outWin = !hasAdjNext && half > 0.01 && outT >= activeBr.end - half && outT <= activeBr.end + half;
@@ -557,6 +568,8 @@ public class GpuExportPlugin extends Plugin {
                         double uOut = outWin ? Math.max(0.0, Math.min(1.0, (outT - (activeBr.end - half)) / (2.0 * half))) : (outT > activeBr.end + half ? 1.0 : 0.0);
                         double outS = uOut * uOut * uOut * (uOut * (uOut * 6.0 - 15.0) + 10.0);
                         double easeOut = hasAdjNext ? 1.0 : (1.0 - outS);
+                        if (inWin) pipAlpha = hasAdjPrev ? 1f : (float) easeIn;
+                        else if (outWin) pipAlpha = (float) easeOut;
                         brAlpha = (float) (activeBr.opacity * easeOut * ("fade".equals(bTr) || "dissolve".equals(bTr) ? easeIn : Math.min(1.0, easeIn * 1.45)));
                         boolean isSp = "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
                         double mult = "whip-pan".equals(bTr) ? 2.3 : 2.0;
@@ -600,8 +613,10 @@ public class GpuExportPlugin extends Plugin {
                     float defSplitY = isLandAr ? 0.45f : 0.14f;
                     float splitXBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.xPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, 1.0 - activeClip.xPct)) : 0.5f;
                     float splitYBias = (activeClip != null && (activeClip.manualPos || Math.abs(activeClip.yPct - 0.5) > 0.06)) ? (float) Math.max(0.0, Math.min(1.0, defSplitY - (activeClip.yPct - 0.5))) : defSplitY;
+                    boolean splitMoving = (activeBr != null && (brAlpha < 0.995f || Math.abs(brDx) > 0.005f || Math.abs(brDy) > 0.005f))
+                        || Math.abs(arTransDx) > 0.005f || Math.abs(arTransDy) > 0.005f || (activeOv != null && activeOv.arTrans);
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
-                        if (activeBr != null && brAlpha < 0.995f) {
+                        if (splitMoving) {
                             drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                         }
                         boolean arOnBottom = brollDrivesSplit ? "split-top".equals(lay) : "split-bottom".equals(lay);
@@ -609,15 +624,18 @@ public class GpuExportPlugin extends Plugin {
                         drawOesQuadEx(progOes, fb, arDec, arRect, activeClip, w, h / 2, splitXBias, splitYBias, 0f, 0f, camSc * arTransZoom, false, 1f);
                         if (activeBr != null && brDec != null) {
                             float[] brRect = arOnBottom ? new float[]{-1f + brDx, 0f + brDy, 1f + brDx, 1f + brDy} : new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 0f + brDy};
-                            drawOesQuad(progOes, fb, brDec, brRect, null, w, h / 2, 0.5f, 0f, 0f, brZoom, false, brAlpha);
+                            drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w, h / 2, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         }
                     } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
+                        if (splitMoving) {
+                            drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                        }
                         boolean arOnRight = brollDrivesSplit ? "split-left".equals(lay) : "split-right".equals(lay);
                         float[] arRect = arOnRight ? new float[]{0f + arTransDx, -1f + arTransDy, 1f + arTransDx, 1f + arTransDy} : new float[]{-1f + arTransDx, -1f + arTransDy, 0f + arTransDx, 1f + arTransDy};
                         drawOesQuadEx(progOes, fb, arDec, arRect, activeClip, w / 2, h, splitXBias, splitYBias, 0f, 0f, camSc * arTransZoom, false, 1f);
                         if (activeBr != null && brDec != null) {
                             float[] brRect = arOnRight ? new float[]{-1f + brDx, -1f + brDy, 0f + brDx, 1f + brDy} : new float[]{0f + brDx, -1f + brDy, 1f + brDx, 1f + brDy};
-                            drawOesQuad(progOes, fb, brDec, brRect, null, w / 2, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
+                            drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w / 2, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         }
                     } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
                         if (brAlpha < 0.995f || Math.abs(brDx) > 0.005f || Math.abs(brDy) > 0.005f) {
@@ -625,7 +643,7 @@ public class GpuExportPlugin extends Plugin {
                             float[] movedAr = new float[]{baseAr[0] + arTransDx, baseAr[1] + arTransDy, baseAr[2] + arTransDx, baseAr[3] + arTransDy};
                             drawOesQuad(progOes, fb, arDec, movedAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arTransZoom, false, 1f);
                         }
-                        drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, null, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
+                        drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, activeBr.clip, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         drawArPipAfterOv = true;
                     } else if ("pip-aroll".equals(ovArLay)) {
                         drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
@@ -637,9 +655,14 @@ public class GpuExportPlugin extends Plugin {
                     if (activeOv != null && !loadedOvPath.isEmpty()) {
                         draw2dOverlay(prog2d, fb, ovTexId);
                     }
-                    if (drawArPipAfterOv) {
-                        boolean isCir = "pip-circle".equals(ovArLay) || (activeClip != null && (activeClip.isCircle || "pip-circle".equals(activeClip.layout)));
-                        float boxSc = activeClip != null ? (float) Math.max(0.55, Math.min(1.75, activeClip.pipBoxScale > 0 ? activeClip.pipBoxScale : activeClip.scale)) : 1.0f;
+                    if (drawArPipAfterOv && pipAlpha >= 0.02f) {
+                        ClipSeg brC = (activeBr != null) ? activeBr.clip : null;
+                        boolean isCir = (activeClip != null && ("pip-circle".equals(activeClip.layout) || activeClip.isCircle))
+                            || (brC != null && brC.isCircle) || "pip-circle".equals(ovArLay);
+                        double rawBoxSc = (activeClip != null && Math.abs(activeClip.pipBoxScale - 1.0) > 0.01) ? activeClip.pipBoxScale
+                            : (brC != null && Math.abs(brC.pipBoxScale - 1.0) > 0.01 ? brC.pipBoxScale : (activeClip != null ? activeClip.scale : 1.0));
+                        float pipAnimSc = (float) (0.86 + 0.14 * pipAlpha);
+                        float boxSc = (float) Math.max(0.55, Math.min(1.75, rawBoxSc)) * pipAnimSc;
                         boolean isLand = w > h;
                         float pipW = w * (isLand ? 0.19f : 0.27f) * boxSc;
                         float maxPipH = h * (isLand ? 0.38f : 0.32f) * boxSc;
@@ -648,16 +671,35 @@ public class GpuExportPlugin extends Plugin {
                         if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
                         float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
                         float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
-                        float px = (activeClip != null && activeClip.pipX >= 0) ? (float)(activeClip.pipX * w - pipW * 0.5f) : defPx;
-                        float pyTop = (activeClip != null && activeClip.pipY >= 0) ? (float)(activeClip.pipY * h - pipH * 0.5f) : defPy;
+                        double effPipX = (activeClip != null && activeClip.pipX >= 0) ? activeClip.pipX : (brC != null && brC.pipX >= 0 ? brC.pipX : -1.0);
+                        double effPipY = (activeClip != null && activeClip.pipY >= 0) ? activeClip.pipY : (brC != null && brC.pipY >= 0 ? brC.pipY : -1.0);
+                        float px = effPipX >= 0 ? (float)(effPipX * w - pipW * 0.5f) : defPx;
+                        float pyTop = effPipY >= 0 ? (float)(effPipY * h - pipH * 0.5f) : defPy;
                         float glL = (px / w) * 2f - 1f;
                         float glR = ((px + pipW) / w) * 2f - 1f;
                         float glT = 1f - (pyTop / h) * 2f;
                         float glB = 1f - ((pyTop + pipH) / h) * 2f;
                         float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
-                        float bwRaw = activeClip != null ? (float) activeClip.pipBorderWidth : 2.5f;
+                        float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (activeClip != null ? (float) activeClip.pipBorderWidth : 2.5f);
                         float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
-                        drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, activeClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, 1f);
+                        ClipSeg pipClip = new ClipSeg();
+                        if (activeClip != null) {
+                            pipClip.pipInnerX = activeClip.pipInnerX; pipClip.pipInnerY = activeClip.pipInnerY;
+                            pipClip.pipInnerZoom = activeClip.pipInnerZoom; pipClip.pipBorderColor = activeClip.pipBorderColor;
+                            pipClip.bright = activeClip.bright; pipClip.contrast = activeClip.contrast;
+                            pipClip.sat = activeClip.sat; pipClip.warm = activeClip.warm; pipClip.gray = activeClip.gray;
+                            pipClip.flipH = activeClip.flipH; pipClip.rotate = activeClip.rotate;
+                        } else {
+                            pipClip.bright = 1; pipClip.contrast = 1; pipClip.sat = 1;
+                            pipClip.pipInnerX = 0.5; pipClip.pipInnerY = -1; pipClip.pipInnerZoom = 1; pipClip.pipBorderColor = "#ffffff";
+                        }
+                        if (brC != null) {
+                            if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
+                            if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
+                            if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                            if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
+                        }
+                        drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, pipClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, pipAlpha);
                     }
 
                     if (topProgBar && totalFrames > 1) {
@@ -974,6 +1016,11 @@ public class GpuExportPlugin extends Plugin {
             ov.start = o.optDouble("start", 0); ov.end = o.optDouble("end", 0);
             ov.path = o.optString("path", "");
             ov.arLayout = o.optString("arLayout", "auto");
+            ov.arDx = o.optDouble("arDx", 0.0);
+            ov.arDy = o.optDouble("arDy", 0.0);
+            ov.arZoom = o.optDouble("arZoom", 1.0);
+            ov.arTrans = o.optBoolean("arTrans", false);
+            ov.pipAlpha = o.optDouble("pipAlpha", 1.0);
             out.add(ov);
         }
         return out;
@@ -989,6 +1036,22 @@ public class GpuExportPlugin extends Plugin {
             b.speed = o.optDouble("speed", 1); b.inPoint = o.optDouble("inPoint", 0);
             b.path = o.optString("path", ""); b.layout = o.optString("layout", "fullscreen");
             b.transition = o.optString("transition", "fade"); b.opacity = o.optDouble("opacity", 1.0);
+            b.fit = o.optString("fit", "cover");
+            ClipSeg c = new ClipSeg();
+            c.scale = o.optDouble("scale", 1.0); c.opacity = b.opacity;
+            c.bright = o.optDouble("bright", 1.0); c.contrast = o.optDouble("contrast", 1.0);
+            c.sat = o.optDouble("sat", 1.0); c.warm = o.optDouble("warm", 0.0); c.gray = o.optDouble("gray", 0.0);
+            c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
+            c.manualPos = o.optBoolean("manualPos", false);
+            c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
+            c.pipBoxScale = o.optDouble("pipBoxScale", 1.0); c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
+            c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", -1.0);
+            c.pipBorderColor = o.optString("pipBorderColor", ""); c.pipBorderWidth = o.optDouble("pipBorderWidth", -1.0);
+            c.cropT = o.optDouble("cropT", 0); c.cropB = o.optDouble("cropB", 0);
+            c.cropL = o.optDouble("cropL", 0); c.cropR = o.optDouble("cropR", 0);
+            c.flipH = o.optBoolean("flipH", false); c.rotate = o.optDouble("rotate", 0);
+            c.isCircle = o.optBoolean("isCircle", false);
+            b.clip = c;
             out.add(b);
         }
         return out;
