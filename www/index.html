@@ -2178,13 +2178,20 @@ ${faceSafePlacement}
 5. **Clean Pro Typography, Color Highlights & Minimal Icons:**
    - Keep titles crisp, complete (2–5 words, NEVER truncate with "..."), and easy to read. Mix 60%+ cardless/mixed typography ("kinetic", "editorial", "minimal", "hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "glass", "underline-fx", "bracket", "mint-hero", "donut-stat") with boxed "badge" / "hook" / "cta" / "stat" / "quote" cards. For mixed styles (e.g. "hero", "script-mix", "serif-mix", "contrast"), wrap the hero word in *word* and optionally set "highlightFont" (e.g. "Caveat", "Playfair Display", "Anton") and "highlightScale" (e.g. 1.45) so the hero word is big & contrasting while other words stay smaller.
    - **Exact Typography Spacing, Shadow & Outline Per Cue:** For EVERY popup cue, explicitly specify: "letterSpacing" (e.g. 1.5 for Bebas Neue/Anton, 2 for Cinzel, 0 for Inter/Poppins), "shadowBlur" (0–20), "shadowColor" (hex e.g. "#000000"), "shadowOffsetY" (0–6), "textStroke" (true/false), "strokeWidth" (0–6), and "strokeColor" (hex e.g. "#000000").
-   - **Exact B-Roll Application Per Cue:** For EVERY broll cue, explicitly specify HOW to apply it: "layout" (${brollLayoutList}), "position" ("top" | "top-left" | "top-right" | "bottom" | "bottom-left" | "bottom-right" | "center"), "transition" ("zoom" | "whip-pan" | "paper-roll" | "paper-cut" | "dissolve" | "slide" | "slide-left" | "slide-up" | "slide-down" | "glitch" | "iris-circle" | "curtain" | "spin-zoom" | "blur-in" | "light-leak" | "flash" | "film-roll" | "bw-fade" | "cut"), "motion" ("zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "static"), "mask" ("none" | "rounded" | "circle" | "pill"), and "overlayScale" (0.7–1.2).
+   - **Exact B-Roll Application & Layout-Matched Transition Per Cue:** For EVERY broll cue, explicitly specify HOW to apply it: "layout" (${brollLayoutList}), "position" ("top" | "top-left" | "top-right" | "bottom" | "bottom-left" | "bottom-right" | "center"), "transition", "motion" ("zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "static"), "mask" ("none" | "rounded" | "circle" | "pill"), and "overlayScale" (0.7–1.2). **Match the transition to the layout & story beat (NEVER repeat the same 2–3 transitions):**
+     • **Split-Screen ("split-left" | "split-right" | "split-top" | "split-bottom"):** Choose directional/editorial transitions so A-Roll & B-Roll glide together cleanly ("slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve") — e.g. "slide"/"slide-left" for left/right comparisons, "slide-up"/"slide-down" for top/bottom comparisons, "zoom"/"dissolve" for calm analytical reveals.
+     • **Fullscreen ("fullscreen"):** Use high-impact transitions ("whip-pan", "zoom", "spin-zoom", "glitch", "flash", "light-leak", "iris-circle", "curtain", "film-roll", "blur-in", "paper-roll", "paper-cut", "bw-fade", "dissolve", "cut").
+     • **PiP ("pip" | "pip-circle") & PNG Overlay ("overlay"):** Use clean reveal transitions ("zoom", "blur-in", "dissolve", "fade", "slide-up", "slide").
    - **Highlight Words with Color ONLY (NO Single-Word Card):** Set "textColor" & "highlightColor" (e.g. "#fde047", "#38bdf8", "#4ade80"), OR wrap key words in *word* directly inside "title" (e.g. "STOP making *THIS* mistake") to highlight with text color ONLY — NEVER put a background card/box behind a single highlighted word.
    - **Do NOT Use Icons Everywhere:** Leave "socialPlatform" empty ("") on normal typography, hooks, and callouts. Use "socialPlatform" ONLY on actual social media handle callouts ("style": "social", "socialPlatform": "instagram"|"youtube"|"tiktok"|"x"|"linkedin"|"whatsapp"|"telegram", "title": "@yourhandle").
    - **Visual Graphics:** Use transparent PNG graphics in "broll" ("mediaType": "png") only where visually meaningful.${verticalOverlapRule}
-6. **Intentional Typography Pairing & Diverse SFX:**
+6. **Intentional Typography Pairing & Full 100+ SFX Matching:**
    - **Follow Typography Hierarchy (No Chaotic Font Switching):** Use your locked primary Sans + 2–3 complementary display fonts consistently by role (e.g. "Bebas Neue"/"Anton" for hooks, "Playfair Display"/"Cinzel" for emotional/story beats, "Caveat" for personal tips, "Space Mono" for stats, "Montserrat"/"Plus Jakarta Sans" for clean facts) while keeping the **same cohesive 60-30-10 color palette** throughout.
-   - **NEVER repeat the same 2–3 SFX!** Use **8+ distinct SFX** across the video matching each beat: "whoosh-fast", "whip-pan", "pop-bubble", "click-ui", "snap", "boom-deep", "subdrop", "trailer-boom", "riser-short", "glitch-short", "ding-bright", "sparkle", "bell-soft", "paper-flip", "paper-tear", "camera-snap", "shutter".
+   - **NEVER repeat a handful of SFX! Use the full 100+ SFX library and match EVERY transition/layout/beat precisely:**
+     • **Split-Screen & Directional Slides:** "whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "whip-pan", "air-pass", "wind-swipe", "slide-sfx", "transition-sweep", "fly-by", "card-slide", "paper-flip", "snap".
+     • **Fullscreen Impacts & Scene Shifts:** "cinematic-whoosh", "whoosh-deep", "zoom-whoosh", "reverse-whoosh", "boom-deep", "subdrop", "bass-drop", "trailer-boom", "cinematic-hit", "kick-impact", "low-impact", "drop-heavy", "heartbeat", "riser-short", "riser-long", "swell", "build-up", "camera-snap", "shutter", "flash-pop", "polaroid", "film-click".
+     • **Glitch / Tech / Paper / Tactile:** "glitch-short", "glitch-whoosh", "static", "zap", "cyber-buzz", "warp", "rewind", "digital-blip", "telemetry", "paper-roll", "page-turn", "paper-tear", "crumple", "cut-snip".
+     • **PiP / PNG / Text / Stat Reveals:** "pop-bubble", "pop-soft", "pop-double", "bloop", "plop", "drop-pop", "click-ui", "tap", "tick", "typewriter-key", "keyboard-tap", "mouse-click", "switch", "toggle", "finger-snap", "ding-bright", "success-ding", "coin", "correct", "ping", "bell-soft", "chime", "glass-ting", "sparkle", "magic-chime", "twinkle", "level-up", "marimba".
 
 ${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Use for exact word alignment & spellings):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Exact Word-Level Spoken Timestamps (Romanized Hinglish, 0.1s Precision):
 Listen closely to the audio from ${pStart}s to ${pEnd}s and list each spoken phrase/keyword with its exact start–end timestamp (e.g., [1.4s–2.6s] "dark patches") so every popup, typography, B-roll, and SFX in STEP 3 syncs to the exact spoken word with zero drift.
@@ -8784,11 +8791,22 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         
-        function drawPipSpeaker(ctx2d, vidEl, vx, vy, vw, vh, pipCue = null, activeAr = null) {
+        function drawPipSpeaker(ctx2d, vidEl, vx, vy, vw, vh, pipCue = null, activeAr = null, t = null) {
           if (!vidEl || vidEl.readyState < 2) return null;
           const arShape = activeAr ? (activeAr.layout === "pip-circle" || activeAr.pipShape === "circle" ? "circle" : (activeAr.layout === "pip" || activeAr.pipShape === "rect" ? "rect" : "")) : "";
           const isCircle = arShape ? (arShape === "circle") : Boolean(pipCue && (pipCue.layout === "pip-circle" || pipCue.pipShape === "circle"));
-          const boxSc = Math.max(0.55, Math.min(1.75, Number((activeAr && activeAr.pipBoxScale != null) ? activeAr.pipBoxScale : ((pipCue && pipCue.pipBoxScale != null) ? pipCue.pipBoxScale : (activeAr && activeAr.scale ? activeAr.scale : 1)))));
+          let pipAlpha = 1, pipAnimSc = 1;
+          if (pipCue && t != null) {
+            const uTrPip = getUnifiedBrollTransition(pipCue, t, vw, vh);
+            if (uTrPip && uTrPip.isTransitioning) {
+              const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+              const k = uTrPip.inWin ? (hasAdjPrev ? 1 : uTrPip.ease) : uTrPip.outAlpha;
+              pipAlpha = Math.max(0, Math.min(1, k));
+              pipAnimSc = 0.86 + 0.14 * pipAlpha;
+              if (pipAlpha < 0.02) return null;
+            }
+          }
+          const boxSc = Math.max(0.55, Math.min(1.75, Number((activeAr && activeAr.pipBoxScale != null) ? activeAr.pipBoxScale : ((pipCue && pipCue.pipBoxScale != null) ? pipCue.pipBoxScale : (activeAr && activeAr.scale ? activeAr.scale : 1))))) * pipAnimSc;
           const isLandscapePip = vw > vh;
           let pipW = vw * (isLandscapePip ? 0.19 : 0.27) * boxSc;
           const maxPipH = vh * (isLandscapePip ? 0.38 : 0.32) * boxSc;
@@ -8803,6 +8821,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const px = useX != null ? (vx + useX * vw - pipW * 0.5) : defPx;
           const py = useY != null ? (vy + useY * vh - pipH * 0.5) : defPy;
           ctx2d.save();
+          ctx2d.globalAlpha *= pipAlpha;
           ctx2d.shadowColor = "rgba(0,0,0,0.65)";
           ctx2d.shadowBlur = 14;
           ctx2d.shadowOffsetY = 4;
@@ -8890,7 +8909,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           });
           if (hasPip || arDirectPip) {
             if (fCss !== "none") ctx2d.filter = fCss;
-            drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, activeAr);
+            drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, activeAr, t);
             if (fCss !== "none") ctx2d.filter = "none";
           }
           drawPopups(ctx2d, 0, 0, w, h, t);
@@ -9018,7 +9037,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             state.brollFiles.forEach((bf) => { if (bf.videoEl && !bf.videoEl.paused) bf.videoEl.pause(); });
           }
           if (hasPip || arDirectPipPrev) {
-            const pipBox = drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, hasPip, activeAr);
+            const pipBox = drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, hasPip, activeAr, t);
             if (pipBox && activeAr) {
               const arI = state.arollClips.indexOf(activeAr);
               if (arI >= 0) window._renderedBoxes[`aroll_${arI}`] = pipBox;
@@ -10088,7 +10107,24 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
                   const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
                   const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
-                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout });
+                  let ovArDx = 0, ovArDy = 0, ovArZoom = 1, ovArTrans = false, ovPipAlpha = 1;
+                  if (splitImg) {
+                    const uOv = getUnifiedBrollTransition(splitImg, midSrcT, w, h);
+                    if (uOv && uOv.isTransitioning) {
+                      ovArTrans = true;
+                      ovArDx = (uOv.arDx / w) * 2.0;
+                      ovArDy = -(uOv.arDy / h) * 2.0;
+                      ovArZoom = uOv.arZoom || 1;
+                    }
+                  }
+                  if (fullPipImg) {
+                    const uPipOv = getUnifiedBrollTransition(fullPipImg, midSrcT, w, h);
+                    if (uPipOv && uPipOv.isTransitioning) {
+                      const hasAdjPrev = state.brollCues.some((ob) => ob !== fullPipImg && Math.abs((ob.end || 0) - (fullPipImg.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+                      ovPipAlpha = uPipOv.inWin ? (hasAdjPrev ? 1 : uPipOv.ease) : uPipOv.outAlpha;
+                    }
+                  }
+                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha });
                 }
               }
               state.topProgBar = savedTopBar;
@@ -10105,6 +10141,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     bp = toFsPath(bu.uri);
                   }
                   if (bp) {
+                    const bg = normalizeColorGrade(bc.colorGrade || "none");
+                    let bb = bc.clrBright != null ? Number(bc.clrBright) : 1;
+                    let bct = bc.clrContrast != null ? Number(bc.clrContrast) : 1;
+                    let bs = bc.clrSat != null ? Number(bc.clrSat) : 1;
+                    let bwm = bc.clrWarm != null ? Number(bc.clrWarm) : 0;
+                    let bgr = 0;
+                    if (bg === "cinematic") { bct *= 1.12; bs *= 1.15; bb *= 0.97; }
+                    else if (bg === "warm") { bwm = Math.max(bwm, 0.16); bs *= 1.20; bct *= 1.06; }
+                    else if (bg === "punchy") { bct *= 1.22; bs *= 1.28; bb *= 1.03; }
+                    else if (bg === "bw") { bgr = 1; bct *= 1.20; }
                     brollVidsList.push({
                       start: mapSrcToOut(bc.start),
                       end: mapSrcToOut(bc.end),
@@ -10114,6 +10160,24 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       layout: bc.layout || "fullscreen",
                       transition: bc.transition || "fade",
                       opacity: bc.opacity != null ? Number(bc.opacity) : 1,
+                      scale: Number(bc.overlayScale || 1),
+                      fit: bc.fit || "cover",
+                      xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
+                      yPct: typeof bc.yPct === "number" ? bc.yPct : 0.5,
+                      manualPos: Boolean(bc.manualPos || bc.manualPipPos),
+                      pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
+                      pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
+                      pipBoxScale: Number(bc.pipBoxScale || 1),
+                      pipInnerZoom: Number(bc.pipInnerZoom || 1),
+                      pipInnerX: typeof bc.pipInnerX === "number" ? bc.pipInnerX : 0.5,
+                      pipInnerY: typeof bc.pipInnerY === "number" ? bc.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.12),
+                      pipBorderColor: bc.pipBorderColor || "",
+                      pipBorderWidth: bc.pipBorderWidth != null ? Number(bc.pipBorderWidth) : -1,
+                      isCircle: bc.layout === "pip-circle" || bc.pipShape === "circle",
+                      cropT: Number(bc.cropT || 0), cropB: Number(bc.cropB || 0),
+                      cropL: Number(bc.cropL || 0), cropR: Number(bc.cropR || 0),
+                      flipH: Boolean(bc.flipH), rotate: Number(bc.rotate || 0),
+                      bright: bb, contrast: bct, sat: bs, warm: bwm, gray: bgr,
                     });
                   }
                 }
@@ -10190,7 +10254,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               });
 
               if (gpuRes && gpuRes.outPath) {
-                const webPreviewUrl = window.Capacitor.convertFileSrc ? window.Capacitor.convertFileSrc(cacheOutUriRes.uri) : "";
+                const webPreviewUrl = window.Capacitor.convertFileSrc ? (window.Capacitor.convertFileSrc(cacheOutUriRes.uri) + "?v=" + Date.now()) : "";
                 ext = "mp4";
                 gpuDone = true;
                 state.exportCacheFile = cacheOutName;
