@@ -682,7 +682,7 @@ public class GpuExportPlugin extends Plugin {
                         boolean isLand = w > h;
                         float pipW = w * (isLand ? 0.19f : 0.27f) * boxSc;
                         float maxPipH = h * (isLand ? 0.38f : 0.32f) * boxSc;
-                        float pipH = isCir ? pipW : Math.min(maxPipH, isLand ? (pipW * 0.90f) : (pipW * 0.95f));
+                        float pipH = isCir ? pipW : Math.min(maxPipH, isLand ? (pipW * 0.90f) : (pipW * 1.18f));
                         if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
                         float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
                         float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
@@ -719,9 +719,11 @@ public class GpuExportPlugin extends Plugin {
                                 if (brC.pipInnerY >= 0) pipClip.pipInnerY = brC.pipInnerY;
                                 if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                             } else {
-                                if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
-                                if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
-                                if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                                if (!(pipAr != null && pipAr.manualPip)) {
+                                    if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
+                                    if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
+                                    if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                                }
                                 if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                             }
                         }
@@ -885,9 +887,8 @@ public class GpuExportPlugin extends Plugin {
         float dRatio = (float) boxW / Math.max(1, boxH);
         float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
         boolean isLandSrcPip = isPip && boxW >= boxH * 0.95f && dec.vidW > dec.vidH;
-        boolean isCirPip = isPip && Math.abs(boxW - boxH) <= 4;
-        float defPipInY = isLandSrcPip ? 0.48f : (isCirPip ? 0.22f : 0.18f);
-        float defPipZoom = isLandSrcPip ? 1.55f : (isCirPip ? 1.30f : 1.35f);
+        float defPipInY = isLandSrcPip ? 0.48f : 0.22f;
+        float defPipZoom = isLandSrcPip ? 1.55f : 1.0f;
         float effPipInY = (clip != null && clip.pipInnerY >= 0) ? (float) clip.pipInnerY : defPipInY;
         float xBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, clip.pipInnerX)) : xBiasIn;
         float effYBias = isPip ? (float) Math.max(0.0, Math.min(1.0, 1.0 - effPipInY)) : (1.0f - yBias);
