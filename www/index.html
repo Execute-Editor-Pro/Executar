@@ -10441,7 +10441,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 }
               }
 
-              const fullClips = (state.arollClips && state.arollClips.length ? [...state.arollClips].sort((a, b) => a.start - b.start) : [{ start: 0, end: rawDur }]).map((c) => {
+              const fullClips = (state.arollClips && state.arollClips.length ? [...state.arollClips].sort((a, b) => a.start - b.start) : [{ start: 0, end: rawDur }]).filter((c) => Math.min(rawDur, c.end) > Math.max(0, c.start) + 0.02).map((c) => {
                 const g = normalizeColorGrade(c.colorGrade != null ? c.colorGrade : state.colorGrade);
                 let b = c.clrBright != null ? Number(c.clrBright) : state.clrBright;
                 let ct = c.clrContrast != null ? Number(c.clrContrast) : state.clrContrast;
