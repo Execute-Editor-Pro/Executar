@@ -169,6 +169,7 @@ public class GpuExportPlugin extends Plugin {
         String arLayout;
         double arDx = 0, arDy = 0, arZoom = 1.0, pipAlpha = 1.0;
         boolean arTrans = false;
+        ClipSeg pipClip;
     }
 
     static class BrollVidSeg {
@@ -658,7 +659,7 @@ public class GpuExportPlugin extends Plugin {
                     if (drawArPipAfterOv && pipAlpha >= 0.02f) {
                         ClipSeg pipAr = (activeBr != null && outT > activeBr.end) ? findClipAt(clips, Math.max(activeBr.start, activeBr.end - 0.01)) : activeClip;
                         if (pipAr == null) pipAr = activeClip;
-                        ClipSeg brC = (activeBr != null) ? activeBr.clip : null;
+                        ClipSeg brC = (activeBr != null) ? activeBr.clip : (activeOv != null ? activeOv.pipClip : null);
                         boolean brWins = brC != null && brC.manualPip && !(pipAr != null && pipAr.manualPip);
                         boolean isCir = (pipAr != null && ("pip-circle".equals(pipAr.layout) || pipAr.isCircle))
                             || (brC != null && brC.isCircle) || "pip-circle".equals(ovArLay);
@@ -1037,6 +1038,24 @@ public class GpuExportPlugin extends Plugin {
             ov.arZoom = o.optDouble("arZoom", 1.0);
             ov.arTrans = o.optBoolean("arTrans", false);
             ov.pipAlpha = o.optDouble("pipAlpha", 1.0);
+            JSONObject po = o.optJSONObject("pipClip");
+            if (po != null) {
+                ClipSeg pc = new ClipSeg();
+                pc.pipBoxScale = po.optDouble("pipBoxScale", 1.0);
+                pc.pipInnerZoom = po.optDouble("pipInnerZoom", 1.0);
+                pc.pipInnerX = po.optDouble("pipInnerX", 0.5);
+                pc.pipInnerY = po.optDouble("pipInnerY", -1.0);
+                pc.pipX = po.optDouble("pipX", -1.0);
+                pc.pipY = po.optDouble("pipY", -1.0);
+                pc.xPct = po.optDouble("xPct", 0.5);
+                pc.yPct = po.optDouble("yPct", 0.5);
+                pc.manualPos = po.optBoolean("manualPos", false);
+                pc.manualPip = po.optBoolean("manualPip", false);
+                pc.pipBorderColor = po.optString("pipBorderColor", "");
+                pc.pipBorderWidth = po.optDouble("pipBorderWidth", -1.0);
+                pc.isCircle = po.optBoolean("isCircle", false);
+                ov.pipClip = pc;
+            }
             out.add(ov);
         }
         return out;
