@@ -645,7 +645,7 @@ public class GpuExportPlugin extends Plugin {
                         }
                         drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, activeBr.clip, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         drawArPipAfterOv = true;
-                    } else if ("pip-aroll".equals(ovArLay)) {
+                    } else if ("pip-aroll".equals(ovArLay) || (activeClip != null && ("pip".equals(activeClip.layout) || "pip-circle".equals(activeClip.layout)))) {
                         drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                         drawArPipAfterOv = true;
                     } else {
@@ -684,12 +684,14 @@ public class GpuExportPlugin extends Plugin {
                         float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
                         ClipSeg pipClip = new ClipSeg();
                         if (activeClip != null) {
+                            pipClip.opacity = activeClip.opacity > 0 ? activeClip.opacity : 1.0;
                             pipClip.pipInnerX = activeClip.pipInnerX; pipClip.pipInnerY = activeClip.pipInnerY;
                             pipClip.pipInnerZoom = activeClip.pipInnerZoom; pipClip.pipBorderColor = activeClip.pipBorderColor;
                             pipClip.bright = activeClip.bright; pipClip.contrast = activeClip.contrast;
                             pipClip.sat = activeClip.sat; pipClip.warm = activeClip.warm; pipClip.gray = activeClip.gray;
                             pipClip.flipH = activeClip.flipH; pipClip.rotate = activeClip.rotate;
                         } else {
+                            pipClip.opacity = 1.0;
                             pipClip.bright = 1; pipClip.contrast = 1; pipClip.sat = 1;
                             pipClip.pipInnerX = 0.5; pipClip.pipInnerY = -1; pipClip.pipInnerZoom = 1; pipClip.pipBorderColor = "#ffffff";
                         }
