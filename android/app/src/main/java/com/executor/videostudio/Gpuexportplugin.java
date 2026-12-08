@@ -156,6 +156,7 @@ public class GpuExportPlugin extends Plugin {
         double xPct, yPct, pipX, pipY, pipBoxScale, pipInnerZoom, pipInnerX, pipInnerY, pipBorderWidth;
         double cropT, cropB, cropL, cropR, rotate;
         boolean flipH, manualPos, manualPip, isCircle;
+        long manualPipAt;
     }
 
     static class CamSeg {
@@ -670,7 +671,7 @@ public class GpuExportPlugin extends Plugin {
                         ClipSeg pipAr = (activeBr != null && outT > activeBr.end) ? findClipAt(clips, Math.max(activeBr.start, activeBr.end - 0.01)) : activeClip;
                         if (pipAr == null) pipAr = activeClip;
                         ClipSeg brC = (activeBr != null) ? activeBr.clip : (activeOv != null ? activeOv.pipClip : null);
-                        boolean brWins = brC != null && brC.manualPip && !(pipAr != null && pipAr.manualPip);
+                        boolean brWins = brC != null && brC.manualPip && (!(pipAr != null && pipAr.manualPip) || brC.manualPipAt >= pipAr.manualPipAt);
                         boolean isCir = (pipAr != null && ("pip-circle".equals(pipAr.layout) || pipAr.isCircle))
                             || (brC != null && brC.isCircle) || "pip-circle".equals(ovArLay);
                         double rawBoxSc = brWins ? (brC.pipBoxScale > 0 ? brC.pipBoxScale : 1.0)
@@ -681,8 +682,7 @@ public class GpuExportPlugin extends Plugin {
                         boolean isLand = w > h;
                         float pipW = w * (isLand ? 0.19f : 0.27f) * boxSc;
                         float maxPipH = h * (isLand ? 0.38f : 0.32f) * boxSc;
-                        float rawRatio = (float) arDec.vidH / Math.max(1, arDec.vidW);
-                        float pipH = isCir ? pipW : Math.min(maxPipH, isLand ? (pipW * 0.90f) : (pipW * rawRatio));
+                        float pipH = isCir ? pipW : Math.min(maxPipH, isLand ? (pipW * 0.90f) : (pipW * 0.95f));
                         if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
                         float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
                         float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
@@ -886,8 +886,8 @@ public class GpuExportPlugin extends Plugin {
         float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
         boolean isLandSrcPip = isPip && boxW >= boxH * 0.95f && dec.vidW > dec.vidH;
         boolean isCirPip = isPip && Math.abs(boxW - boxH) <= 4;
-        float defPipInY = isLandSrcPip ? 0.48f : (isCirPip ? 0.18f : 0.16f);
-        float defPipZoom = isLandSrcPip ? 1.55f : (isCirPip ? 1.20f : 1.35f);
+        float defPipInY = isLandSrcPip ? 0.48f : (isCirPip ? 0.22f : 0.18f);
+        float defPipZoom = isLandSrcPip ? 1.55f : (isCirPip ? 1.30f : 1.35f);
         float effPipInY = (clip != null && clip.pipInnerY >= 0) ? (float) clip.pipInnerY : defPipInY;
         float xBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, clip.pipInnerX)) : xBiasIn;
         float effYBias = isPip ? (float) Math.max(0.0, Math.min(1.0, 1.0 - effPipInY)) : (1.0f - yBias);
@@ -975,6 +975,7 @@ public class GpuExportPlugin extends Plugin {
             c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
+            c.manualPipAt = o.optLong("manualPipAt", 0L);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
             c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
@@ -1063,6 +1064,7 @@ public class GpuExportPlugin extends Plugin {
                 pc.yPct = po.optDouble("yPct", 0.5);
                 pc.manualPos = po.optBoolean("manualPos", false);
                 pc.manualPip = po.optBoolean("manualPip", false);
+                pc.manualPipAt = po.optLong("manualPipAt", 0L);
                 pc.pipBorderColor = po.optString("pipBorderColor", "");
                 pc.pipBorderWidth = po.optDouble("pipBorderWidth", -1.0);
                 pc.isCircle = po.optBoolean("isCircle", false);
@@ -1091,6 +1093,7 @@ public class GpuExportPlugin extends Plugin {
             c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
+            c.manualPipAt = o.optLong("manualPipAt", 0L);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0); c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
             c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", -1.0);
