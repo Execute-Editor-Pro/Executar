@@ -238,7 +238,7 @@ public class GpuExportPlugin extends Plugin {
         void decodeTo(long targetUs) {
             if (codec == null || extractor == null) return;
             try {
-                if (lastPtsUs >= 0 && lastPtsUs >= targetUs - 16_000L && lastPtsUs <= targetUs + 150_000L) {
+                if (lastPtsUs >= 0 && lastPtsUs >= targetUs - 16_000L && lastPtsUs <= targetUs + 45_000L) {
                     return;
                 }
                 if (lastPtsUs >= 0 && (targetUs < lastPtsUs - 200_000L || targetUs > lastPtsUs + 2_000_000L)) {
@@ -420,11 +420,21 @@ public class GpuExportPlugin extends Plugin {
                 stage[0] = "aroll-open";
                 arDec.open(getContext(), arollPath);
 
+                int wavSr = 48000;
+                if (hasAudio) {
+                    try (FileInputStream hdrFis = new FileInputStream(audioWavPath)) {
+                        byte[] hdr = new byte[44];
+                        if (hdrFis.read(hdr) >= 28) {
+                            int parsedSr = (hdr[24] & 0xFF) | ((hdr[25] & 0xFF) << 8) | ((hdr[26] & 0xFF) << 16) | ((hdr[27] & 0xFF) << 24);
+                            if (parsedSr >= 8000 && parsedSr <= 96000) wavSr = parsedSr;
+                        }
+                    } catch (Exception ignored) {}
+                }
                 // Configure Audio Encoder if WAV exists
                 int aTrack = -1, vTrack = -1;
                 boolean muxerStarted = false;
                 if (hasAudio) {
-                    MediaFormat aFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 48000, 2);
+                    MediaFormat aFmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, wavSr, 2);
                     aFmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
                     aFmt.setInteger(MediaFormat.KEY_BIT_RATE, 192000);
                     aFmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
@@ -458,12 +468,12 @@ public class GpuExportPlugin extends Plugin {
                                     ByteBuffer ib = aEnc.getInputBuffer(inIdx);
                                     int r = fis.read(pcmBuf, 0, Math.min(pcmBuf.length, ib.capacity()));
                                     if (r <= 0) {
-                                        aEnc.queueInputBuffer(inIdx, 0, 0, (samplesRead * 1_000_000L) / 48000L, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                        aEnc.queueInputBuffer(inIdx, 0, 0, (samplesRead * 1_000_000L) / wavSr, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
                                         aInDone = true;
                                     } else {
                                         ib.clear();
                                         ib.put(pcmBuf, 0, r);
-                                        long pts = (samplesRead * 1_000_000L) / 48000L;
+                                        long pts = (samplesRead * 1_000_000L) / wavSr;
                                         samplesRead += r / 4; // 16-bit stereo = 4 bytes/sample
                                         aEnc.queueInputBuffer(inIdx, 0, r, pts, 0);
                                     }
@@ -731,7 +741,7 @@ public class GpuExportPlugin extends Plugin {
                         GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
                     }
 
-                    EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, fIdx * frameDurNs);
+                    EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, Math.round((fIdx * 1_000_000_000.0) / fps));
                     EGL14.eglSwapBuffers(eglDisplay, eglSurface);
 
                     // Drain video encoder
