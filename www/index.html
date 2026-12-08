@@ -1410,13 +1410,13 @@
 
     <!-- POPUP WINDOW 1B: Full Prompt Viewer -->
     <div class="win-backdrop" id="winPromptViewer">
-      <div class="win-card">
-        <div class="win-head">
+      <div class="win-card" style="display:flex;flex-direction:column;width:min(96vw,720px);height:min(86dvh,660px);max-height:86dvh;overflow:hidden;padding:12px;">
+        <div class="win-head" style="flex-shrink:0;">
           <div class="win-title">Gemini Master Prompt <span class="win-tag">Select / Copy</span></div>
           <button class="btn" data-close-win="winPromptViewer" type="button">✕</button>
         </div>
-        <textarea id="promptViewerText" readonly style="width:100%;min-height:46vh;max-height:58vh;font-family:var(--mono);font-size:11px;line-height:1.45;user-select:text;-webkit-user-select:text;resize:none;"></textarea>
-        <div class="win-actions-bar">
+        <textarea id="promptViewerText" readonly style="flex:1 1 0;min-height:0;height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--mono);font-size:11px;line-height:1.45;user-select:text;-webkit-user-select:text;resize:none;"></textarea>
+        <div class="win-actions-bar" style="flex-shrink:0;margin-top:8px;">
           <button class="btn" data-close-win="winPromptViewer" type="button">Close</button>
           <div class="win-actions-grp">
             <button class="btn btn-accent" id="promptViewerCopyBtn" type="button">Copy</button>
@@ -2095,7 +2095,7 @@
 
         const WIN_MAP = { "1": "winPrompt", "2": "winRecipe", "3": "drawerMedia", "4": "drawerCues" };
         function closeAllStudioWindows() { window._previewCropMode = false;
-          ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
+          ["winPrompt", "winPromptViewer", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
             const el = $(id);
             if (el) el.classList.remove("open");
           });
@@ -2113,7 +2113,7 @@
             if (el) el.classList.remove("open");
             });
         });
-        ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
+        ["winPrompt", "winPromptViewer", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"].forEach((id) => {
           const el = $(id);
           if (el) el.addEventListener("click", (e) => { if (e.target === el) closeAllStudioWindows(); });
         });
@@ -2446,7 +2446,8 @@ ${styleCnt > 1 ? `{
           }
           const pTxt = getGeminiMasterPrompt();
           if ($("promptViewerText")) $("promptViewerText").value = pTxt;
-          openStudioWin("winPromptViewer");
+          closeAllStudioWindows();
+          if ($("winPromptViewer")) $("winPromptViewer").classList.add("open");
         });
         if ($("promptViewerCopyBtn")) {
           $("promptViewerCopyBtn").addEventListener("click", async () => {
@@ -6386,7 +6387,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <button class="cue-ed-btn" id="edTMinus">−0.2s</button>
                 <input class="cue-ed-inp" id="edTime" type="number" step="0.1" style="width:58px" value="${Number(item.time || 0).toFixed(1)}" />
                 <button class="cue-ed-btn" id="edTPlus">+0.2s</button>
-                <input class="cue-ed-inp" id="edSfxType" style="width:82px" value="${escapeHtml(item.type || "pop")}" />
+                <select class="form-sel" id="edSfxPresetSel" style="width:120px">
+                  <option value="">Pick SFX...</option>
+                  <optgroup label="Whoosh / Slide"><option value="whoosh-fast">whoosh-fast</option><option value="whoosh-deep">whoosh-deep</option><option value="cinematic-whoosh">cinematic-whoosh</option><option value="swoosh-up">swoosh-up</option><option value="swoosh-down">swoosh-down</option><option value="whip-pan">whip-pan</option><option value="slide-sfx">slide-sfx</option><option value="transition-sweep">transition-sweep</option><option value="zoom-whoosh">zoom-whoosh</option></optgroup>
+                  <optgroup label="Impact / Drop"><option value="subdrop">subdrop</option><option value="bass-drop">bass-drop</option><option value="boom-deep">boom-deep</option><option value="trailer-boom">trailer-boom</option><option value="cinematic-hit">cinematic-hit</option><option value="riser-short">riser-short</option><option value="riser-long">riser-long</option></optgroup>
+                  <optgroup label="Pop / UI / Chime"><option value="pop-bubble">pop-bubble</option><option value="pop-soft">pop-soft</option><option value="click-ui">click-ui</option><option value="snap">snap</option><option value="ding-bright">ding-bright</option><option value="bell-soft">bell-soft</option><option value="sparkle">sparkle</option><option value="magic-chime">magic-chime</option></optgroup>
+                  <optgroup label="Paper / Camera / Glitch"><option value="paper-flip">paper-flip</option><option value="paper-tear">paper-tear</option><option value="camera-snap">camera-snap</option><option value="shutter">shutter</option><option value="glitch-short">glitch-short</option><option value="zap">zap</option></optgroup>
+                </select>
+                <input class="cue-ed-inp" id="edSfxType" style="width:76px" value="${escapeHtml(item.type || "pop")}" />
                 <button class="cue-ed-btn" id="edTestSfx">🔊</button>
                 <button class="cue-ed-btn" id="edDel" style="color:#f87171;">Del</button>
               </div>
@@ -6395,7 +6403,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             $("edTMinus").onclick = () => { pushHistory(); item.time = Math.max(0, Number(item.time || 0) - 0.2); openCueEditor(); refreshAll(); };
             $("edTPlus").onclick = () => { pushHistory(); item.time = Math.min(state.duration || 999, Number(item.time || 0) + 0.2); openCueEditor(); refreshAll(); };
             $("edTime").onchange = (e) => { pushHistory(); item.time = Math.max(0, parseFloat(e.target.value) || 0); refreshAll(); };
-            $("edSfxType").onchange = (e) => { pushHistory(); item.type = e.target.value.trim() || "pop"; auditionSfx(item.type); refreshAll(); };
+            if ($("edSfxPresetSel")) {
+              $("edSfxPresetSel").value = item.type || "";
+              $("edSfxPresetSel").onchange = (e) => { if (!e.target.value) return; pushHistory(); item.type = e.target.value; if ($("edSfxType")) $("edSfxType").value = item.type; auditionSfx(item.type, item.volume != null ? Number(item.volume) : 1); refreshAll(); };
+            }
+            $("edSfxType").onchange = (e) => { pushHistory(); item.type = e.target.value.trim() || "pop"; auditionSfx(item.type, item.volume != null ? Number(item.volume) : 1); refreshAll(); };
             $("edTestSfx").onclick = () => auditionSfx(item.type || "pop", item.volume != null ? Number(item.volume) : 1);
             if ($("edSfxVol")) $("edSfxVol").oninput = (e) => { item.volume = parseFloat(e.target.value); if ($("edSfxVolLbl")) $("edSfxVolLbl").textContent = String(Math.round(item.volume * 100)); refreshAll(); };
           } else if (kind === "popup") {
@@ -6577,7 +6589,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     <button class="btn" id="edZForward" type="button">↑ Bring Forward</button>
                   </div></div>
                 <div class="cc-set-pane" id="brP_msk"><div class="form-grid"><div class="form-field"><label>Mask</label><select class="form-sel" id="edMask"><option value="none" ${!item.mask||item.mask==="none"||item.mask==="fullscreen"?"selected":""}>Full Screen (None)</option><option value="circle" ${item.mask==="circle"?"selected":""}>Circle</option><option value="rounded" ${item.mask==="rounded"?"selected":""}>Rounded</option><option value="pill" ${item.mask==="pill"?"selected":""}>Pill</option><option value="diamond" ${item.mask==="diamond"?"selected":""}>Diamond</option><option value="split-left" ${item.mask==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.mask==="split-right"?"selected":""}>Split Right</option><option value="split-up" ${item.mask==="split-up"?"selected":""}>Split Up</option><option value="split-down" ${item.mask==="split-down"?"selected":""}>Split Down</option></select></div><div class="form-field"><label>Transition</label><select class="form-sel" id="edTrans"><option value="zoom" ${item.transition==="zoom"?"selected":""}>zoom</option><option value="whip-pan" ${item.transition==="whip-pan"?"selected":""}>whip-pan</option><option value="paper-roll" ${item.transition==="paper-roll"?"selected":""}>paper-roll</option><option value="paper-cut" ${item.transition==="paper-cut"?"selected":""}>paper-cut</option><option value="dissolve" ${item.transition==="dissolve"?"selected":""}>dissolve</option><option value="fade" ${item.transition==="fade"?"selected":""}>fade</option><option value="slide" ${item.transition==="slide"?"selected":""}>slide (right)</option><option value="slide-left" ${item.transition==="slide-left"?"selected":""}>slide-left</option><option value="slide-up" ${item.transition==="slide-up"?"selected":""}>slide-up</option><option value="slide-down" ${item.transition==="slide-down"?"selected":""}>slide-down</option><option value="glitch" ${item.transition==="glitch"?"selected":""}>glitch</option><option value="iris-circle" ${item.transition==="iris-circle"?"selected":""}>iris-circle</option><option value="curtain" ${item.transition==="curtain"?"selected":""}>curtain</option><option value="spin-zoom" ${item.transition==="spin-zoom"?"selected":""}>spin-zoom</option><option value="blur-in" ${item.transition==="blur-in"?"selected":""}>blur-in</option><option value="light-leak" ${item.transition==="light-leak"?"selected":""}>light-leak</option><option value="flash" ${item.transition==="flash"?"selected":""}>flash</option><option value="film-roll" ${item.transition==="film-roll"?"selected":""}>film-roll</option><option value="bw-fade" ${item.transition==="bw-fade"?"selected":""}>bw-fade</option><option value="cut" ${item.transition==="cut"?"selected":""}>cut</option></select></div><div class="form-field full"><label>Mask Feather (<span id="edBrMskFthLbl">${Number(item.maskFeather || 0)}</span>px)</label><input id="edBrMskFth" type="range" data-def="0" min="0" max="48" step="1" value="${Number(item.maskFeather || 0)}" /></div></div></div>
-                <div class="cc-set-pane" id="brP_sfx"><div class="form-field"><label>SFX <button type="button" class="cue-ed-btn" id="edTestSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edSfx"><option value="whoosh" ${item.sfx==="whoosh"?"selected":""}>whoosh</option><option value="swoosh" ${item.sfx==="swoosh"?"selected":""}>swoosh</option><option value="pop" ${item.sfx==="pop"?"selected":""}>pop</option><option value="ding" ${item.sfx==="ding"?"selected":""}>ding</option><option value="paper" ${item.sfx==="paper"?"selected":""}>paper</option><option value="rip" ${item.sfx==="rip"?"selected":""}>rip</option><option value="shutter" ${item.sfx==="shutter"?"selected":""}>shutter</option><option value="bell" ${item.sfx==="bell"?"selected":""}>bell</option><option value="subdrop" ${item.sfx==="subdrop"?"selected":""}>subdrop</option><option value="sparkle" ${item.sfx==="sparkle"?"selected":""}>sparkle</option><option value="none" ${item.sfx==="none"?"selected":""}>none</option></select></div></div>
+                <div class="cc-set-pane" id="brP_sfx"><div class="form-field"><label>SFX <button type="button" class="cue-ed-btn" id="edTestSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edSfx">${[["none","None"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["trailer-boom","trailer-boom"],["riser-short","riser-short"],["pop-bubble","pop-bubble"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${item.sfx===v||(v==="whoosh-fast"&&item.sfx==="whoosh")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","trailer-boom","riser-short","pop-bubble","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","whoosh"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div>
                 <div class="cc-set-pane" id="brP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
 
                 <div class="cc-set-pane" id="brP_pos"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5)*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
@@ -6629,7 +6641,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               refreshAll();
             };
             $("edPos").onchange = (e) => { pushHistory(); item.position = e.target.value; delete item.xPct; delete item.yPct; if (typeof syncCuePosSliders === "function") syncCuePosSliders(); flashCenterGuide(item, 1400); refreshAll(); };
-            $("edTrans").onchange = (e) => { pushHistory(); item.transition = e.target.value; refreshAll(); };
+            $("edTrans").onchange = (e) => {
+              pushHistory();
+              item.transition = e.target.value;
+              const trSfxMap = { "whip-pan": "whip-pan", "slide": "whoosh-fast", "slide-left": "slide-sfx", "slide-up": "swoosh-up", "slide-down": "swoosh-down", "zoom": "zoom-whoosh", "spin-zoom": "cinematic-whoosh", "paper-roll": "paper-flip", "paper-cut": "paper-tear", "glitch": "glitch-short", "flash": "camera-snap", "light-leak": "sparkle", "fade": "whoosh-fast", "dissolve": "bell-soft", "blur-in": "whoosh-fast", "cut": "none" };
+              if (trSfxMap[item.transition] && (!item.sfx || item.sfx === "whoosh" || item.sfx === "whoosh-fast" || item.sfx === "none")) {
+                item.sfx = trSfxMap[item.transition];
+                if ($("edSfx")) $("edSfx").value = item.sfx;
+              }
+              refreshAll();
+            };
             $("edMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
             $("edTrack").onchange = (e) => { pushHistory(); item.track = Math.max(0, parseInt(e.target.value, 10) || 0); state.mediaTracks = Math.max(state.mediaTracks, item.track + 1); refreshAll(); };
             $("edSfx").onchange = (e) => { pushHistory(); item.sfx = e.target.value; auditionSfx(item.sfx); refreshAll(); };
@@ -7520,7 +7541,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const arFlip = activeAr && activeAr.flipH ? -1 : 1;
           const arOp = arKf ? Number(arKf.opacity ?? 1) : (activeAr && activeAr.opacity != null ? Number(activeAr.opacity) : 1);
           const tb = getArollTargetBox(activeAr, vidEl, bx, by, bw, bh, splitLay, arSc);
-          if (!window._drawingSplitBg && tb.isSplit && uTr && (uTr.ease < 0.995 || uTr.outAlpha < 0.995)) {
+          if (!window._drawingSplitBg && tb.isSplit && uTr && uTr.isTransitioning) {
             window._drawingSplitBg = true;
             try { drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, "", t); }
             finally { window._drawingSplitBg = false; }
@@ -9008,7 +9029,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const uTrPip = getUnifiedBrollTransition(pipCue, t, vw, vh);
             if (uTrPip && uTrPip.isTransitioning) {
               const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
-              const k = uTrPip.inWin ? (hasAdjPrev ? 1 : uTrPip.ease) : uTrPip.outAlpha;
+              if (uTrPip.outWin && (uTrPip.tr === "fade" || uTrPip.tr === "dissolve")) return null;
+              const k = uTrPip.inWin ? (hasAdjPrev ? 1 : uTrPip.ease) : Math.max(0, (uTrPip.outAlpha - 0.35) / 0.65);
               pipAlpha = Math.max(0, Math.min(1, k));
               pipAnimSc = 0.86 + 0.14 * pipAlpha;
               if (pipAlpha < 0.02) return null;
@@ -9023,7 +9045,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const rawRatio = (vidEl.videoHeight || vidEl.height || 16) / (vidEl.videoWidth || vidEl.width || 9);
           let pipH = isCircle ? pipW : Math.min(maxPipH, isLandscapePip ? (pipW * 0.90) : (pipW * rawRatio));
           if (isCircle) { const d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
-          const pipCueIsPip = Boolean(pipCue && (pipCue.layout === "pip" || pipCue.layout === "pip-circle"));
+          const pipCueIsPip = Boolean(pipCue && (pipCue.layout === "pip" || pipCue.layout === "pip-circle" || ((pipCue.layout || "fullscreen") === "fullscreen" && pipCue.manualPipPos)));
           const useX = (activeAr && typeof activeAr.pipX === "number") ? activeAr.pipX : (pipCueIsPip && typeof pipCue.pipX === "number" ? pipCue.pipX : (pipCueIsPip && typeof pipCue.xPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.xPct - 0.5) > 0.04) ? pipCue.xPct : null));
           const useY = (activeAr && typeof activeAr.pipY === "number") ? activeAr.pipY : (pipCueIsPip && typeof pipCue.pipY === "number" ? pipCue.pipY : (pipCueIsPip && typeof pipCue.yPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.yPct - 0.5) > 0.04) ? pipCue.yPct : null));
           const defPx = isLandscapePip ? (vx + vw - pipW - vw * 0.035) : (vx + vw - pipW - vw * 0.045);
@@ -10676,7 +10698,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           });
         }
         document.addEventListener("pointerdown", (ev) => {
-          const openEls = ["winPrompt", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"]
+          const openEls = ["winPrompt", "winPromptViewer", "winRecipe", "winPlanReview", "winMaterialCard", "winCueEditor", "winCaptions", "winStylePicker", "winStyleLib", "winGraphicsLib", "winAppUpdate", "winProjects", "winSettings", "drawerMedia", "drawerCues", "drawerMenu"]
             .map((id) => $(id)).filter((el) => el && el.classList.contains("open"));
           if (!openEls.length) return;
           if (ev.target.closest(".win-card, .slider-sheet, .modal-card, #capcutMainDock, #capcutContextDock, [data-go], .dock-tool, .cc-tool-tile, #exportBtn, #openStudioMenuBtn")) return;
