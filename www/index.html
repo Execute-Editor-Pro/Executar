@@ -1354,7 +1354,7 @@
             <div class="row-title" id="step1VideoStatus">Waiting for A-Roll video...</div>
             <div class="row-sub" id="whisperStatusSub">Ratio aur duration automatic prompt mein jud jayegi</div>
           </div>
-          <button class="btn btn-accent" id="copyPromptBtn" type="button">Copy Prompt</button>
+          <button class="btn btn-accent" id="copyPromptBtn" type="button">Prompt</button>
         </div>
         <div class="form-grid">
           <div class="form-field">
@@ -1403,6 +1403,23 @@
           <button class="btn" data-close-win="winPrompt" type="button">Close</button>
           <div class="win-actions-grp">
             <button class="btn btn-accent" data-go="2" type="button">Recipe →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP WINDOW 1B: Full Prompt Viewer -->
+    <div class="win-backdrop" id="winPromptViewer">
+      <div class="win-card">
+        <div class="win-head">
+          <div class="win-title">Gemini Master Prompt <span class="win-tag">Select / Copy</span></div>
+          <button class="btn" data-close-win="winPromptViewer" type="button">✕</button>
+        </div>
+        <textarea id="promptViewerText" readonly style="width:100%;min-height:46vh;max-height:58vh;font-family:var(--mono);font-size:11px;line-height:1.45;user-select:text;-webkit-user-select:text;resize:none;"></textarea>
+        <div class="win-actions-bar">
+          <button class="btn" data-close-win="winPromptViewer" type="button">Close</button>
+          <div class="win-actions-grp">
+            <button class="btn btn-accent" id="promptViewerCopyBtn" type="button">Copy</button>
           </div>
         </div>
       </div>
@@ -2417,7 +2434,7 @@ ${styleCnt > 1 ? `{
           }
         }
 
-        copyPromptBtn.addEventListener("click", async () => {
+        copyPromptBtn.addEventListener("click", () => {
           const actualDur = getActualVideoDuration();
           if (!state.videoUrl && !actualDur) {
             showToast("Pehle A-Roll video load karein (tabhi exact duration aayegi)!");
@@ -2427,18 +2444,25 @@ ${styleCnt > 1 ? `{
             showToast("Video duration load ho rahi hai — 1 second baad try karein");
             return;
           }
-          const ok = await copyTextReliable(getGeminiMasterPrompt());
-          if (ok) {
-            const orig = copyPromptBtn.textContent;
-            copyPromptBtn.textContent = "Copied ✓";
-            setTimeout(() => { copyPromptBtn.textContent = orig; }, 1600);
-            showToast("Gemini Prompt copied (1-click)!");
-          } else {
-            recipeInput.value = getGeminiMasterPrompt();
-            goToStep(2);
-            showToast("Prompt shown in Step 2 box — copy manually");
-          }
+          const pTxt = getGeminiMasterPrompt();
+          if ($("promptViewerText")) $("promptViewerText").value = pTxt;
+          openStudioWin("winPromptViewer");
         });
+        if ($("promptViewerCopyBtn")) {
+          $("promptViewerCopyBtn").addEventListener("click", async () => {
+            const pTxt = ($("promptViewerText") && $("promptViewerText").value) || getGeminiMasterPrompt();
+            const ok = await copyTextReliable(pTxt);
+            if (ok) {
+              const orig = $("promptViewerCopyBtn").textContent;
+              $("promptViewerCopyBtn").textContent = "Copied ✓";
+              setTimeout(() => { if ($("promptViewerCopyBtn")) $("promptViewerCopyBtn").textContent = orig; }, 1600);
+              showToast("Full Gemini Prompt copied ✓");
+            } else {
+              if ($("promptViewerText")) { $("promptViewerText").focus(); $("promptViewerText").select(); }
+              showToast("Long-press karke Select All & Copy karein");
+            }
+          });
+        }
 
         // Reliable Video Loader (handles Android content:// URIs & re-selections cleanly)
         function onMainVideoReady() {
@@ -8722,20 +8746,22 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           ctx2d.textBaseline = "middle";
           const txtClr = p.textColor || ((isDarkDefault || bgOp <= 0.01) ? "#ffffff" : "#141008");
           const hlClr = p.highlightColor || (styleType === "mint-hero" || styleType === "donut-stat" ? "#4ade80" : "#fde047");
-          const stWidth = p.strokeWidth != null ? Number(p.strokeWidth) : ((p.textStroke || isCardless) ? Math.max(3.2, pSize * 0.12) : 0);
+          const refTextDim = vh > vw ? vw : Math.min(vw, vh * 1.12);
+          const stWidth = p.strokeWidth != null ? Math.min(3.5, Number(p.strokeWidth)) : ((p.textStroke || isCardless) ? Math.max(1.2, Math.min(2.2, pSize * 0.045)) : 0);
           const useStroke = stWidth > 0.05;
-          const shBlur = p.shadowBlur != null ? Number(p.shadowBlur) : ((useStroke || bgOp <= 0.01) ? 14 : 4);
+          const rawShBlur = p.shadowBlur != null ? Number(p.shadowBlur) : ((useStroke || bgOp <= 0.01) ? 6 : 3);
+          const shBlur = useStroke ? Math.min(5, rawShBlur) : rawShBlur;
           if (shBlur > 0) {
-            ctx2d.shadowColor = p.shadowColor || "rgba(0,0,0,0.92)";
+            ctx2d.shadowColor = p.shadowColor || "rgba(0,0,0,0.72)";
             ctx2d.shadowBlur = shBlur;
-            ctx2d.shadowOffsetY = p.shadowOffsetY != null ? Number(p.shadowOffsetY) : 2;
+            ctx2d.shadowOffsetY = p.shadowOffsetY != null ? Math.min(3, Number(p.shadowOffsetY)) : 2;
           } else {
             ctx2d.shadowBlur = 0;
             ctx2d.shadowOffsetY = 0;
           }
           if (useStroke) {
-            ctx2d.lineWidth = Math.max(0.5, stWidth * (vw / 420));
-            ctx2d.strokeStyle = p.strokeColor || "rgba(0,0,0,0.90)";
+            ctx2d.lineWidth = Math.max(0.5, stWidth * (refTextDim / 420));
+            ctx2d.strokeStyle = p.strokeColor || "rgba(0,0,0,0.88)";
             ctx2d.lineJoin = "round";
           }
           const alignMode = iconKind ? "left" : (p.textAlign || "center");
@@ -8787,7 +8813,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 ctx2d.strokeStyle = baseClr;
                 ctx2d.strokeText(tk.text, xCur, yc);
               } else {
-                if (useStroke && !(isTitle && isHl && styleType === "marker")) ctx2d.strokeText(tk.text, xCur, yc);
+                if (useStroke && !(isTitle && isHl && styleType === "marker")) {
+                  const prevShB = ctx2d.shadowBlur;
+                  ctx2d.shadowBlur = 0;
+                  ctx2d.strokeText(tk.text, xCur, yc);
+                  ctx2d.shadowBlur = prevShB;
+                }
                 if (isTitle && isHl && styleType === "gradient") {
                   const gr = ctx2d.createLinearGradient(xCur, yc - tkSize * 0.5, xCur, yc + tkSize * 0.5);
                   gr.addColorStop(0, "#ffffff");
@@ -9433,7 +9464,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol);
             }
           };
-          state.brollCues.forEach((b, i) => checkFire(`b_${i}`, b.start, b.sfx, 1.0));
+          state.brollCues.forEach((b, i) => checkFire(`b_${i}`, Math.max(0, b.start - getBrollTransHalf(b) * 0.55), b.sfx, 1.0));
           state.popupCues.forEach((p, i) => checkFire(`p_${i}`, p.start, p.sfx, 1.0));
           state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, s.time, s.type, s.volume != null ? Number(s.volume) : 1.0));
           lastAudioT = t;
@@ -10140,7 +10171,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 mSrc.start(0, mOff);
               }
               const sfxMaster = off.createGain(); sfxMaster.gain.value = state.sfxVol != null ? Number(state.sfxVol) : 1.0; sfxMaster.connect(off.destination);
-              state.brollCues.forEach((b) => { if (isTimeInAroll(b.start)) scheduleSynthSfx(off, sfxMaster, b.sfx, Math.max(0, mapSrcToOut(b.start)), 1.0); });
+              state.brollCues.forEach((b) => { if (isTimeInAroll(b.start)) scheduleSynthSfx(off, sfxMaster, b.sfx, Math.max(0, mapSrcToOut(Math.max(0, b.start - getBrollTransHalf(b) * 0.55))), 1.0); });
               state.popupCues.forEach((p) => { if (isTimeInAroll(p.start)) scheduleSynthSfx(off, sfxMaster, p.sfx, Math.max(0, mapSrcToOut(p.start)), 1.0); });
               state.sfxCues.forEach((s) => { if (isTimeInAroll(s.time)) scheduleSynthSfx(off, sfxMaster, s.type, Math.max(0, mapSrcToOut(s.time)), s.volume != null ? Number(s.volume) : 1.0); });
               mixedAudioBuf = await off.startRendering();
@@ -10313,7 +10344,22 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       ovPipAlpha = uPipOv.inWin ? (hasAdjPrev ? 1 : uPipOv.ease) : uPipOv.outAlpha;
                     }
                   }
-                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha });
+                  const ovPipClip = fullPipImg ? {
+                    pipBoxScale: Number(fullPipImg.pipBoxScale || 1),
+                    pipInnerZoom: Number(fullPipImg.pipInnerZoom != null ? fullPipImg.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1)),
+                    pipInnerX: typeof fullPipImg.pipInnerX === "number" ? fullPipImg.pipInnerX : 0.5,
+                    pipInnerY: typeof fullPipImg.pipInnerY === "number" ? fullPipImg.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.12),
+                    pipX: typeof fullPipImg.pipX === "number" ? fullPipImg.pipX : -1,
+                    pipY: typeof fullPipImg.pipY === "number" ? fullPipImg.pipY : -1,
+                    xPct: typeof fullPipImg.xPct === "number" ? fullPipImg.xPct : 0.5,
+                    yPct: typeof fullPipImg.yPct === "number" ? fullPipImg.yPct : 0.5,
+                    manualPos: Boolean(fullPipImg.manualPos || fullPipImg.manualPipPos),
+                    manualPip: Boolean(fullPipImg.manualPip || fullPipImg.manualPipPos),
+                    pipBorderColor: fullPipImg.pipBorderColor || "",
+                    pipBorderWidth: fullPipImg.pipBorderWidth != null ? Number(fullPipImg.pipBorderWidth) : -1,
+                    isCircle: fullPipImg.layout === "pip-circle" || fullPipImg.pipShape === "circle",
+                  } : null;
+                  overlaysList.push({ start: s, end: e, path: toFsPath(ou.uri), arLayout, arDx: ovArDx, arDy: ovArDy, arZoom: ovArZoom, arTrans: ovArTrans, pipAlpha: ovPipAlpha, pipClip: ovPipClip });
                 }
               }
               state.topProgBar = savedTopBar;
