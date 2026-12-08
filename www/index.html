@@ -1357,7 +1357,29 @@
           <button class="btn btn-accent" id="copyPromptBtn" type="button">Copy Prompt</button>
         </div>
         <div class="form-grid">
-          <div class="form-field full">
+          <div class="form-field">
+            <label>Edit Mode</label>
+            <select class="form-sel" id="editModeSel">
+              <option value="talking" selected>Talking Head (Dialogue)</option>
+              <option value="music_video">Music Video (No Dialogue)</option>
+            </select>
+          </div>
+          <div class="form-field" id="mvTypeWrap" style="display:none;">
+            <label>Music Video Type</label>
+            <select class="form-sel" id="mvTypeSel">
+              <option value="Cinematic Montage">Cinematic Montage</option>
+              <option value="Photo Slideshow">Photo Slideshow</option>
+              <option value="Travel / Vlog">Travel / Vlog</option>
+              <option value="Product / Aesthetic">Product / Aesthetic</option>
+              <option value="Fitness / Action">Fitness / Action</option>
+              <option value="Lyrics / Vibe">Lyrics / Vibe</option>
+            </select>
+          </div>
+          <div class="form-field full" id="mvDescWrap" style="display:none;">
+            <label>Video Kaisa Hai? (Gemini frames ke saath samjhega)</label>
+            <input class="form-inp" id="mvDescInp" placeholder="e.g. Bike ride scenic shots, gym workout montage, family photos slideshow..." />
+          </div>
+          <div class="form-field full" id="userScriptWrap">
             <label>Video Script (Optional — Corrects Whisper/AI word spellings)</label>
             <textarea id="userScriptInp" style="min-height:56px;max-height:90px;font-size:11px;" placeholder="Agar script ready hai to yahan paste karein..."></textarea>
           </div>
@@ -1367,6 +1389,13 @@
               <option value="1" selected>1 Best Style</option>
               <option value="2">2 Styles</option>
               <option value="3">3 Styles</option>
+            </select>
+          </div>
+          <div class="form-field" id="promptBrollWrap">
+            <label>AI B-Roll &amp; Split-Screen</label>
+            <select class="form-sel" id="promptBrollSel">
+              <option value="1" selected>On (Default — B-Roll + Split)</option>
+              <option value="0">Off (Cuts, Camera &amp; Text Only)</option>
             </select>
           </div>
         </div>
@@ -1610,6 +1639,7 @@
         <div class="form-grid">
           <div class="form-field"><label>Resolution</label><select class="form-sel" id="exportResSel"><option value="720">720p Fast</option><option value="1080" selected>1080p Full HD (Default)</option></select></div>
           <div class="form-field"><label>Frame Rate</label><select class="form-sel" id="exportFpsSel"><option value="24">24 FPS (Fast)</option><option value="30" selected>30 FPS (Smooth Default)</option><option value="60">60 FPS</option></select></div>
+          <div class="form-field full"><label>AI Auto Color Grade</label><select class="form-sel" id="aiColorGradeSel"><option value="0" selected>Off (Keep Original Colors)</option><option value="1">On (AI Decides Color Grade)</option></select></div>
         </div>
       </div>
     </div>
@@ -1828,6 +1858,27 @@
         const progBarSel = $("progBarSel");
         const watermarkInp = $("watermarkInp");
         const promptStyleCountSel = $("promptStyleCountSel");
+        const editModeSel = $("editModeSel");
+        const mvTypeSel = $("mvTypeSel");
+        const mvDescInp = $("mvDescInp");
+        const aiColorGradeSel = $("aiColorGradeSel");
+        if (aiColorGradeSel) {
+          aiColorGradeSel.value = localStorage.getItem("executorAiColorGrade") === "1" ? "1" : "0";
+          aiColorGradeSel.addEventListener("change", () => {
+            state.aiColorGradeEnabled = aiColorGradeSel.value === "1";
+            localStorage.setItem("executorAiColorGrade", state.aiColorGradeEnabled ? "1" : "0");
+            showToast(state.aiColorGradeEnabled ? "AI Auto Color Grade ON" : "AI Auto Color Grade OFF");
+          });
+        }
+        if (editModeSel) {
+          editModeSel.addEventListener("change", () => {
+            const isMv = editModeSel.value === "music_video";
+            if ($("mvTypeWrap")) $("mvTypeWrap").style.display = isMv ? "flex" : "none";
+            if ($("mvDescWrap")) $("mvDescWrap").style.display = isMv ? "flex" : "none";
+            if ($("userScriptWrap")) $("userScriptWrap").style.display = isMv ? "none" : "flex";
+            if ($("promptBrollWrap")) $("promptBrollWrap").style.display = isMv ? "none" : "flex";
+          });
+        }
         const userScriptInp = $("userScriptInp");
         const newStyleNameInp = $("newStyleNameInp");
         const saveCurrentStyleLibBtn = $("saveCurrentStyleLibBtn");
@@ -1913,6 +1964,7 @@
           tlZoom: 5,
           selectedCue: null,
           colorGrade: "none",
+          aiColorGradeEnabled: localStorage.getItem("executorAiColorGrade") === "1",
           snapEnabled: true,
           dragThreshold: 14,
           trackFlags: {},
@@ -2151,118 +2203,190 @@ ${JSON.stringify(state.partStyleLock)}\n`
             ? `MULTI-PART VIDEO MODE: Full video is ${totalDur.toFixed(1)}s. You are editing **Part ${pt.idx + 1} of ${pt.totalParts}** covering **${pStart}s to ${pEnd}s** (output timestamps in absolute seconds ${pStart}s–${pEnd}s so all parts merge seamlessly!).\n`
             : `Full A-Roll duration: **0.0s to ${totalDur.toFixed(1)}s**.\n`;
 
-          return `You are a Top Viral Retention Director & Creative Video Editor. Watch and listen to this A-Roll video (${ratio}).
+          const aiGradeOn = Boolean(state.aiColorGradeEnabled);
+          const gradeRule = aiGradeOn
+            ? `Choose the best matching "colorGrade" ("cinematic" | "punchy" | "warm" | "bw" | "none") for the mood.`
+            : `**Color Grade Rule (OFF):** Set "colorGrade": "none" everywhere (keep original natural camera colors; do NOT alter brightness/contrast/grade).`;
+          const mvGrade1 = aiGradeOn ? "cinematic" : "none";
+          const mvGrade2 = aiGradeOn ? "punchy" : "none";
+          const mvGrade3 = aiGradeOn ? "warm" : "none";
+          const thGrade1 = aiGradeOn ? "punchy" : "none";
+          const thGrade2 = aiGradeOn ? "cinematic" : "none";
+          const thGrade3 = aiGradeOn ? "warm" : "none";
+
+          const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
+          if (isMusicVideoMode) {
+            const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
+            const mvDesc = mvDescInp && mvDescInp.value.trim() ? mvDescInp.value.trim() : mvType;
+            return `You are a Top Music Video Director & Beat-Sync Editor. Visually watch and analyze EVERY frame & scene of this video (${ratio}).
+VIDEO METADATA:
+- **Aspect Ratio:** ${ratioShort} (${fullRes}) — keep ALL edits, framing, and typography strictly locked to ${ratioShort}.
+- **Exact Duration:** ${totalDur.toFixed(1)}s total (Active Segment: ${pStart}s to ${pEnd}s). Your cuts and cues MUST cover the ENTIRE ${pStart}s–${pEnd}s range!
+- **Video Type / User Note:** ${mvType} — "${mvDesc}"
 ${partHeader}${dnaNote}
-CREATIVE FREEDOM & TALKING-HEAD RULES:
-1. **Pro Editor References & Fresh Style Every Video:** Study & channel elite retention editors — blend or pick the best direction for this specific topic instead of repeating one template:
-   - **Iman Gadzhi / MagnatesMedia:** Dark moody contrast, tactile paper-cut/paper-roll transitions, high-stakes subdrops, clean Serif/Condensed headlines.
-   - **Ali Abdaal / Devin Jatho:** Warm approachable look, smooth floating PNGs/icons in corners, snappy whoosh-fast/pop-bubble micro-movements, kinetic multi-font callouts.
-   - **Vox / Johnny Harris:** Editorial split-screen comparisons (${splitExamples}), crisp documentary typography ("Playfair Display" + "Roboto Condensed"), timeline/data visual storytelling.
-   - **Alex Hormozi:** Rapid punch-ins, bold "Impact"/"Anton"/"Bebas Neue" hook badges, tight 1.5s–2.5s pacing.
-2. **Speaker Position Detection & Smart A-Roll/B-Roll Framing (${ratioShort}):** First inspect each frame to identify the speaker's exact position (left/center/right, upper/lower). Output "arollFraming": { "xPct": 0.5, "yPct": 0.5, "scale": 1.0 } if A-Roll needs reframing, and choose B-Roll layouts ("fullscreen", ${isLandscape ? '"split-left", "split-right", "split-top", "split-bottom"' : '"split-top", "split-bottom", "split-left", "split-right"'}, "pip", "pip-circle", "overlay") + "position" + "overlayScale" + optional "keyframes": [{ "time": 3.0, "scale": 1.0, "xPct": 0.5, "yPct": 0.5 }] so the speaker and B-Roll never collide!
+MUSIC VIDEO EDITING RULES (ZERO B-ROLLS — CUTS, TRANSITIONS, CAMERA & TEXT ONLY):
+1. **Visual Frame-by-Frame & Energy Curve Analysis:** There is NO spoken dialogue or script. Inspect the actual video frames for scene changes, motion peaks, lighting, and subjects, and structure an **Intro (2–3s hold) → Build-up → Beat Drop (fast 0.6s–1.2s cuts) → Bridge → Climax → Outro** rhythm.
+2. **NO B-Rolls ("broll": []):** Do NOT add or invent any external B-Roll images/videos — leave "broll": [] empty! Build the entire edit using **A-Roll cuts (arollClips), smooth speed ramps (0.75–1.35x, "volume": 0), cameraZoom, aesthetic popups, and SFX**.
+3. **Smooth Seamless Transitions + 100+ SFX:** Use ONLY smooth, rhythmic transitions on cuts/text ("dissolve", "zoom", "spin-zoom", "whip-pan", "slide", "slide-left", "slide-up", "slide-down", "blur-in", "light-leak", "film-roll", "paper-roll", "bw-fade") paired with matching SFX from the full 100+ SFX library ("cinematic-whoosh", "whoosh-fast", "swoosh-up", "subdrop", "bass-drop", "riser-short", "riser-long", "sparkle", "shutter", "boom-deep", "camera-snap", "glitch-whoosh", etc.).
+4. **Dynamic Camera & Minimal Aesthetic Text:** Add smooth "cameraZoom" ("push-in", "punch-in", "pull-out") on beat drops and minimal, clean title/lyric cards ONLY where visually impactful (never cluttering frames).
+5. **Color Grade:** ${gradeRule}
+
+STEP 1 — Visual Scene & Beat Breakdown (${pStart}s–${pEnd}s):
+List each visual scene/cut timestamp, what is happening in the frame, and its beat energy (Intro / Build / Drop / Outro).
+
+STEP 2 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT music video style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
+${styleCnt > 1 ? `{
+  "partIndex": ${pt.idx + 1},
+  "aspectRatio": "${ratioShort}",
+  "duration": ${totalDur.toFixed(1)},
+  "styles": [
+    {
+      "styleName": "Style 1: Beat-Drop High Energy",
+      "vibe": "Fast drop cuts, punch-ins, speed ramps",
+      "colorGrade": "${mvGrade2}",
+      "musicMood": "${mvType} energetic beat",
+      "musicVolume": 0.45,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "whip-pan" }, { "start": ${(pt.start + 2.2).toFixed(1)}, "end": ${(pt.start + 3.4).toFixed(1)}, "speed": 1.25, "volume": 0, "transition": "zoom" }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.16 }],
+      "broll": [],
+      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.0).toFixed(1)}, "style": "hero", "font": "Anton", "anim": "blur-fade", "title": "${mvType.toUpperCase()}", "position": "bottom", "sfx": "subdrop" }],
+      "sfx": [{ "time": ${pStart}, "type": "riser-short" }]
+    },
+    {
+      "styleName": "Style 2: Cinematic Film Montage",
+      "vibe": "Smooth slow-mo holds, film-roll & dissolve transitions, serif titles",
+      "colorGrade": "${mvGrade1}",
+      "musicMood": "${mvType} atmospheric",
+      "musicVolume": 0.45,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "speed": 0.85, "volume": 0, "transition": "dissolve" }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
+      "broll": [],
+      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 3.0).toFixed(1)}, "style": "minimal", "font": "Cinzel", "anim": "fade", "title": "PURE *MOTION*", "position": "bottom", "sfx": "cinematic-whoosh" }],
+      "sfx": [{ "time": ${pStart}, "type": "boom-deep" }]
+    }${styleCnt >= 3 ? `,
+    {
+      "styleName": "Style 3: Warm Aesthetic / Slideshow",
+      "vibe": "Light-leak & slide glides, gentle glow typography",
+      "colorGrade": "${mvGrade3}",
+      "musicMood": "${mvType} chill groove",
+      "musicVolume": 0.45,
+      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.8).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "light-leak" }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.8).toFixed(1)}, "effect": "pull-out", "intensity": 1.08 }],
+      "broll": [],
+      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "editorial", "font": "Playfair Display", "anim": "slide-up", "title": "Golden *Moments*", "position": "bottom", "sfx": "sparkle" }],
+      "sfx": [{ "time": ${pStart}, "type": "bell-soft" }]
+    }` : ""}
+  ]
+}` : `{
+  "partIndex": ${pt.idx + 1},
+  "aspectRatio": "${ratioShort}",
+  "duration": ${totalDur.toFixed(1)},
+  "styleLock": { "colorGrade": "${mvGrade1}", "font": "Cinzel", "textColor": "#ffffff", "highlightColor": "#fde047", "musicMood": "${mvType}", "pacing": "beat-synced" },
+  "colorGrade": "${mvGrade1}",
+  "musicMood": "${mvType} beat",
+  "musicVolume": 0.45,
+  "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "zoom" }, { "start": ${(pt.start + 2.4).toFixed(1)}, "end": ${(pt.start + 4.8).toFixed(1)}, "speed": 1.15, "volume": 0, "transition": "dissolve" }],
+  "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "effect": "push-in", "intensity": 1.12 }],
+  "broll": [],
+  "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "style": "minimal", "font": "Cinzel", "anim": "blur-fade", "title": "${mvType.toUpperCase()}", "position": "bottom", "sfx": "riser-short" }],
+  "sfx": [{ "time": ${pStart}, "type": "subdrop" }]
+}`}`;
+          }
+
+          const pacingBlock = isLandscape
+            ? `1. **16:9 YouTube / Deep-Dive Director Style & Breathable Pacing:** Edit like an elite documentary/deep-dive creator (**Vox / Johnny Harris / Iman Gadzhi / Ali Abdaal**). Use intentional **3.5s–6.0s** breathable pacing (**Hook 0–4s → Context → Deep-Dive Proof → Climax → CTA**). Do NOT clutter every 1.5s with popups — let visuals breathe!`
+            : `1. **9:16 Reels / Shorts Viral Retention Style & Fast Pacing:** Edit like an elite short-form creator (**Hormozi / Devin Jatho / Iman Gadzhi**). Use tight **1.5s–2.5s** pattern interrupts, an explosive **0–3s Hook**, rapid "punch-in" zooms, and snappy kinetic text/visual beats.`;
+          const allowBroll = !$("promptBrollSel") || $("promptBrollSel").value !== "0";
+          const layoutDirectorRule = allowBroll
+            ? (isLandscape
+              ? `2. **16:9 Layout & Speaker Framing Rules:** Inspect each frame for speaker position. Use **"split-left" / "split-right"** for side-by-side comparisons/charts/proof (paired with "slide" / "slide-left" / "dissolve"), **"pip" / "pip-circle"** when speaker reaction/storytelling matters over visuals, and **"fullscreen"** for cinematic emphasis. Output "arollFraming" only if A-Roll needs reframing.`
+              : `2. **9:16 Layout & Speaker Framing Rules:** Inspect each frame for speaker position. Use **"split-top" / "split-bottom"** for visual comparisons ("slide-up" / "slide-down" / "zoom"), **"pip" / "pip-circle"** for reactions/tutorials over visuals, **"overlay"** PNGs strictly at **"bottom"** (0.65–0.75 scale), and **"fullscreen"** for impact. Output "arollFraming" only if A-Roll needs reframing.`)
+            : `2. **NO B-Rolls ("broll": []):** B-Roll is turned OFF. Keep "broll": [] empty and skip STEP 2 image generation — build the entire edit using **A-Roll cuts (arollClips), smooth transitions, cameraZoom, typography popups, and SFX** only!`;
+
+          return `You are a Top ${isLandscape ? "YouTube Deep-Dive Director" : "Viral Reels/Shorts Retention Director"} & Creative Video Editor. Watch and listen to this A-Roll video (${ratio}).
+VIDEO METADATA:
+- **Aspect Ratio:** ${ratioShort} (${fullRes}) | **Exact Duration:** ${totalDur.toFixed(1)}s (Segment: ${pStart}s to ${pEnd}s)
+${partHeader}${dnaNote}
+CREATIVE & RETENTION RULES:
+${pacingBlock}
+${layoutDirectorRule}
 ${safeAreaRule}
-2B. **Strict Color Palette & Typography Design Rules:** First analyze the speaker's outfit, skin tone, background colors, and video mood. Lock ONE cohesive **60-30-10 Color Palette** for the entire edit:
-   - **60% Primary Text:** Crisp high-contrast readable hex ("#ffffff" or "#f8fafc" over dark/shadowed video; dark "#111827" ONLY inside light cards). Never put low-contrast text on busy video.
-   - **30% Card / Surface:** One consistent dark surface hex (e.g. "#0f1016" or "#141008") for boxed cards ("badge", "hook", "callout", "stat", "glass"), or cardless ("bgColor": "") with clean stroke/shadow.
-   - **10% Accent / Highlight:** ONE harmonious accent hex matching the scene (e.g. "#fde047", "#38bdf8", "#fb7185", "#34d399", "#f59e0b") for "highlightColor". **NEVER** use random clashing rainbow colors across consecutive cues!
-   - **Typography Pairing & Hierarchy:** Pair **1 clean primary Sans** ("Montserrat", "Plus Jakarta Sans", "Inter", "Poppins", "DM Sans") for readable titles/subtitles with **2–3 expressive display/contrast fonts** ("Anton", "Bebas Neue", "Playfair Display", "DM Serif Display", "Caveat", "Cinzel", "Syne") intentionally matched to hooks, hero keywords ("highlightFont" + "highlightScale": 1.35–1.55), and emotional/stat beats.
-3. **Strict Ratio Lock (${ratioShort}) & Sharp Edge-to-Edge Corners:**
-   - **Never Deviate from ${ratioShort}:** Keep A-Roll, B-Roll, and the entire edit strictly locked to **${ratioShort}** (never narrower or wider than ${ratioShort}).
-   - **NO Curved/Rounded Corners on Split-Screen & Fullscreen:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images ONLY, explicitly specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners, NO border frames"** and set "mask": "none". (Floating "overlay" images/PNGs MAY use rounded/curved corners or custom masks.)
-   - **Layout-Matched Image Sizes (${ratioShort}):** "fullscreen" -> **${ratioShort} (${fullRes})**, "fit": "cover"; ${splitSizeRule}; "overlay" PNG -> **1:1 Square (512x512)** tight transparent cutout.
-${faceSafePlacement}
-4. **Exact Word-Level Audio Sync & A-Roll Cut/Continuity Rules:**
-   - **Zero Early/Late Text Sync:** First transcribe/extract **exact word-level timestamps** (0.1s precision) from the spoken audio in STEP 1. Every popup/typography cue's "start" MUST match the exact 0.1s moment the speaker begins saying those words, and its "end" MUST match when the phrase finishes (NEVER 0.5s early or late!).
-   - **Exact A-Roll Cuts (arollClips) & Uniform Grade/Audio:** YOU MUST explicitly plan and output "arollClips": [{ "start": ..., "end": ... }, ...] covering the full segment with exact cut points at every B-Roll, split-screen, overlay, and transition boundary so each A-Roll clip is isolated for surgical editing, while keeping **A-Roll colorGrade, volume, and speed consistent across all clips** (unless a specific beat intentionally needs a change). In split-screen ("split-top", "split-bottom", "split-left", "split-right"), frame A-Roll cleanly on the speaker's face using the full uncropped source. When two B-Rolls are back-to-back, align "b1.end == b2.start" for a seamless gapless transition.
-   - **100% Full-Duration Coverage:** You MUST edit the ENTIRE range from **${pStart}s all the way to ${pEnd}s** — NEVER stop early at 60s or skip the last 30%! Keep JSON field strings concise so the complete JSON finishes cleanly all the way through the final CTA (${Math.max(Number(pStart), Number(pEnd) - 5).toFixed(1)}s–${pEnd}s).
-5. **Clean Pro Typography, Color Highlights & Minimal Icons:**
-   - Keep titles crisp, complete (2–5 words, NEVER truncate with "..."), and easy to read. Mix 60%+ cardless/mixed typography ("kinetic", "editorial", "minimal", "hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "glass", "underline-fx", "bracket", "mint-hero", "donut-stat") with boxed "badge" / "hook" / "cta" / "stat" / "quote" cards. For mixed styles (e.g. "hero", "script-mix", "serif-mix", "contrast"), wrap the hero word in *word* and optionally set "highlightFont" (e.g. "Caveat", "Playfair Display", "Anton") and "highlightScale" (e.g. 1.45) so the hero word is big & contrasting while other words stay smaller.
-   - **Exact Typography Spacing, Shadow & Outline Per Cue:** For EVERY popup cue, explicitly specify: "letterSpacing" (e.g. 1.5 for Bebas Neue/Anton, 2 for Cinzel, 0 for Inter/Poppins), "shadowBlur" (0–20), "shadowColor" (hex e.g. "#000000"), "shadowOffsetY" (0–6), "textStroke" (true/false), "strokeWidth" (0–6), and "strokeColor" (hex e.g. "#000000").
-   - **Exact B-Roll Application & Layout-Matched Transition Per Cue:** For EVERY broll cue, explicitly specify HOW to apply it: "layout" (${brollLayoutList}), "position" ("top" | "top-left" | "top-right" | "bottom" | "bottom-left" | "bottom-right" | "center"), "transition", "motion" ("zoom-in" | "zoom-out" | "pan-left" | "pan-right" | "static"), "mask" ("none" | "rounded" | "circle" | "pill"), and "overlayScale" (0.7–1.2). **Match the transition to the layout & story beat (NEVER repeat the same 2–3 transitions):**
-     • **Split-Screen ("split-left" | "split-right" | "split-top" | "split-bottom"):** Choose directional/editorial transitions so A-Roll & B-Roll glide together cleanly ("slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve") — e.g. "slide"/"slide-left" for left/right comparisons, "slide-up"/"slide-down" for top/bottom comparisons, "zoom"/"dissolve" for calm analytical reveals.
-     • **Fullscreen ("fullscreen"):** Use high-impact transitions ("whip-pan", "zoom", "spin-zoom", "glitch", "flash", "light-leak", "iris-circle", "curtain", "film-roll", "blur-in", "paper-roll", "paper-cut", "bw-fade", "dissolve", "cut").
-     • **PiP ("pip" | "pip-circle") & PNG Overlay ("overlay"):** Use clean reveal transitions ("zoom", "blur-in", "dissolve", "fade", "slide-up", "slide").
-   - **Highlight Words with Color ONLY (NO Single-Word Card):** Set "textColor" & "highlightColor" (e.g. "#fde047", "#38bdf8", "#4ade80"), OR wrap key words in *word* directly inside "title" (e.g. "STOP making *THIS* mistake") to highlight with text color ONLY — NEVER put a background card/box behind a single highlighted word.
-   - **Do NOT Use Icons Everywhere:** Leave "socialPlatform" empty ("") on normal typography, hooks, and callouts. Use "socialPlatform" ONLY on actual social media handle callouts ("style": "social", "socialPlatform": "instagram"|"youtube"|"tiktok"|"x"|"linkedin"|"whatsapp"|"telegram", "title": "@yourhandle").
-   - **Visual Graphics:** Use transparent PNG graphics in "broll" ("mediaType": "png") only where visually meaningful.${verticalOverlapRule}
-6. **Intentional Typography Pairing & Full 100+ SFX Matching:**
-   - **Follow Typography Hierarchy (No Chaotic Font Switching):** Use your locked primary Sans + 2–3 complementary display fonts consistently by role (e.g. "Bebas Neue"/"Anton" for hooks, "Playfair Display"/"Cinzel" for emotional/story beats, "Caveat" for personal tips, "Space Mono" for stats, "Montserrat"/"Plus Jakarta Sans" for clean facts) while keeping the **same cohesive 60-30-10 color palette** throughout.
-   - **NEVER repeat a handful of SFX! Use the full 100+ SFX library and match EVERY transition/layout/beat precisely:**
-     • **Split-Screen & Directional Slides:** "whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "whip-pan", "air-pass", "wind-swipe", "slide-sfx", "transition-sweep", "fly-by", "card-slide", "paper-flip", "snap".
-     • **Fullscreen Impacts & Scene Shifts:** "cinematic-whoosh", "whoosh-deep", "zoom-whoosh", "reverse-whoosh", "boom-deep", "subdrop", "bass-drop", "trailer-boom", "cinematic-hit", "kick-impact", "low-impact", "drop-heavy", "heartbeat", "riser-short", "riser-long", "swell", "build-up", "camera-snap", "shutter", "flash-pop", "polaroid", "film-click".
-     • **Glitch / Tech / Paper / Tactile:** "glitch-short", "glitch-whoosh", "static", "zap", "cyber-buzz", "warp", "rewind", "digital-blip", "telemetry", "paper-roll", "page-turn", "paper-tear", "crumple", "cut-snip".
-     • **PiP / PNG / Text / Stat Reveals:** "pop-bubble", "pop-soft", "pop-double", "bloop", "plop", "drop-pop", "click-ui", "tap", "tick", "typewriter-key", "keyboard-tap", "mouse-click", "switch", "toggle", "finger-snap", "ding-bright", "success-ding", "coin", "correct", "ping", "bell-soft", "chime", "glass-ting", "sparkle", "magic-chime", "twinkle", "level-up", "marimba".
+2B. **60-30-10 Color Palette, Typography & Color Grade:**
+   - **Color Grade:** ${gradeRule}
+   - Lock ONE cohesive **60-30-10 Palette** in "styleLock" (60% crisp primary text "#ffffff"/"#f8fafc", 30% dark card surface "#0f1016" or cardless, 10% single accent "highlightColor" e.g. "#fde047"/"#38bdf8"). Pair 1 clean Sans ("Montserrat", "Inter", "Plus Jakarta Sans") + 2–3 expressive display fonts ("Anton", "Bebas Neue", "Playfair Display", "Caveat", "Cinzel").
+   - **Compact JSON Rule (NO Token Bloat):** Put global defaults ("font", "textColor", "bgColor", "highlightColor", "letterSpacing", "shadowBlur", "strokeWidth") ONCE inside "styleLock", and on individual "popups" cues ONLY include fields that override the default so the ENTIRE ${pStart}s–${pEnd}s JSON completes without truncation!
+3. **Script-Matched B-Roll Intelligence & Sharp ${ratioShort} Corners:**
+   - **Exact Script-to-Visual Match:** Deeply understand the **exact meaning, metaphor, emotion, and subject** of the spoken line/script at each timestamp, and write hyper-specific, photorealistic/editorial B-Roll prompts in STEP 2 & "broll[].description" that visually illustrate that exact line (NEVER generic filler!).
+   - **Sharp Edge-to-Edge Corners:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images, specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners"** and "mask": "none". Sizes: "fullscreen" -> ${ratioShort} (${fullRes}); ${splitSizeRule}; "overlay" PNG -> 1:1 (512x512 transparent).
+${faceSafePlacement}${verticalOverlapRule}
+4. **Exact Word-Level Audio Sync & A-Roll Continuity:**
+   - **0.1s Spoken Sync:** Match every popup/B-roll/SFX start to the exact 0.1s spoken word from STEP 1.
+   - **Explicit "arollClips":** Output "arollClips": [{ "start": ..., "end": ... }, ...] covering ${pStart}s–${pEnd}s cleanly with cuts at B-Roll/split boundaries, keeping volume & speed consistent. Align back-to-back B-Rolls ("b1.end == b2.start") for gapless transitions.
+5. **Layout-Matched Transitions & Full 100+ SFX Variety (NEVER Repeat):**
+   - **Split-Screen:** "slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve" + SFX ("whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "slide-sfx", "transition-sweep", "card-slide", "paper-flip", "snap").
+   - **Fullscreen:** "whip-pan", "zoom", "spin-zoom", "glitch", "flash", "light-leak", "iris-circle", "curtain", "film-roll", "blur-in", "paper-roll", "paper-cut", "bw-fade" + SFX ("cinematic-whoosh", "zoom-whoosh", "subdrop", "bass-drop", "trailer-boom", "boom-deep", "riser-short", "glitch-short", "zap", "camera-snap", "shutter", "paper-tear").
+   - **PiP / PNG / Popups:** "zoom", "blur-in", "dissolve", "fade" + SFX ("pop-bubble", "bloop", "click-ui", "ding-bright", "sparkle", "bell-soft", "chime", "glass-ting", "marimba", "finger-snap").
+   - Highlight keywords with *word* + "highlightColor" ONLY (no single-word boxes; leave "socialPlatform" empty unless it's a real social handle).
 
-${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Use for exact word alignment & spellings):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Exact Word-Level Spoken Timestamps (Romanized Hinglish, 0.1s Precision):
-Listen closely to the audio from ${pStart}s to ${pEnd}s and list each spoken phrase/keyword with its exact start–end timestamp (e.g., [1.4s–2.6s] "dark patches") so every popup, typography, B-roll, and SFX in STEP 3 syncs to the exact spoken word with zero drift.
+${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Exact Word-Level Spoken Timestamps (Romanized Hinglish, 0.1s Precision):
+Listen closely to the audio from ${pStart}s to ${pEnd}s and list each spoken phrase/keyword with its exact start–end timestamp (e.g., [1.4s–2.6s] "dark patches") so every popup, B-roll, and SFX in STEP 3 syncs to the exact spoken word.
 
-STEP 2 — Extra Materials Needed (Images & Transparent PNGs ONLY — ${ratioShort} Ratio):
-Numbered list (#1, #2, #3...) giving ready-to-use image/PNG generation prompts. Match each prompt's ratio & resolution to its layout from STEP 3: "fullscreen" -> ${ratioShort} (${fullRes}), ${splitSizeRule}, "overlay" PNG -> 1:1 Square (512x512, tight crop, transparent background).
+${allowBroll ? `STEP 2 — Extra Materials Needed (Images & Transparent PNGs ONLY — ${ratioShort} Ratio):
+Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line at that timestamp ("fullscreen" -> ${ratioShort} ${fullRes}, ${splitSizeRule}, "overlay" PNG -> 1:1 512x512 transparent).` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
 
-CRITICAL BEFORE STEP 3: This video is **${pEnd} seconds long** (${pStart}s to ${pEnd}s) — NOT 60 seconds! Do NOT stop at 60.0s! Your cues MUST run all the way through **${pEnd}s**. Omit empty/default keys (e.g. omit "subtitle": "", "socialPlatform": "", "strokeWidth": 0) so the full ${pStart}s–${pEnd}s JSON fits cleanly in one reply.
-
-STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects (DO NOT merge them into one edit! Each style must have its own distinct colorGrade, font palette, pacing, cameraZoom, broll, popups, and sfx covering ${pStart}s–${pEnd}s)` : ""}:
+STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
 ${styleCnt > 1 ? `{
   "partIndex": ${pt.idx + 1},
   "aspectRatio": "${ratioShort}",
   "styles": [
     {
-      "styleName": "Style 1: Viral High-Retention (Hormozi/Jatho)",
-      "vibe": "Fast punch-ins, bold sans/display fonts, kinetic color highlights",
-      "colorGrade": "punchy",
+      "styleName": "Style 1: ${isLandscape ? "High-Retention Editorial" : "Viral High-Retention"}",
+      "vibe": "Punchy framing, bold display highlights, dynamic B-Roll",
+      "colorGrade": "${thGrade1}",
+      "styleLock": { "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#00e5ff", "letterSpacing": 1.2, "shadowBlur": 12, "strokeWidth": 2 },
       "musicMood": "energetic modern beat",
       "musicVolume": 0.10,
       "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
       "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-      "broll": [
-        { "cueId": "s1_br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "fullscreen", "overlayScale": 1.0, "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Visual prompt in ${ratioShort} aspect ratio", "purpose": "Matches spoken hook", "transition": "zoom", "sfx": "whip-pan" }
-      ],
-      "popups": [
-        { "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.4).toFixed(1)}, "track": 0, "style": "kinetic", "font": "Bebas Neue", "letterSpacing": 1.5, "anim": "pop", "fontSize": 1.15, "title": "WAIT FOR *THIS*", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#00e5ff", "shadowBlur": 12, "shadowColor": "#000000", "shadowOffsetY": 3, "textStroke": true, "strokeWidth": 3, "strokeColor": "#000000", "position": "bottom", "sfx": "pop-bubble" }
-      ],
+      "broll": ${allowBroll ? `[{ "cueId": "s1_br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual matching spoken line", "transition": "${isLandscape ? "slide" : "zoom"}", "sfx": "whoosh-fast" }]` : `[]`},
+      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
       "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
     },
     {
-      "styleName": "Style 2: Documentary Editorial (Vox/Johnny Harris)",
-      "vibe": "Warm/cinematic grade, serif + condensed fonts, split-screen & paper transitions",
-      "colorGrade": "cinematic",
+      "styleName": "Style 2: Documentary Storytelling",
+      "vibe": "Editorial split-screens, serif headlines, smooth paper transitions",
+      "colorGrade": "${thGrade2}",
+      "styleLock": { "font": "Playfair Display", "textColor": "#f8fafc", "bgColor": "#0f1016", "highlightColor": "#e5c17b", "shadowBlur": 10 },
       "musicMood": "minimal documentary underscore",
       "musicVolume": 0.09,
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.0).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
+      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
       "broll": [],
-      "popups": [
-        { "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "track": 0, "style": "editorial", "font": "Playfair Display", "anim": "paper-roll", "fontSize": 1.05, "title": "The Real *Truth*", "subtitle": "Must know", "highlightColor": "#e5c17b", "position": "bottom", "sfx": "paper-flip" }
-      ],
+      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 3.0).toFixed(1)}, "style": "editorial", "anim": "paper-roll", "title": "The Real *Truth*", "position": "bottom", "sfx": "paper-flip" }],
       "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "bell-soft" }]
     }${styleCnt >= 3 ? `,
     {
-      "styleName": "Style 3: Clean Minimal Aesthetic (Ali Abdaal)",
-      "vibe": "Warm clean look, modern geometric fonts, subtle floating callouts & chimes",
-      "colorGrade": "warm",
+      "styleName": "Style 3: Clean Minimal Aesthetic",
+      "vibe": "Warm clean look, modern geometric fonts, subtle chimes",
+      "colorGrade": "${thGrade3}",
+      "styleLock": { "font": "Space Grotesk", "textColor": "#ffffff", "highlightColor": "#38bdf8", "shadowBlur": 8 },
       "musicMood": "chill lo-fi acoustic",
       "musicVolume": 0.10,
       "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.08 }],
       "broll": [],
-      "popups": [
-        { "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "track": 0, "style": "minimal", "font": "Space Grotesk", "anim": "slide-up", "fontSize": 1.0, "title": "Watch *Carefully*", "highlightColor": "#38bdf8", "position": "bottom", "sfx": "sparkle" }
-      ],
+      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "minimal", "anim": "slide-up", "title": "Watch *Carefully*", "position": "bottom", "sfx": "sparkle" }],
       "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "ding-bright" }]
     }` : ""}
   ]
 }` : `{
   "partIndex": ${pt.idx + 1},
   "aspectRatio": "${ratioShort}",
-  "styleLock": { "colorGrade": "cinematic", "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "musicMood": "upbeat", "pacing": "fast" },
+  "styleLock": { "colorGrade": "${thGrade2}", "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#fde047", "letterSpacing": 1.2, "shadowBlur": 10, "strokeWidth": 2, "musicMood": "modern", "pacing": "${isLandscape ? "breathable" : "fast"}" },
   "musicMood": "upbeat modern underscore",
   "musicVolume": 0.10,
   "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
   "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-  "broll": [
-    { "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "fullscreen", "overlayScale": 1.0, "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual description & prompt in ${ratioShort} aspect ratio", "purpose": "Why it fits the spoken word", "transition": "paper-roll", "sfx": "paper-flip" }
-  ],
-  "popups": [
-    { "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "track": 0, "style": "kinetic", "font": "Bebas Neue", "anim": "pop", "fontSize": 1.1, "title": "WAIT FOR *THIS*", "subtitle": "Must watch", "highlightColor": "#fde047", "position": "bottom", "sfx": "pop-bubble" }
-  ],
+  "broll": ${allowBroll ? `[{ "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual matching spoken line in ${ratioShort}", "transition": "${isLandscape ? "slide" : "paper-roll"}", "sfx": "paper-flip" }]` : `[]`},
+  "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
   "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
 }`}`;
         }
@@ -2674,9 +2798,11 @@ ${styleCnt > 1 ? `{
                 });
               }
               if (Array.isArray(data.captions)) state.captionCues = data.captions;
-              const rawCg = data.colorGrade || (data.styleLock && data.styleLock.colorGrade);
-              const cg = rawCg ? normalizeColorGrade(rawCg) : null;
-              if (cg) { state.colorGrade = cg; if (colorGradeSelect) colorGradeSelect.value = cg; }
+              if (state.aiColorGradeEnabled) {
+                const rawCg = data.colorGrade || (data.styleLock && data.styleLock.colorGrade);
+                const cg = rawCg ? normalizeColorGrade(rawCg) : null;
+                if (cg) { state.colorGrade = cg; if (colorGradeSelect) colorGradeSelect.value = cg; }
+              }
               if (typeof data.musicVolume === "number") musicVolSlider.value = String(data.musicVolume);
               bindKitAssetsForRecipe(data);
               validateCues();
@@ -3266,8 +3392,12 @@ ${styleCnt > 1 ? `{
           if (d.activePartIdx != null) state.activePartIdx = d.activePartIdx;
           if (d.partStyleLock) state.partStyleLock = d.partStyleLock;
           if (d.activeStyleDna) state.activeStyleDna = d.activeStyleDna;
-          if (d.musicVol) { musicVolSlider.value = d.musicVol; if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round((parseFloat(d.musicVol) || 0.1) * 100)}%`; }
-          if (d.voiceVol != null) { state.voiceVol = Number(d.voiceVol); if (voiceVolSlider) voiceVolSlider.value = String(d.voiceVol); if (voiceVolLbl) voiceVolLbl.textContent = state.voiceVol.toFixed(2); }
+          if (Array.isArray(d.musicClips)) state.musicClips = d.musicClips;
+          state.arollRelPath = d.arollRelPath || "";
+          state.musicRelPath = d.musicRelPath || "";
+          state.musicName = d.musicName || "";
+          if (d.musicVol != null) { musicVolSlider.value = d.musicVol; if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round((parseFloat(d.musicVol) || 0) * 100)}%`; }
+          if (d.voiceVol != null) { state.voiceVol = Number(d.voiceVol); if (voiceVolSlider) voiceVolSlider.value = String(d.voiceVol); if (voiceVolLbl) voiceVolLbl.textContent = state.voiceVol.toFixed(2); if (mainVideo) mainVideo.muted = state.voiceVol <= 0.001; }
           if (d.sfxVol != null) { state.sfxVol = Number(d.sfxVol); if (sfxVolSlider) sfxVolSlider.value = String(d.sfxVol); if (sfxVolLbl) sfxVolLbl.textContent = state.sfxVol.toFixed(2); }
           if (d.musicFadeIn != null) { state.musicFadeIn = Number(d.musicFadeIn); if (musicFadeInInp) musicFadeInInp.value = String(d.musicFadeIn); }
           if (d.musicFadeOut != null) { state.musicFadeOut = Number(d.musicFadeOut); if (musicFadeOutInp) musicFadeOutInp.value = String(d.musicFadeOut); }
@@ -6152,12 +6282,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               setArPosMode(item.layout === "pip" || item.layout === "pip-circle");
               refreshAll();
             };
-            if ($("edArPipSz")) $("edArPipSz").oninput = (e) => { item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edArPipSzLbl")) $("edArPipSzLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipZm")) $("edArPipZm").oninput = (e) => { item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edArPipZmLbl")) $("edArPipZmLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipClr")) $("edArPipClr").oninput = (e) => { item.pipBorderColor = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipW")) $("edArPipW").oninput = (e) => { item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edArPipWLbl")) $("edArPipWLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipInX")) $("edArPipInX").oninput = (e) => { item.pipInnerX = parseFloat(e.target.value); if ($("edArPipInXLbl")) $("edArPipInXLbl").textContent = String(Math.round(item.pipInnerX * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipInY")) $("edArPipInY").oninput = (e) => { item.pipInnerY = parseFloat(e.target.value); if ($("edArPipInYLbl")) $("edArPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipSz")) $("edArPipSz").oninput = (e) => { item.manualPip = true; item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edArPipSzLbl")) $("edArPipSzLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipZm")) $("edArPipZm").oninput = (e) => { item.manualPip = true; item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edArPipZmLbl")) $("edArPipZmLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipClr")) $("edArPipClr").oninput = (e) => { item.manualPip = true; item.pipBorderColor = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipW")) $("edArPipW").oninput = (e) => { item.manualPip = true; item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edArPipWLbl")) $("edArPipWLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipInX")) $("edArPipInX").oninput = (e) => { item.manualPip = true; item.pipInnerX = parseFloat(e.target.value); if ($("edArPipInXLbl")) $("edArPipInXLbl").textContent = String(Math.round(item.pipInnerX * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipInY")) $("edArPipInY").oninput = (e) => { item.manualPip = true; item.pipInnerY = parseFloat(e.target.value); if ($("edArPipInYLbl")) $("edArPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edArMask")) $("edArMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
             const syncArPosSliders = () => {
               const curX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (typeof item.xPct === "number" ? item.xPct : 0.5);
@@ -6170,13 +6300,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             };
             if ($("edArPosX")) $("edArPosX").oninput = (e) => {
               const val = (parseFloat(e.target.value) || 0) / 100;
-              if (isArPipMode) item.pipX = val; else { item.xPct = val; item.manualPos = true; }
+              if (isArPipMode) { item.pipX = val; item.manualPip = true; } else { item.xPct = val; item.manualPos = true; }
               if ($("edArPosXLbl")) $("edArPosXLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edArPosY")) $("edArPosY").oninput = (e) => {
               const val = (parseFloat(e.target.value) || 0) / 100;
-              if (isArPipMode) item.pipY = val; else { item.yPct = val; item.manualPos = true; }
+              if (isArPipMode) { item.pipY = val; item.manualPip = true; } else { item.yPct = val; item.manualPos = true; }
               if ($("edArPosYLbl")) $("edArPosYLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
@@ -6487,18 +6617,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             $("edInPt").onchange = (e) => { pushHistory(); item.inPoint = Math.max(0, parseFloat(e.target.value) || 0); refreshAll(); };
             $("edFlip").onchange = (e) => { pushHistory(); item.flipH = e.target.value === "1"; refreshAll(); };
             $("edRot").onchange = (e) => { pushHistory(); item.rotate = parseInt(e.target.value, 10) || 0; refreshAll(); };
-            if ($("edPipClr")) $("edPipClr").oninput = (e) => { item.pipBorderColor = e.target.value; if ($("pipBorderClrInp")) $("pipBorderClrInp").value = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipClr")) $("edPipClr").oninput = (e) => { item.manualPip = true; item.pipBorderColor = e.target.value; if ($("pipBorderClrInp")) $("pipBorderClrInp").value = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edBrLut")) $("edBrLut").onchange = (e) => { pushHistory(); item.colorGrade = e.target.value; refreshAll(); };
             if ($("edBrBr")) $("edBrBr").oninput = (e) => { item.clrBright = parseFloat(e.target.value) || 1; if ($("edBrBrLbl")) $("edBrBrLbl").textContent = item.clrBright.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edBrCt")) $("edBrCt").oninput = (e) => { item.clrContrast = parseFloat(e.target.value) || 1; if ($("edBrCtLbl")) $("edBrCtLbl").textContent = item.clrContrast.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edBrSat")) $("edBrSat").oninput = (e) => { item.clrSat = parseFloat(e.target.value); if ($("edBrSatLbl")) $("edBrSatLbl").textContent = item.clrSat.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edBrWrm")) $("edBrWrm").oninput = (e) => { item.clrWarm = parseFloat(e.target.value) || 0; if ($("edBrWrmLbl")) $("edBrWrmLbl").textContent = item.clrWarm.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edPipBox")) $("edPipBox").oninput = (e) => { item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edPipBoxLbl")) $("edPipBoxLbl").textContent = item.pipBoxScale.toFixed(2); refreshAll(); };
-            if ($("edPipInZ")) $("edPipInZ").oninput = (e) => { item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edPipInZLbl")) $("edPipInZLbl").textContent = item.pipInnerZoom.toFixed(2); refreshAll(); };
-            if ($("edPipInX")) $("edPipInX").oninput = (e) => { item.pipInnerX = parseFloat(e.target.value); if ($("edPipInXLbl")) $("edPipInXLbl").textContent = String(Math.round(item.pipInnerX * 100)); refreshAll(); };
-            if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.pipInnerY = parseFloat(e.target.value); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); refreshAll(); };
-            if ($("edSplitBlend")) $("edSplitBlend").oninput = (e) => { item.splitBlend = parseFloat(e.target.value) || 0; if ($("edSplitBlendLbl")) $("edSplitBlendLbl").textContent = String(item.splitBlend); refreshAll(); };
-            if ($("edPipW")) $("edPipW").oninput = (e) => { item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edPipWLbl")) $("edPipWLbl").textContent = String(item.pipBorderWidth); if ($("pipBorderWidthInp")) $("pipBorderWidthInp").value = String(item.pipBorderWidth); if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipBox")) $("edPipBox").oninput = (e) => { item.manualPip = true; item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edPipBoxLbl")) $("edPipBoxLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInZ")) $("edPipInZ").oninput = (e) => { item.manualPip = true; item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edPipInZLbl")) $("edPipInZLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInX")) $("edPipInX").oninput = (e) => { item.manualPip = true; item.pipInnerX = parseFloat(e.target.value); if ($("edPipInXLbl")) $("edPipInXLbl").textContent = String(Math.round(item.pipInnerX * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.manualPip = true; item.pipInnerY = parseFloat(e.target.value); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edSplitBlend")) $("edSplitBlend").oninput = (e) => { item.splitBlend = parseFloat(e.target.value) || 0; if ($("edSplitBlendLbl")) $("edSplitBlendLbl").textContent = String(item.splitBlend); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipW")) $("edPipW").oninput = (e) => { item.manualPip = true; item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edPipWLbl")) $("edPipWLbl").textContent = String(item.pipBorderWidth); if ($("pipBorderWidthInp")) $("pipBorderWidthInp").value = String(item.pipBorderWidth); if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
           } else if (kind === "music") {
             const mVol = item.volume != null ? Number(item.volume) : (Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
             const mOff = Number(item.offset != null ? item.offset : (state.musicOffset || 0));
@@ -7933,13 +8063,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (tr === "fade" || tr === "dissolve") { ctx2d.globalAlpha = ease * op; drawSrc(rx, ry, rw, rh); }
             else if (tr === "slide" || tr === "whip-pan") {
               ctx2d.globalAlpha = Math.min(1, ease * 1.45) * op;
-              const shift = (1 - ease) * rw * (tr === "whip-pan" ? 1.15 : 1.0);
-              if (tr === "whip-pan" && ease < 0.95) ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 6).toFixed(1)}px)`;
-              drawSrc(rx + shift, ry, rw, rh);
+              if (tr === "whip-pan" && uTrM.isTransitioning && ease < 0.95) ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + `blur(${((1 - ease) * 6).toFixed(1)}px)`;
+              drawSrc(rx + uTrM.brDx, ry + uTrM.brDy, rw, rh);
             }
-            else if (tr === "slide-left") { drawSrc(rx - (1 - ease) * rw, ry, rw, rh); }
-            else if (tr === "slide-up") { drawSrc(rx, ry + (1 - ease) * rh, rw, rh); }
-            else if (tr === "slide-down") { drawSrc(rx, ry - (1 - ease) * rh, rw, rh); }
+            else if (tr === "slide-left" || tr === "slide-up" || tr === "slide-down") {
+              drawSrc(rx + uTrM.brDx, ry + uTrM.brDy, rw, rh);
+            }
             else if (tr === "glitch") {
               const jx = elapsed < 0.24 ? Math.sin(elapsed * 160) * rw * 0.035 : 0;
               drawSrc(rx + jx, ry, rw, rh);
@@ -8854,7 +8983,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (pipAlpha < 0.02) return null;
             }
           }
-          const boxSc = Math.max(0.55, Math.min(1.75, Number((activeAr && activeAr.pipBoxScale != null) ? activeAr.pipBoxScale : ((pipCue && pipCue.pipBoxScale != null) ? pipCue.pipBoxScale : (activeAr && activeAr.scale ? activeAr.scale : 1))))) * pipAnimSc;
+          const brWinsPip = Boolean(pipCue && (pipCue.manualPip || pipCue.manualPipPos) && !(activeAr && activeAr.manualPip));
+          const prio = (brVal, arVal, defVal) => brWinsPip ? (brVal != null ? brVal : (arVal != null ? arVal : defVal)) : (arVal != null ? arVal : (brVal != null ? brVal : defVal));
+          const boxSc = Math.max(0.55, Math.min(1.75, Number(prio(pipCue ? pipCue.pipBoxScale : null, activeAr ? activeAr.pipBoxScale : null, activeAr && activeAr.scale ? activeAr.scale : 1)))) * pipAnimSc;
           const isLandscapePip = vw > vh;
           let pipW = vw * (isLandscapePip ? 0.19 : 0.27) * boxSc;
           const maxPipH = vh * (isLandscapePip ? 0.38 : 0.32) * boxSc;
@@ -8891,11 +9022,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           let sx = 0, sy = 0, sw = vw0, sh = vh0;
           const isLandSrcPip = isLandscapePip && vw0 > vh0;
           const defInY = isLandSrcPip ? 0.48 : 0.12;
-          const inX = (activeAr && typeof activeAr.pipInnerX === "number") ? activeAr.pipInnerX : (pipCue && typeof pipCue.pipInnerX === "number" ? pipCue.pipInnerX : 0.5);
-          const rawInY = (activeAr && typeof activeAr.pipInnerY === "number") ? activeAr.pipInnerY : (pipCue && typeof pipCue.pipInnerY === "number" ? pipCue.pipInnerY : null);
+          const inX = Number(prio(pipCue && typeof pipCue.pipInnerX === "number" ? pipCue.pipInnerX : null, activeAr && typeof activeAr.pipInnerX === "number" ? activeAr.pipInnerX : null, 0.5));
+          const rawInY = prio(pipCue && typeof pipCue.pipInnerY === "number" ? pipCue.pipInnerY : null, activeAr && typeof activeAr.pipInnerY === "number" ? activeAr.pipInnerY : null, null);
           const inY = rawInY != null ? rawInY : defInY;
           const hasExplicitPipZoom = (activeAr && activeAr.pipInnerZoom != null) || (pipCue && pipCue.pipInnerZoom != null);
-          const rawInZoom = Math.max(1.0, Number((activeAr && activeAr.pipInnerZoom != null) ? activeAr.pipInnerZoom : ((pipCue && pipCue.pipInnerZoom != null) ? pipCue.pipInnerZoom : (isLandSrcPip ? 1.55 : 1))));
+          const rawInZoom = Math.max(1.0, Number(prio(pipCue && pipCue.pipInnerZoom != null ? pipCue.pipInnerZoom : null, activeAr && activeAr.pipInnerZoom != null ? activeAr.pipInnerZoom : null, isLandSrcPip ? 1.55 : 1)));
           const hasInnerPan = Math.abs(inX - 0.5) > 0.02 || Math.abs(inY - defInY) > 0.02;
           const inZoom = hasExplicitPipZoom ? rawInZoom : (isLandSrcPip ? 1.55 : (hasInnerPan ? 1.18 : rawInZoom));
           if (vRatio > dRatio) { sw = vh0 * dRatio; sx = (vw0 - sw) * Math.max(0, Math.min(1, inX)); }
@@ -8957,8 +9088,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
           });
           if (hasPip || arDirectPip) {
+            const pipArLock = (hasPip && t > hasPip.end) ? (getActiveArollClipAt(Math.max(hasPip.start, hasPip.end - 0.01)) || activeAr) : activeAr;
             if (fCss !== "none") ctx2d.filter = fCss;
-            drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, activeAr, t);
+            drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, pipArLock, t);
             if (fCss !== "none") ctx2d.filter = "none";
           }
           drawPopups(ctx2d, 0, 0, w, h, t);
@@ -9087,7 +9219,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             state.brollFiles.forEach((bf) => { if (bf.videoEl && !bf.videoEl.paused) bf.videoEl.pause(); });
           }
           if (hasPip || arDirectPipPrev) {
-            const pipBox = drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, hasPip, activeAr, t);
+            const pipArLockPrev = (hasPip && t > hasPip.end) ? (getActiveArollClipAt(Math.max(hasPip.start, hasPip.end - 0.01)) || activeAr) : activeAr;
+            const pipBox = drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, hasPip, pipArLockPrev, t);
             if (pipBox && activeAr) {
               const arI = state.arollClips.indexOf(activeAr);
               if (arI >= 0) window._renderedBoxes[`aroll_${arI}`] = pipBox;
@@ -10221,6 +10354,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
                       yPct: typeof bc.yPct === "number" ? bc.yPct : 0.5,
                       manualPos: Boolean(bc.manualPos || bc.manualPipPos),
+                      manualPip: Boolean(bc.manualPip || bc.manualPipPos),
                       pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
                       pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
                       pipBoxScale: Number(bc.pipBoxScale || 1),
@@ -10262,6 +10396,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   xPct: typeof c.xPct === "number" ? c.xPct : 0.5,
                   yPct: typeof c.yPct === "number" ? c.yPct : 0.5,
                   manualPos: Boolean(c.manualPos),
+                  manualPip: Boolean(c.manualPip),
                   pipX: typeof c.pipX === "number" ? c.pipX : -1,
                   pipY: typeof c.pipY === "number" ? c.pipY : -1,
                   pipBoxScale: Number(c.pipBoxScale || 1),
