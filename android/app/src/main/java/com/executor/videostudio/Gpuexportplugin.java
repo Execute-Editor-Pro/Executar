@@ -628,7 +628,7 @@ public class GpuExportPlugin extends Plugin {
                         || Math.abs(arTransDx) > 0.005f || Math.abs(arTransDy) > 0.005f || (activeOv != null && activeOv.arTrans);
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
                         if (splitMoving) {
-                            drawOesQuad(progOes, fb, arDec, new float[]{-1f, -1f, 1f, 1f}, activeClip, w, h, 0.5f, 0f, 0f, camSc, false, 1f);
+                            drawOesQuad(progOes, fb, arDec, new float[]{-1f, -1f, 1f, 1f}, activeClip, w, h, splitYBias, 0f, 0f, camSc, false, 1f);
                         }
                         boolean arOnBottom = brollDrivesSplit ? "split-top".equals(lay) : "split-bottom".equals(lay);
                         float[] arRect = arOnBottom ? new float[]{-1f + arTransDx, -1f + arTransDy, 1f + arTransDx, 0f + arTransDy} : new float[]{-1f + arTransDx, 0f + arTransDy, 1f + arTransDx, 1f + arTransDy};
@@ -885,14 +885,16 @@ public class GpuExportPlugin extends Plugin {
         float dRatio = (float) boxW / Math.max(1, boxH);
         float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
         boolean isLandSrcPip = isPip && boxW >= boxH * 0.95f && dec.vidW > dec.vidH;
-        float defPipInY = isLandSrcPip ? 0.48f : 0.12f;
+        boolean isCirPip = isPip && Math.abs(boxW - boxH) <= 4;
+        float defPipInY = isLandSrcPip ? 0.48f : (isCirPip ? 0.18f : 0.16f);
+        float defPipZoom = isLandSrcPip ? 1.55f : (isCirPip ? 1.20f : 1.35f);
         float effPipInY = (clip != null && clip.pipInnerY >= 0) ? (float) clip.pipInnerY : defPipInY;
         float xBias = isPip && clip != null ? (float) Math.max(0.0, Math.min(1.0, clip.pipInnerX)) : xBiasIn;
         float effYBias = isPip ? (float) Math.max(0.0, Math.min(1.0, 1.0 - effPipInY)) : (1.0f - yBias);
         if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xBias; }
         else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * effYBias; }
         float sc = isPip
-            ? (clip != null && clip.pipInnerZoom >= 1.0 ? (float) clip.pipInnerZoom : (isLandSrcPip ? 1.55f : 1.0f))
+            ? (clip != null && clip.pipInnerZoom >= 1.0 ? (float) clip.pipInnerZoom : defPipZoom)
             : ((clip != null ? (float) Math.max(1.0, clip.scale) : 1f) * camSc);
         if (sc > 1.001f) {
             float ncw = cw / sc, nch = ch / sc;
