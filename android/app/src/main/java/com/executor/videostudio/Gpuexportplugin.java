@@ -155,7 +155,7 @@ public class GpuExportPlugin extends Plugin {
         String layout, mask, pipBorderColor;
         double xPct, yPct, pipX, pipY, pipBoxScale, pipInnerZoom, pipInnerX, pipInnerY, pipBorderWidth;
         double cropT, cropB, cropL, cropR, rotate;
-        boolean flipH, manualPos, isCircle;
+        boolean flipH, manualPos, manualPip, isCircle;
     }
 
     static class CamSeg {
@@ -656,11 +656,15 @@ public class GpuExportPlugin extends Plugin {
                         draw2dOverlay(prog2d, fb, ovTexId);
                     }
                     if (drawArPipAfterOv && pipAlpha >= 0.02f) {
+                        ClipSeg pipAr = (activeBr != null && outT > activeBr.end) ? findClipAt(clips, Math.max(activeBr.start, activeBr.end - 0.01)) : activeClip;
+                        if (pipAr == null) pipAr = activeClip;
                         ClipSeg brC = (activeBr != null) ? activeBr.clip : null;
-                        boolean isCir = (activeClip != null && ("pip-circle".equals(activeClip.layout) || activeClip.isCircle))
+                        boolean brWins = brC != null && brC.manualPip && !(pipAr != null && pipAr.manualPip);
+                        boolean isCir = (pipAr != null && ("pip-circle".equals(pipAr.layout) || pipAr.isCircle))
                             || (brC != null && brC.isCircle) || "pip-circle".equals(ovArLay);
-                        double rawBoxSc = (activeClip != null && Math.abs(activeClip.pipBoxScale - 1.0) > 0.01) ? activeClip.pipBoxScale
-                            : (brC != null && Math.abs(brC.pipBoxScale - 1.0) > 0.01 ? brC.pipBoxScale : (activeClip != null ? activeClip.scale : 1.0));
+                        double rawBoxSc = brWins ? (brC.pipBoxScale > 0 ? brC.pipBoxScale : 1.0)
+                            : ((pipAr != null && Math.abs(pipAr.pipBoxScale - 1.0) > 0.01) ? pipAr.pipBoxScale
+                            : (brC != null && Math.abs(brC.pipBoxScale - 1.0) > 0.01 ? brC.pipBoxScale : (pipAr != null ? pipAr.scale : 1.0)));
                         float pipAnimSc = (float) (0.86 + 0.14 * pipAlpha);
                         float boxSc = (float) Math.max(0.55, Math.min(1.75, rawBoxSc)) * pipAnimSc;
                         boolean isLand = w > h;
@@ -671,8 +675,10 @@ public class GpuExportPlugin extends Plugin {
                         if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
                         float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
                         float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
-                        double effPipX = (activeClip != null && activeClip.pipX >= 0) ? activeClip.pipX : (brC != null && brC.pipX >= 0 ? brC.pipX : -1.0);
-                        double effPipY = (activeClip != null && activeClip.pipY >= 0) ? activeClip.pipY : (brC != null && brC.pipY >= 0 ? brC.pipY : -1.0);
+                        double effPipX = brWins ? (brC.pipX >= 0 ? brC.pipX : (brC.manualPos ? brC.xPct : (pipAr != null && pipAr.pipX >= 0 ? pipAr.pipX : -1.0)))
+                            : ((pipAr != null && pipAr.pipX >= 0) ? pipAr.pipX : (brC != null && brC.pipX >= 0 ? brC.pipX : (brC != null && brC.manualPos ? brC.xPct : -1.0)));
+                        double effPipY = brWins ? (brC.pipY >= 0 ? brC.pipY : (brC.manualPos ? brC.yPct : (pipAr != null && pipAr.pipY >= 0 ? pipAr.pipY : -1.0)))
+                            : ((pipAr != null && pipAr.pipY >= 0) ? pipAr.pipY : (brC != null && brC.pipY >= 0 ? brC.pipY : (brC != null && brC.manualPos ? brC.yPct : -1.0)));
                         float px = effPipX >= 0 ? (float)(effPipX * w - pipW * 0.5f) : defPx;
                         float pyTop = effPipY >= 0 ? (float)(effPipY * h - pipH * 0.5f) : defPy;
                         float glL = (px / w) * 2f - 1f;
@@ -680,26 +686,33 @@ public class GpuExportPlugin extends Plugin {
                         float glT = 1f - (pyTop / h) * 2f;
                         float glB = 1f - ((pyTop + pipH) / h) * 2f;
                         float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
-                        float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (activeClip != null ? (float) activeClip.pipBorderWidth : 2.5f);
+                        float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f);
                         float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
                         ClipSeg pipClip = new ClipSeg();
-                        if (activeClip != null) {
-                            pipClip.opacity = activeClip.opacity > 0 ? activeClip.opacity : 1.0;
-                            pipClip.pipInnerX = activeClip.pipInnerX; pipClip.pipInnerY = activeClip.pipInnerY;
-                            pipClip.pipInnerZoom = activeClip.pipInnerZoom; pipClip.pipBorderColor = activeClip.pipBorderColor;
-                            pipClip.bright = activeClip.bright; pipClip.contrast = activeClip.contrast;
-                            pipClip.sat = activeClip.sat; pipClip.warm = activeClip.warm; pipClip.gray = activeClip.gray;
-                            pipClip.flipH = activeClip.flipH; pipClip.rotate = activeClip.rotate;
+                        if (pipAr != null) {
+                            pipClip.opacity = pipAr.opacity > 0 ? pipAr.opacity : 1.0;
+                            pipClip.pipInnerX = pipAr.pipInnerX; pipClip.pipInnerY = pipAr.pipInnerY;
+                            pipClip.pipInnerZoom = pipAr.pipInnerZoom; pipClip.pipBorderColor = pipAr.pipBorderColor;
+                            pipClip.bright = pipAr.bright; pipClip.contrast = pipAr.contrast;
+                            pipClip.sat = pipAr.sat; pipClip.warm = pipAr.warm; pipClip.gray = pipAr.gray;
+                            pipClip.flipH = pipAr.flipH; pipClip.rotate = pipAr.rotate;
                         } else {
                             pipClip.opacity = 1.0;
                             pipClip.bright = 1; pipClip.contrast = 1; pipClip.sat = 1;
                             pipClip.pipInnerX = 0.5; pipClip.pipInnerY = -1; pipClip.pipInnerZoom = 1; pipClip.pipBorderColor = "#ffffff";
                         }
                         if (brC != null) {
-                            if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
-                            if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
-                            if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
-                            if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
+                            if (brWins) {
+                                pipClip.pipInnerZoom = brC.pipInnerZoom;
+                                pipClip.pipInnerX = brC.pipInnerX;
+                                if (brC.pipInnerY >= 0) pipClip.pipInnerY = brC.pipInnerY;
+                                if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
+                            } else {
+                                if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
+                                if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
+                                if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                                if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
+                            }
                         }
                         drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, pipClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, pipAlpha);
                     }
@@ -948,6 +961,7 @@ public class GpuExportPlugin extends Plugin {
             c.mask = o.optString("mask", "none");
             c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
             c.manualPos = o.optBoolean("manualPos", false);
+            c.manualPip = o.optBoolean("manualPip", false);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
             c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
@@ -1045,6 +1059,7 @@ public class GpuExportPlugin extends Plugin {
             c.sat = o.optDouble("sat", 1.0); c.warm = o.optDouble("warm", 0.0); c.gray = o.optDouble("gray", 0.0);
             c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
             c.manualPos = o.optBoolean("manualPos", false);
+            c.manualPip = o.optBoolean("manualPip", false);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0); c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
             c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", -1.0);
