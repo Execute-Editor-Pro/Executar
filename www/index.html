@@ -6592,7 +6592,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <div class="cc-set-pane" id="brP_sfx"><div class="form-field"><label>SFX <button type="button" class="cue-ed-btn" id="edTestSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edSfx">${[["none","None"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["trailer-boom","trailer-boom"],["riser-short","riser-short"],["pop-bubble","pop-bubble"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${item.sfx===v||(v==="whoosh-fast"&&item.sfx==="whoosh")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","trailer-boom","riser-short","pop-bubble","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","whoosh"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div>
                 <div class="cc-set-pane" id="brP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
 
-                <div class="cc-set-pane" id="brP_pos"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5)*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
+                <div class="cc-set-pane" id="brP_pos"><div style="display:flex;gap:6px;margin-bottom:8px;"><button class="btn btn-accent" id="brSubPosBtn" type="button" style="flex:1;height:28px;font-size:11px;">Position</button><button class="btn" id="brSubPipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button><button class="btn" id="brSubHlBtn" type="button" style="flex:1;height:28px;font-size:11px;">Highlight</button></div><div id="brSubPosPane"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5)*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div><div id="edHlWrap" style="display:none;margin-top:4px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;"><span style="font-size:11px;font-weight:700;color:var(--txt-2);">Item Highlights</span><div style="display:flex;gap:4px;"><button class="cue-ed-btn" id="edHlAddBtn" type="button">+ Add</button><button class="cue-ed-btn" id="edHlDelBtn" type="button" style="color:#f87171;">Del</button><button class="cue-ed-btn" id="edHlClrBtn" type="button" style="color:#fca5a5;">Clear</button></div></div><div id="edHlControls" style="display:none;"><div class="form-grid"><div class="form-field"><label>Item</label><select class="form-sel" id="edHlIdx"></select></div><div class="form-field"><label>Shape</label><select class="form-sel" id="edHlStyle"><option value="spotlight">Spotlight</option><option value="box">Box</option><option value="circle">Circle</option><option value="pop">Pop</option></select></div><div class="form-field full"><label>Shadow Dim (<span id="edHlDimLbl">55</span>%)</label><input id="edHlDim" type="range" min="0" max="85" step="5" value="55" /></div><div class="form-field"><label>X (<span id="edHlXLbl">25</span>%)</label><input id="edHlX" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Y (<span id="edHlYLbl">25</span>%)</label><input id="edHlY" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Width (<span id="edHlWLbl">25</span>%)</label><input id="edHlW" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Height (<span id="edHlHLbl">25</span>%)</label><input id="edHlH" type="range" min="8" max="95" step="1" value="25" /></div></div></div></div></div>
                 <div class="cc-set-pane" id="brP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
                 <div class="cc-set-pane" id="brP_clr"><div class="form-grid"><div class="form-field full"><label>Media LUT (This Clip Only)</label><select class="form-sel" id="edBrLut"><option value="none" ${!item.colorGrade||item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edBrBrLbl">${Number(item.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edBrBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edBrCtLbl">${Number(item.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edBrCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edBrSatLbl">${Number(item.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edBrSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edBrWrmLbl">${Number(item.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edBrWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? 0)}" /></div></div></div>
               </div>
@@ -6674,6 +6674,77 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edSplitBlend")) $("edSplitBlend").oninput = (e) => { item.splitBlend = parseFloat(e.target.value) || 0; if ($("edSplitBlendLbl")) $("edSplitBlendLbl").textContent = String(item.splitBlend); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edPipW")) $("edPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edPipWLbl")) $("edPipWLbl").textContent = String(item.pipBorderWidth); if ($("pipBorderWidthInp")) $("pipBorderWidthInp").value = String(item.pipBorderWidth); if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            const syncHlUi = () => {
+              const list = Array.isArray(item.highlights) ? item.highlights : [];
+              const box = $("edHlControls");
+              if (!box) return;
+              if (!list.length) { box.style.display = "none"; return; }
+              box.style.display = "block";
+              const sel = $("edHlIdx");
+              const curI = Math.max(0, Math.min(list.length - 1, parseInt(sel && sel.value, 10) || 0));
+              if (sel) {
+                sel.innerHTML = list.map((h, hi) => `<option value="${hi}" ${hi===curI?"selected":""}>#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+              }
+              const h = list[curI];
+              if ($("edHlStyle")) $("edHlStyle").value = h.style || "spotlight";
+              const dv = Math.round((h.dim != null ? Number(h.dim) : (h.style === "spotlight" || !h.style ? 0.55 : 0)) * 100);
+              if ($("edHlDim")) $("edHlDim").value = String(dv);
+              if ($("edHlDimLbl")) $("edHlDimLbl").textContent = String(dv);
+              const xv = Math.round(Number(h.x ?? 0.25) * 100), yv = Math.round(Number(h.y ?? 0.25) * 100);
+              const wv = Math.round(Number(h.w ?? 0.25) * 100), hv = Math.round(Number(h.h ?? 0.25) * 100);
+              if ($("edHlX")) $("edHlX").value = String(xv); if ($("edHlXLbl")) $("edHlXLbl").textContent = String(xv);
+              if ($("edHlY")) $("edHlY").value = String(yv); if ($("edHlYLbl")) $("edHlYLbl").textContent = String(yv);
+              if ($("edHlW")) $("edHlW").value = String(wv); if ($("edHlWLbl")) $("edHlWLbl").textContent = String(wv);
+              if ($("edHlH")) $("edHlH").value = String(hv); if ($("edHlHLbl")) $("edHlHLbl").textContent = String(hv);
+            };
+            const setBrPosSub = (mode) => {
+              if ($("brSubPosBtn")) $("brSubPosBtn").className = mode === "pos" ? "btn btn-accent" : "btn";
+              if ($("brSubPipBtn")) $("brSubPipBtn").className = mode === "pip" ? "btn btn-accent" : "btn";
+              if ($("brSubHlBtn")) $("brSubHlBtn").className = mode === "hl" ? "btn btn-accent" : "btn";
+              if ($("brSubPosPane")) $("brSubPosPane").style.display = mode === "pos" ? "block" : "none";
+              if ($("edHlWrap")) $("edHlWrap").style.display = mode === "hl" ? "block" : "none";
+            };
+            if ($("brSubPosBtn")) $("brSubPosBtn").onclick = () => setBrPosSub("pos");
+            if ($("brSubHlBtn")) $("brSubHlBtn").onclick = () => setBrPosSub("hl");
+            if ($("brSubPipBtn")) $("brSubPipBtn").onclick = () => {
+              const medPill = targetHost.querySelector('[data-pill="brP_med"]');
+              if (medPill) medPill.click();
+              const po = $("brPipOpts");
+              if (po) { po.style.display = "block"; po.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+            };
+            syncHlUi();
+            if ($("edHlIdx")) $("edHlIdx").onchange = () => syncHlUi();
+            if ($("edHlAddBtn")) $("edHlAddBtn").onclick = () => {
+              pushHistory();
+              if (!Array.isArray(item.highlights)) item.highlights = [];
+              const curT = Math.max(Number(item.start || 0), Math.min(Number(item.end || 0) - 0.3, mainVideo.currentTime || Number(item.start || 0)));
+              item.highlights.push({ word: "Item " + (item.highlights.length + 1), start: curT, end: Math.min(Number(item.end || curT + 1.5), curT + 1.5), x: 0.25, y: 0.25, w: 0.25, h: 0.25, style: "spotlight", dim: 0.55 });
+              syncHlUi();
+              if ($("edHlIdx")) { $("edHlIdx").value = String(item.highlights.length - 1); syncHlUi(); }
+              renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edHlDelBtn")) $("edHlDelBtn").onclick = () => {
+              if (!Array.isArray(item.highlights) || !item.highlights.length) return;
+              pushHistory();
+              const ci = Math.max(0, parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0);
+              item.highlights.splice(ci, 1);
+              syncHlUi(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            if ($("edHlClrBtn")) $("edHlClrBtn").onclick = () => {
+              if (!Array.isArray(item.highlights) || !item.highlights.length) return;
+              pushHistory(); item.highlights = []; syncHlUi(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+            };
+            const curHl = () => {
+              const list = Array.isArray(item.highlights) ? item.highlights : [];
+              const ci = Math.max(0, Math.min(list.length - 1, parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0));
+              return list[ci] || null;
+            };
+            if ($("edHlStyle")) $("edHlStyle").onchange = (e) => { const h = curHl(); if (!h) return; h.style = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlDim")) $("edHlDim").oninput = (e) => { const h = curHl(); if (!h) return; h.dim = (parseFloat(e.target.value) || 0) / 100; if ($("edHlDimLbl")) $("edHlDimLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlX")) $("edHlX").oninput = (e) => { const h = curHl(); if (!h) return; h.x = (parseFloat(e.target.value) || 0) / 100; if ($("edHlXLbl")) $("edHlXLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlY")) $("edHlY").oninput = (e) => { const h = curHl(); if (!h) return; h.y = (parseFloat(e.target.value) || 0) / 100; if ($("edHlYLbl")) $("edHlYLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlW")) $("edHlW").oninput = (e) => { const h = curHl(); if (!h) return; h.w = (parseFloat(e.target.value) || 10) / 100; if ($("edHlWLbl")) $("edHlWLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlH")) $("edHlH").oninput = (e) => { const h = curHl(); if (!h) return; h.h = (parseFloat(e.target.value) || 10) / 100; if ($("edHlHLbl")) $("edHlHLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
           } else if (kind === "music") {
             const mVol = item.volume != null ? Number(item.volume) : (Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
             const mOff = Number(item.offset != null ? item.offset : (state.musicOffset || 0));
@@ -7963,16 +8034,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (isOverlayGraphic) {
             const iw = (fileObj.isImage ? (el.naturalWidth || el.width) : el.videoWidth) || 400;
             const ih = (fileObj.isImage ? (el.naturalHeight || el.height) : el.videoHeight) || 400;
-            const activePngs = state.brollCues.filter((x) => {
-              const hx = getBrollTransHalf(x);
+            const isPngStackItem = (x) => {
               const fx = resolveMediaForCue(x);
-              if (!fx || t < x.start - hx || t > x.end + hx) return false;
+              if (!fx) return false;
               const xl = x.layout || "fullscreen";
               return xl === "overlay" || (!x.manualLayout && fx.isImage && (x.mediaType === "png" || fx.hasAlpha) && !xl.startsWith("split-") && xl !== "pip" && xl !== "pip-circle" && xl !== "card-square");
-            });
-            const multiPngCount = activePngs.length;
+            };
+            const stackGroup = state.brollCues.filter((x) => {
+              if (!isPngStackItem(x)) return false;
+              const ovStart = Math.max(Number(bCue.start || 0), Number(x.start || 0));
+              const ovEnd = Math.min(Number(bCue.end || 0), Number(x.end || 0));
+              return ovEnd - ovStart > 0.12;
+            }).sort((a, b) => (Number(a.start || 0) - Number(b.start || 0)) || ((a._idx || 0) - (b._idx || 0)));
+            const multiPngCount = stackGroup.length;
             const isAutoStack = multiPngCount > 1 && !bCue.manualPos && kfBX == null && kfBY == null && typeof bCue.xPct !== "number" && typeof bCue.yPct !== "number";
-            const stackFit = isAutoStack ? (multiPngCount === 2 ? 0.68 : multiPngCount <= 4 ? 0.54 : 0.42) : 1.0;
+            const stackFit = isAutoStack ? (multiPngCount === 2 ? 0.72 : multiPngCount <= 4 ? 0.58 : 0.46) : 1.0;
             const ratio = Math.min((vw * 0.64) / iw, (vh * 0.40) / ih) * stackFit;
             const userScale = kfBScale != null ? kfBScale : (Number(bCue.overlayScale) || 1);
             const easeScale = (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
@@ -7990,15 +8066,19 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             else if (pos === "bottom-right") { dx = vx + vw - dw - padX; dy = vy + vh * 0.76 - dh * 0.5; }
             else if (pos === "center") { dx = vx + (vw - dw) * 0.5; dy = vy + (vh - dh) * 0.5; }
             if (isAutoStack) {
-              const sIdx = Math.max(0, activePngs.indexOf(bCue));
+              const sIdx = Math.max(0, stackGroup.indexOf(bCue));
               const total = Math.min(6, multiPngCount);
-              const cols = vw > vh ? (total <= 3 ? total : 3) : (total <= 2 ? total : (total <= 4 ? 2 : 3));
+              const isLandPng = vw > vh;
+              const cols = isLandPng ? (total <= 2 ? 1 : 2) : (total <= 3 ? total : (total <= 4 ? 2 : 3));
               const rows = Math.ceil(total / cols);
               const col = sIdx % cols;
               const row = Math.floor(sIdx / cols);
-              const zoneY0 = vy + vh * 0.14, zoneH = vh * 0.62;
-              const cellW = (vw * 0.88) / cols, cellH = zoneH / rows;
-              dx = vx + vw * 0.06 + cellW * (col + 0.5) - dw * 0.5;
+              const zoneX0 = isLandPng ? (vx + vw * 0.54) : (vx + vw * 0.05);
+              const zoneW = isLandPng ? (vw * 0.42) : (vw * 0.90);
+              const zoneY0 = isLandPng ? (vy + vh * 0.14) : (vy + vh * 0.56);
+              const zoneH = isLandPng ? (vh * 0.72) : (vh * 0.30);
+              const cellW = zoneW / cols, cellH = zoneH / rows;
+              dx = zoneX0 + cellW * (col + 0.5) - dw * 0.5;
               dy = zoneY0 + cellH * (row + 0.5) - dh * 0.5;
             }
             if (typeof effBX === "number") dx = vx + effBX * vw - dw * 0.5;
@@ -8144,21 +8224,27 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     const hh = Math.max(12, Math.min(dh, Number(hl.h ?? 0.24) * dh));
                     const hStyle = hl.style || "spotlight";
                     const hClr = hl.color || "#fde047";
-                    if (hStyle === "spotlight") {
+                    const hDim = hl.dim != null ? Math.max(0, Math.min(0.88, Number(hl.dim))) : (hStyle === "spotlight" ? 0.55 : 0);
+                    if (hDim > 0.01 && hStyle !== "circle") {
                       ctx2d.save();
-                      ctx2d.fillStyle = "rgba(0,0,0,0.56)";
+                      ctx2d.fillStyle = `rgba(0,0,0,${hDim.toFixed(2)})`;
                       ctx2d.beginPath();
                       ctx2d.rect(dx, dy, dw, dh);
                       ctx2d.rect(hx + hw, hy, -hw, hh);
                       ctx2d.fill("evenodd");
-                      ctx2d.strokeStyle = hClr;
-                      ctx2d.lineWidth = 2.5;
-                      ctx2d.shadowColor = hClr;
-                      ctx2d.shadowBlur = 12;
-                      ctx2d.strokeRect(hx, hy, hw, hh);
                       ctx2d.restore();
-                    } else if (hStyle === "circle") {
-                      const cxH = hx + hw * 0.5, cyH = hy + hh * 0.5, rH = Math.max(hw, hh) * 0.55;
+                    }
+                    if (hStyle === "circle") {
+                      const cxH = hx + hw * 0.5, cyH = hy + hh * 0.5, rH = Math.max(hw, hh) * 0.52;
+                      if (hDim > 0.01) {
+                        ctx2d.save();
+                        ctx2d.fillStyle = `rgba(0,0,0,${hDim.toFixed(2)})`;
+                        ctx2d.beginPath();
+                        ctx2d.rect(dx, dy, dw, dh);
+                        ctx2d.arc(cxH, cyH, rH, 0, Math.PI * 2, true);
+                        ctx2d.fill("evenodd");
+                        ctx2d.restore();
+                      }
                       ctx2d.save();
                       ctx2d.strokeStyle = hClr;
                       ctx2d.lineWidth = 3;
@@ -8174,15 +8260,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       ctx2d.drawImage(el, sx + (hx - dx) / dw * sw, sy + (hy - dy) / dh * sh, (hw / dw) * sw, (hh / dh) * sh, pxH, pyH, pwH, phH);
                       ctx2d.strokeStyle = hClr;
                       ctx2d.lineWidth = 2.5;
-                      ctx2d.strokeRect(pxH, pyH, pwH, phH);
+                      if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(pxH, pyH, pwH, phH, 8); ctx2d.stroke(); }
+                      else ctx2d.strokeRect(pxH, pyH, pwH, phH);
                       ctx2d.restore();
                     } else {
                       ctx2d.save();
                       ctx2d.strokeStyle = hClr;
-                      ctx2d.lineWidth = 3;
+                      ctx2d.lineWidth = 2.8;
                       ctx2d.shadowColor = hClr;
-                      ctx2d.shadowBlur = 10;
-                      ctx2d.strokeRect(hx, hy, hw, hh);
+                      ctx2d.shadowBlur = 12;
+                      if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(hx, hy, hw, hh, 8); ctx2d.stroke(); }
+                      else ctx2d.strokeRect(hx, hy, hw, hh);
                       ctx2d.restore();
                     }
                   });
@@ -8720,7 +8808,20 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }, 0);
           };
 
-          const titleLines = wrapText(titleStr, titleFont);
+          const wrapRichTitle = (txt) => {
+            if (!txt) return [];
+            const words = String(txt).trim().split(/\s+/);
+            const out = [];
+            let cur = "";
+            for (const wd of words) {
+              const test = cur ? cur + " " + wd : wd;
+              if (measureRichLine(test, true, titleFont, hlTitleFont) > (maxTextW - 12) && cur) { out.push(cur); cur = wd; }
+              else { cur = test; }
+            }
+            if (cur) out.push(cur);
+            return out;
+          };
+          const titleLines = wrapRichTitle(titleStr);
           const subLines = wrapText(applyTextCase(p.subtitle || ""), subFont);
 
           const maxTitleW = titleLines.length ? Math.max(...titleLines.map((l) => measureRichLine(l, true, titleFont, hlTitleFont))) : 0;
@@ -8733,7 +8834,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const lineH = Math.max(basePSize, hlPSize) * 1.24;
           const subLineH = subSize * 1.34;
           const titleSubGap = subLines.length ? Math.max(6, Math.round(pSize * 0.24)) : 0;
-          const bw = Math.min(vw * (isVert ? 0.92 : 0.95), Math.max(maxTitleW, maxSubW) + (iconKind ? iconPad + 16 : 32));
+          const bw = Math.min(vw * (isVert ? 0.94 : 0.96), Math.max(maxTitleW, maxSubW) + (iconKind ? iconPad + 20 : 40));
           const bh = Math.max(iconKind ? (iconR * 2 + 18) : 0, titleLines.length * lineH + titleSubGap + subLines.length * subLineH + 20);
           const pPos = p.position || "bottom";
           let bx = (pPos === "top-left" || pPos === "bottom-left") ? (vx + vw * (isVert ? 0.04 : 0.03)) : (pPos === "top-right" || pPos === "bottom-right") ? (vx + vw * (isVert ? 0.86 : 0.97) - bw) : (vx + vw * 0.5 - bw * 0.5);
@@ -8780,7 +8881,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           ctx2d.scale(popScaleX, popScaleY);
           ctx2d.translate(-cx, -cy);
 
-          const isCardless = ["kinetic", "editorial", "minimal", "quote", "hero", "mint-hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "underline-fx", "bracket"].includes(styleType);
+          const isCardless = ["kinetic", "editorial", "editorial-stack", "minimal", "quote", "hero", "mint-hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "underline-fx", "bracket"].includes(styleType);
           const isDarkDefault = ["hook", "callout", "social", "stat", "checklist", "glass"].includes(styleType) || isCardless;
           const bgHex = p.bgColor || (isDarkDefault ? "#0f1016" : "#00e5ff");
           const bgOp = p.bgOpacity != null ? Number(p.bgOpacity) : (styleType === "glass" ? 0.42 : isCardless ? 0 : 0.92);
@@ -8821,75 +8922,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             ctx2d.fillRect(bx + 6, by + 6, 3.5, Math.max(12, bh - 12));
           }
 
-          if (styleType === "editorial-stack") {
-            const rawWords = String(titleStr || "").trim().split(/\s+/).filter(Boolean);
-            if (rawWords.length) {
-              let hiIdx = rawWords.findIndex((w) => /\*[^*]+\*|==[^=]+==/.test(w));
-              if (hiIdx < 0 && p.highlight) {
-                const hlNeedle = String(p.highlight).trim().toLowerCase();
-                hiIdx = rawWords.findIndex((w) => w.toLowerCase().includes(hlNeedle));
-              }
-              if (hiIdx < 0) {
-                let bestScore = -1;
-                rawWords.forEach((w, wi) => {
-                  const clean = stripMarkers(w);
-                  const sc = clean.length + (clean === clean.toUpperCase() && /[A-Z]/.test(clean) ? 4 : 0);
-                  if (sc >= bestScore) { bestScore = sc; hiIdx = wi; }
-                });
-              }
-              if (hiIdx < 0) hiIdx = 0;
-              const cleanWords = rawWords.map(stripMarkers);
-              const beforeW = cleanWords.slice(0, hiIdx);
-              const heroWord = cleanWords[hiIdx] || "";
-              const afterW = cleanWords.slice(hiIdx + 1);
-              const heroSz = Math.max(18, Math.min(88, Math.round(pSize * 1.48)));
-              const smallSz = Math.max(11, Math.round(heroSz * 0.45));
-              const heroFont = `900 ${heroSz}px ${hlFam}`;
-              const smallFont = `700 ${smallSz}px ${fam}`;
-              ctx2d.font = heroFont;
-              const heroW = ctx2d.measureText(heroWord).width;
-              const cxStack = bx + bw * 0.5;
-              const heroLeft = cxStack - heroW * 0.5;
-              const heroRight = cxStack + heroW * 0.5;
-              const hasTop = beforeW.length > 0;
-              const hasBot = afterW.length > 0;
-              const gapY = Math.round(heroSz * 0.68);
-              let heroYc = by + bh * 0.5;
-              if (hasTop && !hasBot) heroYc = by + bh * 0.5 + gapY * 0.36;
-              else if (!hasTop && hasBot) heroYc = by + bh * 0.5 - gapY * 0.36;
-              const drawStackText = (txt, xPos, yPos, fStr, clr, align) => {
-                ctx2d.save();
-                ctx2d.font = fStr;
-                ctx2d.textAlign = align;
-                ctx2d.textBaseline = "middle";
-                if (useStroke) {
-                  const svSh = ctx2d.shadowBlur;
-                  ctx2d.shadowBlur = 0;
-                  ctx2d.strokeText(txt, xPos, yPos);
-                  ctx2d.shadowBlur = svSh;
-                }
-                ctx2d.fillStyle = clr;
-                ctx2d.fillText(txt, xPos, yPos);
-                ctx2d.restore();
-              };
-              if (hasTop) {
-                const topStr = beforeW.join(" ");
-                const topAlign = beforeW.length === 1 ? "left" : "center";
-                const topX = beforeW.length === 1 ? heroLeft : cxStack;
-                drawStackText(topStr, topX, heroYc - gapY, smallFont, txtClr, topAlign);
-              }
-              drawStackText(heroWord, cxStack, heroYc, heroFont, hlClr, "center");
-              if (hasBot) {
-                const botStr = afterW.join(" ");
-                const botAlign = afterW.length === 1 ? "right" : "center";
-                const botX = afterW.length === 1 ? heroRight : cxStack;
-                drawStackText(botStr, botX, heroYc + gapY, smallFont, txtClr, botAlign);
-              }
-              ctx2d.restore();
-              ctx2d.restore();
-              return;
-            }
-          }
           if (styleType === "donut-stat") {
             const pctMatch = String(p.title || "").match(/(\d{1,3})\s*%/);
             const targetPct = pctMatch ? Math.max(5, Math.min(100, parseInt(pctMatch[1], 10))) : 85;
@@ -8968,12 +9000,78 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const innerLeft = iconKind ? (bx + iconPad) : (bx + 16);
           const innerRight = bx + bw - 16;
           const textCx = iconKind ? innerLeft : (bx + bw * 0.5);
+          if (styleType === "editorial-stack") {
+            const rawWords = String(titleStr || "").trim().split(/\s+/).filter(Boolean);
+            if (rawWords.length) {
+              let hiIdx = rawWords.findIndex((w) => /\*[^*]+\*|==[^=]+==/.test(w));
+              if (hiIdx < 0 && p.highlight) {
+                const hlNeedle = String(p.highlight).trim().toLowerCase();
+                hiIdx = rawWords.findIndex((w) => w.toLowerCase().includes(hlNeedle));
+              }
+              if (hiIdx < 0) {
+                let bestScore = -1;
+                rawWords.forEach((w, wi) => {
+                  const clean = stripMarkers(w);
+                  const sc = clean.length + (clean === clean.toUpperCase() && /[A-Z]/.test(clean) ? 4 : 0);
+                  if (sc >= bestScore) { bestScore = sc; hiIdx = wi; }
+                });
+              }
+              if (hiIdx < 0) hiIdx = 0;
+              const cleanWords = rawWords.map(stripMarkers);
+              const beforeW = cleanWords.slice(0, hiIdx);
+              const heroWord = cleanWords[hiIdx] || "";
+              const afterW = cleanWords.slice(hiIdx + 1);
+              const heroSz = Math.max(18, Math.min(88, Math.round(pSize * 1.48)));
+              const smallSz = Math.max(11, Math.round(heroSz * 0.45));
+              const heroFont = `900 ${heroSz}px ${hlFam}`;
+              const smallFont = `700 ${smallSz}px ${fam}`;
+              ctx2d.font = heroFont;
+              const heroW = ctx2d.measureText(heroWord).width;
+              const cxStack = bx + bw * 0.5;
+              const heroLeft = cxStack - heroW * 0.5;
+              const heroRight = cxStack + heroW * 0.5;
+              const hasTop = beforeW.length > 0;
+              const hasBot = afterW.length > 0;
+              const gapY = Math.round(heroSz * 0.68);
+              let heroYc = by + bh * 0.5;
+              if (hasTop && !hasBot) heroYc = by + bh * 0.5 + gapY * 0.36;
+              else if (!hasTop && hasBot) heroYc = by + bh * 0.5 - gapY * 0.36;
+              const drawStackText = (txt, xPos, yPos, fStr, clr, align) => {
+                ctx2d.save();
+                ctx2d.font = fStr;
+                ctx2d.textAlign = align;
+                ctx2d.textBaseline = "middle";
+                if (useStroke) {
+                  const svSh = ctx2d.shadowBlur;
+                  ctx2d.shadowBlur = 0;
+                  ctx2d.strokeText(txt, xPos, yPos);
+                  ctx2d.shadowBlur = svSh;
+                }
+                ctx2d.fillStyle = clr;
+                ctx2d.fillText(txt, xPos, yPos);
+                ctx2d.restore();
+              };
+              if (hasTop) {
+                const topStr = beforeW.join(" ");
+                drawStackText(topStr, beforeW.length === 1 ? heroLeft : cxStack, heroYc - gapY, smallFont, txtClr, beforeW.length === 1 ? "left" : "center");
+              }
+              drawStackText(heroWord, cxStack, heroYc, heroFont, hlClr, "center");
+              if (hasBot) {
+                const botStr = afterW.join(" ");
+                drawStackText(botStr, afterW.length === 1 ? heroRight : cxStack, heroYc + gapY, smallFont, txtClr, afterW.length === 1 ? "right" : "center");
+              }
+              ctx2d.restore();
+              ctx2d.restore();
+              return;
+            }
+          }
           const drawRichLine = (line, yc, fStr, fSize, baseClr, isTitle = false) => {
             const toks = getLineTokens(line, isTitle);
+            const hasMarkerPill = (tk) => isTitle && (tk.mode === "mark" || (styleType === "marker" && tk.mode === "color")) && tk.text.trim();
             const widths = toks.map((tk) => {
               const isHl = tk.mode === "mark" || tk.mode === "color";
               ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
-              return ctx2d.measureText(tk.text).width;
+              return ctx2d.measureText(tk.text).width + (hasMarkerPill(tk) ? 12 : 0);
             });
             const totalW = widths.reduce((a, b) => a + b, 0);
             let xCur = alignMode === "left" ? innerLeft : alignMode === "right" ? (innerRight - totalW) : (textCx - totalW * 0.5);
@@ -8982,7 +9080,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const isHl = tk.mode === "mark" || tk.mode === "color";
               const tkSize = (isTitle && isHl) ? hlPSize : fSize;
               ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
-              const tw = widths[ti];
+              const pillPad = hasMarkerPill(tk) ? 6 : 0;
+              const tw = widths[ti] - pillPad * 2;
+              if (pillPad > 0) xCur += pillPad;
               if (isTitle && isHl && styleType === "marker" && tk.text.trim()) {
                 ctx2d.save();
                 ctx2d.fillStyle = hlClr;
@@ -9037,7 +9137,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 ctx2d.fillRect(xCur, yc + tkSize * 0.52, tw, Math.max(3, tkSize * 0.1));
               }
               ctx2d.restore();
-              xCur += tw;
+              xCur += tw + pillPad;
             });
           };
 
@@ -10465,6 +10565,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 if (!fo || fo.isImage) {
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
+                  if (Array.isArray(b.highlights)) b.highlights.forEach((hl) => { if (hl) { addPt(mapSrcToOut(hl.start)); addPt(mapSrcToOut(hl.end)); } });
                   if (b.transition && b.transition !== "cut") {
                     const h = getBrollTransHalf(b) || 0.22;
                     for (let dt = -h; dt <= h; dt += 0.033) { addPt(bs + dt); addPt(be + dt); }
