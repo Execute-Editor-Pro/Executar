@@ -660,7 +660,7 @@ public class GpuExportPlugin extends Plugin {
                     } else if (activeBr != null && brDec != null && "card-square".equals(lay)) {
                         drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                         boolean isVertCard = h > w;
-                        float cardSc = Math.max(0.4f, Math.min(1.8f, (float) activeBr.scale));
+                        float cardSc = Math.max(0.4f, Math.min(1.8f, (float) (activeBr.clip != null && activeBr.clip.scale > 0 ? activeBr.clip.scale : 1.0)));
                         float sidePx = (isVertCard ? (w * 0.58f) : (h * 0.44f)) * cardSc;
                         float ndcW = (sidePx / Math.max(1f, (float) w)) * 2f;
                         float ndcH = (sidePx / Math.max(1f, (float) h)) * 2f;
