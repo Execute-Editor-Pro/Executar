@@ -649,6 +649,20 @@ public class GpuExportPlugin extends Plugin {
                             float[] brRect = arOnRight ? new float[]{-1f + brDx, -1f + brDy, 0f + brDx, 1f + brDy} : new float[]{0f + brDx, -1f + brDy, 1f + brDx, 1f + brDy};
                             drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w / 2, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         }
+                    } else if (activeBr != null && brDec != null && "card-square".equals(lay)) {
+                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                        float cardSc = (float) Math.max(0.4, Math.min(1.8, activeBr.clip.scale > 0 ? activeBr.clip.scale : 1.0));
+                        float cardSide = (w > h ? h * 0.44f : w * 0.58f) * cardSc;
+                        float cxP = (float) Math.max(0.05, Math.min(0.95, activeBr.clip.xPct));
+                        float cyP = (float) Math.max(0.05, Math.min(0.95, activeBr.clip.yPct));
+                        float leftPx = cxP * w - cardSide * 0.5f;
+                        float topPx = cyP * h - cardSide * 0.5f;
+                        float glL = (leftPx / w) * 2f - 1f + brDx;
+                        float glR = ((leftPx + cardSide) / w) * 2f - 1f + brDx;
+                        float glT = 1f - (topPx / h) * 2f + brDy;
+                        float glB = 1f - ((topPx + cardSide) / h) * 2f + brDy;
+                        float bwCard = activeBr.clip.pipBorderWidth == 0 ? 0f : Math.max(1.5f, (activeBr.clip.pipBorderWidth > 0 ? (float) activeBr.clip.pipBorderWidth : 2.5f) * (w / 360f));
+                        drawOesQuad(progOes, fb, brDec, new float[]{glL, glB, glR, glT}, activeBr.clip, (int) cardSide, (int) cardSide, 0.5f, Math.max(2f, w * 0.004f), bwCard, brZoom, false, brAlpha);
                     } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
                         if (brAlpha < 0.995f || Math.abs(brDx) > 0.005f || Math.abs(brDy) > 0.005f) {
                             float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
