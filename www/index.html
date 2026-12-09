@@ -2198,7 +2198,7 @@
             : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
           const verticalOverlapRule = (!isLandscape
             ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single transparent PNG overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.65–0.75) — NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
-            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a crisp 1:1 square floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}). (2) **Multi-PNG Progressive Stack (2–6 PNGs):** When speaker lists items one by one, stagger each PNG's "start" at its exact spoken word and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). **Uniform Shape Lock per List:** Give ALL PNGs inside the same list group the exact same "mask" — either ALL **"rounded"** (uniform square card) or ALL **"circle"** (uniform circular badge) — so every item in that list has the exact same size and shape (you can pick "rounded" for one list and "circle" for another list). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below.`;
+            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a crisp 1:1 square floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}). (2) **Multi-Item Progressive Stack (2–6 Square/Box Mini-Cards):** When speaker lists items one by one, use crisp **1:1 square/box mini-card images on a clean solid/dark studio background** (do NOT use transparent cutout PNGs for multi-item lists!), stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). **Uniform Shape Lock per List:** Give ALL items inside the same list group the exact same "mask" — either ALL **"rounded"** (uniform square box card) or ALL **"circle"** (uniform circular card) — so every item in that list has the exact same size and shape. (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
           const totalDur = getActualVideoDuration() || 60;
           const parts = getPromptParts();
           const pt = parts[state.activePartIdx] || parts[0];
@@ -6599,7 +6599,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <div class="cc-set-pane" id="brP_sfx"><div class="form-field"><label>SFX <button type="button" class="cue-ed-btn" id="edTestSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edSfx">${[["none","None"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["trailer-boom","trailer-boom"],["riser-short","riser-short"],["pop-bubble","pop-bubble"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${item.sfx===v||(v==="whoosh-fast"&&item.sfx==="whoosh")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","trailer-boom","riser-short","pop-bubble","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","whoosh"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div>
                 <div class="cc-set-pane" id="brP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
 
-                <div class="cc-set-pane" id="brP_pos"><div style="display:flex;gap:6px;margin-bottom:8px;"><button class="btn btn-accent" id="brSubPosBtn" type="button" style="flex:1;height:28px;font-size:11px;">Position</button><button class="btn" id="brSubPipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button><button class="btn" id="brSubHlBtn" type="button" style="flex:1;height:28px;font-size:11px;">Highlight</button></div><div id="brSubPosPane"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5)*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div><div id="edHlWrap" style="display:none;margin-top:4px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;"><span style="font-size:11px;font-weight:700;color:var(--txt-2);">Item Highlights</span><div style="display:flex;gap:4px;"><button class="cue-ed-btn" id="edHlAddBtn" type="button">+ Add</button><button class="cue-ed-btn" id="edHlDelBtn" type="button" style="color:#f87171;">Del</button><button class="cue-ed-btn" id="edHlClrBtn" type="button" style="color:#fca5a5;">Clear</button></div></div><div id="edHlControls" style="display:none;"><div class="form-grid"><div class="form-field"><label>Item</label><select class="form-sel" id="edHlIdx"></select></div><div class="form-field"><label>Shape</label><select class="form-sel" id="edHlStyle"><option value="spotlight">Spotlight</option><option value="box">Box</option><option value="circle">Circle</option><option value="pop">Pop</option></select></div><div class="form-field full"><label>Shadow Dim (<span id="edHlDimLbl">55</span>%)</label><input id="edHlDim" type="range" min="0" max="85" step="5" value="55" /></div><div class="form-field"><label>X (<span id="edHlXLbl">25</span>%)</label><input id="edHlX" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Y (<span id="edHlYLbl">25</span>%)</label><input id="edHlY" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Width (<span id="edHlWLbl">25</span>%)</label><input id="edHlW" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Height (<span id="edHlHLbl">25</span>%)</label><input id="edHlH" type="range" min="8" max="95" step="1" value="25" /></div></div></div></div></div>
+                <div class="cc-set-pane" id="brP_pos"><div style="display:flex;gap:6px;margin-bottom:8px;"><button class="btn btn-accent" id="brSubPosBtn" type="button" style="flex:1;height:28px;font-size:11px;">Position</button><button class="btn" id="brSubPipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button><button class="btn" id="brSubHlBtn" type="button" style="flex:1;height:28px;font-size:11px;">Highlight</button></div><div id="brSubPosPane"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5)*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div><div id="edHlWrap" style="display:none;margin-top:4px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;"><span style="font-size:11px;font-weight:700;color:var(--txt-2);">Item Highlights</span><div style="display:flex;gap:4px;"><button class="cue-ed-btn" id="edHlAddBtn" type="button">+ Add</button><button class="cue-ed-btn" id="edHlDelBtn" type="button" style="color:#f87171;">Del</button><button class="cue-ed-btn" id="edHlClrBtn" type="button" style="color:#fca5a5;">Clear</button></div></div><div id="edHlControls" style="display:none;"><div class="form-grid"><div class="form-field"><label>Item</label><select class="form-sel" id="edHlIdx"></select></div><div class="form-field"><label>Shape</label><select class="form-sel" id="edHlStyle"><option value="spotlight">Spotlight</option><option value="box">Box</option><option value="circle">Circle</option><option value="pop">Pop</option></select></div><div class="form-field full"><label>Shadow Dim (<span id="edHlDimLbl">55</span>%)</label><input id="edHlDim" type="range" min="0" max="85" step="5" value="55" /></div><div class="form-field"><label>X (<span id="edHlXLbl">25</span>%)</label><input id="edHlX" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Y (<span id="edHlYLbl">25</span>%)</label><input id="edHlY" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Width (<span id="edHlWLbl">25</span>%)</label><input id="edHlW" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Height (<span id="edHlHLbl">25</span>%)</label><input id="edHlH" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Border (<span id="edHlBwLbl">3</span>px)</label><input id="edHlBw" type="range" min="0" max="8" step="0.5" value="3" /></div><div class="form-field"><label>Border Color</label><input id="edHlClr" type="color" value="#fde047" style="width:100%;height:30px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg-2);" /></div></div></div></div></div>
                 <div class="cc-set-pane" id="brP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
                 <div class="cc-set-pane" id="brP_clr"><div class="form-grid"><div class="form-field full"><label>Media LUT (This Clip Only)</label><select class="form-sel" id="edBrLut"><option value="none" ${!item.colorGrade||item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edBrBrLbl">${Number(item.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edBrBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edBrCtLbl">${Number(item.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edBrCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edBrSatLbl">${Number(item.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edBrSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edBrWrmLbl">${Number(item.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edBrWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? 0)}" /></div></div></div>
               </div>
@@ -6681,16 +6681,39 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edSplitBlend")) $("edSplitBlend").oninput = (e) => { item.splitBlend = parseFloat(e.target.value) || 0; if ($("edSplitBlendLbl")) $("edSplitBlendLbl").textContent = String(item.splitBlend); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edPipW")) $("edPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edPipWLbl")) $("edPipWLbl").textContent = String(item.pipBorderWidth); if ($("pipBorderWidthInp")) $("pipBorderWidthInp").value = String(item.pipBorderWidth); if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            const syncHlUi = () => {
+            const curHl = () => {
+              const list = Array.isArray(item.highlights) ? item.highlights : [];
+              if (!list.length) return null;
+              const selEl = $("edHlIdx");
+              const rawV = selEl ? parseInt(selEl.value, 10) : 0;
+              const ci = Math.max(0, Math.min(list.length - 1, Number.isFinite(rawV) ? rawV : 0));
+              return list[ci] || null;
+            };
+            const ensureHlVisible = (h) => {
+              if (!h) return;
+              const hs = Number(h.start || 0), he = Number(h.end || hs + 0.5);
+              const ct = Number(mainVideo.currentTime || 0);
+              if (ct < hs || ct > he) {
+                const jt = Math.min(he - 0.02, hs + Math.min(0.25, Math.max(0.05, (he - hs) * 0.35)));
+                if (typeof seekPlayheadTo === "function") seekPlayheadTo(jt, false);
+              }
+            };
+            const syncHlUi = (preferActive = false) => {
               const list = Array.isArray(item.highlights) ? item.highlights : [];
               const box = $("edHlControls");
               if (!box) return;
               if (!list.length) { box.style.display = "none"; return; }
               box.style.display = "block";
               const sel = $("edHlIdx");
-              const curI = Math.max(0, Math.min(list.length - 1, parseInt(sel && sel.value, 10) || 0));
+              let curI = Math.max(0, Math.min(list.length - 1, parseInt(sel && sel.value, 10) || 0));
+              if (preferActive) {
+                const ct = Number(mainVideo.currentTime || 0);
+                const actIdx = list.findIndex((hl) => hl && ct >= Number(hl.start || 0) && ct <= Number(hl.end || 0));
+                if (actIdx >= 0) curI = actIdx;
+              }
               if (sel) {
                 sel.innerHTML = list.map((h, hi) => `<option value="${hi}" ${hi===curI?"selected":""}>#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+                sel.value = String(curI);
               }
               const h = list[curI];
               if ($("edHlStyle")) $("edHlStyle").value = h.style || "spotlight";
@@ -6699,10 +6722,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if ($("edHlDimLbl")) $("edHlDimLbl").textContent = String(dv);
               const xv = Math.round(Number(h.x ?? 0.25) * 100), yv = Math.round(Number(h.y ?? 0.25) * 100);
               const wv = Math.round(Number(h.w ?? 0.25) * 100), hv = Math.round(Number(h.h ?? 0.25) * 100);
+              const bwv = h.borderWidth != null ? Number(h.borderWidth) : (h.style === "pop" ? 2.5 : 3);
+              const clrv = /^#[0-9a-f]{6}$/i.test(String(h.color || "")) ? String(h.color) : "#fde047";
               if ($("edHlX")) $("edHlX").value = String(xv); if ($("edHlXLbl")) $("edHlXLbl").textContent = String(xv);
               if ($("edHlY")) $("edHlY").value = String(yv); if ($("edHlYLbl")) $("edHlYLbl").textContent = String(yv);
               if ($("edHlW")) $("edHlW").value = String(wv); if ($("edHlWLbl")) $("edHlWLbl").textContent = String(wv);
               if ($("edHlH")) $("edHlH").value = String(hv); if ($("edHlHLbl")) $("edHlHLbl").textContent = String(hv);
+              if ($("edHlBw")) $("edHlBw").value = String(bwv); if ($("edHlBwLbl")) $("edHlBwLbl").textContent = String(bwv);
+              if ($("edHlClr")) $("edHlClr").value = clrv;
             };
             const setBrPosSub = (mode) => {
               if ($("brSubPosBtn")) $("brSubPosBtn").className = mode === "pos" ? "btn btn-accent" : "btn";
@@ -6712,30 +6739,35 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if ($("edHlWrap")) $("edHlWrap").style.display = mode === "hl" ? "block" : "none";
             };
             if ($("brSubPosBtn")) $("brSubPosBtn").onclick = () => setBrPosSub("pos");
-            if ($("brSubHlBtn")) $("brSubHlBtn").onclick = () => setBrPosSub("hl");
+            if ($("brSubHlBtn")) $("brSubHlBtn").onclick = () => {
+              setBrPosSub("hl");
+              syncHlUi(true);
+              const h = curHl();
+              if (h) ensureHlVisible(h);
+            };
             if ($("brSubPipBtn")) $("brSubPipBtn").onclick = () => {
               const medPill = targetHost.querySelector('[data-pill="brP_med"]');
               if (medPill) medPill.click();
               const po = $("brPipOpts");
               if (po) { po.style.display = "block"; po.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
             };
-            syncHlUi();
+            syncHlUi(true);
             if ($("edHlIdx")) $("edHlIdx").onchange = () => {
-              syncHlUi();
+              syncHlUi(false);
               const h = curHl();
-              if (h) {
-                const hs = Number(h.start || 0), he = Number(h.end || hs + 0.5);
-                const jt = Math.min(he - 0.02, hs + Math.min(0.25, Math.max(0.05, (he - hs) * 0.35)));
-                if (typeof seekPlayheadTo === "function") seekPlayheadTo(jt, false);
-              }
+              if (h) ensureHlVisible(h);
             };
             if ($("edHlAddBtn")) $("edHlAddBtn").onclick = () => {
               pushHistory();
               if (!Array.isArray(item.highlights)) item.highlights = [];
               const curT = Math.max(Number(item.start || 0), Math.min(Number(item.end || 0) - 0.3, mainVideo.currentTime || Number(item.start || 0)));
-              item.highlights.push({ word: "Item " + (item.highlights.length + 1), start: curT, end: Math.min(Number(item.end || curT + 1.5), curT + 1.5), x: 0.25, y: 0.25, w: 0.25, h: 0.25, style: "spotlight", dim: 0.55 });
-              syncHlUi();
-              if ($("edHlIdx")) { $("edHlIdx").value = String(item.highlights.length - 1); syncHlUi(); }
+              item.highlights.push({ word: "Item " + (item.highlights.length + 1), start: curT, end: Math.min(Number(item.end || curT + 1.5), curT + 1.5), x: 0.25, y: 0.25, w: 0.25, h: 0.25, style: "spotlight", dim: 0.55, borderWidth: 3, color: "#fde047" });
+              if ($("edHlIdx")) {
+                $("edHlIdx").innerHTML = item.highlights.map((h, hi) => `<option value="${hi}">#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+                $("edHlIdx").value = String(item.highlights.length - 1);
+              }
+              syncHlUi(false);
+              ensureHlVisible(curHl());
               renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edHlDelBtn")) $("edHlDelBtn").onclick = () => {
@@ -6743,23 +6775,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               pushHistory();
               const ci = Math.max(0, parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0);
               item.highlights.splice(ci, 1);
-              syncHlUi(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+              if ($("edHlIdx")) $("edHlIdx").value = "0";
+              syncHlUi(true); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edHlClrBtn")) $("edHlClrBtn").onclick = () => {
               if (!Array.isArray(item.highlights) || !item.highlights.length) return;
-              pushHistory(); item.highlights = []; syncHlUi(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+              pushHistory(); item.highlights = []; syncHlUi(false); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
-            const curHl = () => {
-              const list = Array.isArray(item.highlights) ? item.highlights : [];
-              const ci = Math.max(0, Math.min(list.length - 1, parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0));
-              return list[ci] || null;
-            };
-            if ($("edHlStyle")) $("edHlStyle").onchange = (e) => { const h = curHl(); if (!h) return; h.style = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlDim")) $("edHlDim").oninput = (e) => { const h = curHl(); if (!h) return; h.dim = (parseFloat(e.target.value) || 0) / 100; if ($("edHlDimLbl")) $("edHlDimLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlX")) $("edHlX").oninput = (e) => { const h = curHl(); if (!h) return; h.x = (parseFloat(e.target.value) || 0) / 100; if ($("edHlXLbl")) $("edHlXLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlY")) $("edHlY").oninput = (e) => { const h = curHl(); if (!h) return; h.y = (parseFloat(e.target.value) || 0) / 100; if ($("edHlYLbl")) $("edHlYLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlW")) $("edHlW").oninput = (e) => { const h = curHl(); if (!h) return; h.w = (parseFloat(e.target.value) || 10) / 100; if ($("edHlWLbl")) $("edHlWLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlH")) $("edHlH").oninput = (e) => { const h = curHl(); if (!h) return; h.h = (parseFloat(e.target.value) || 10) / 100; if ($("edHlHLbl")) $("edHlHLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlStyle")) $("edHlStyle").onchange = (e) => { const h = curHl(); if (!h) return; h.style = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlDim")) $("edHlDim").oninput = (e) => { const h = curHl(); if (!h) return; h.dim = (parseFloat(e.target.value) || 0) / 100; if ($("edHlDimLbl")) $("edHlDimLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlX")) $("edHlX").oninput = (e) => { const h = curHl(); if (!h) return; h.x = (parseFloat(e.target.value) || 0) / 100; if ($("edHlXLbl")) $("edHlXLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlY")) $("edHlY").oninput = (e) => { const h = curHl(); if (!h) return; h.y = (parseFloat(e.target.value) || 0) / 100; if ($("edHlYLbl")) $("edHlYLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlW")) $("edHlW").oninput = (e) => { const h = curHl(); if (!h) return; h.w = (parseFloat(e.target.value) || 10) / 100; if ($("edHlWLbl")) $("edHlWLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlH")) $("edHlH").oninput = (e) => { const h = curHl(); if (!h) return; h.h = (parseFloat(e.target.value) || 10) / 100; if ($("edHlHLbl")) $("edHlHLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlBw")) $("edHlBw").oninput = (e) => { const h = curHl(); if (!h) return; h.borderWidth = parseFloat(e.target.value) || 0; if ($("edHlBwLbl")) $("edHlBwLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlClr")) $("edHlClr").oninput = (e) => { const h = curHl(); if (!h) return; h.color = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
           } else if (kind === "music") {
             const mVol = item.volume != null ? Number(item.volume) : (Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
             const mOff = Number(item.offset != null ? item.offset : (state.musicOffset || 0));
@@ -8231,6 +8261,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   ctx2d.restore();
                 } else {
                   drawFeatheredMaskWrap(ctx2d, bCue.mask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh));
+                  if (isAutoStack && (bCue.mask === "circle" || bCue.mask === "rounded")) {
+                    ctx2d.save();
+                    ctx2d.strokeStyle = "rgba(255,255,255,0.88)";
+                    ctx2d.lineWidth = 2;
+                    if (bCue.mask === "circle") {
+                      ctx2d.beginPath();
+                      ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.min(dw, dh) * 0.5 - 1, 0, Math.PI * 2);
+                      ctx2d.stroke();
+                    } else if (typeof ctx2d.roundRect === "function") {
+                      ctx2d.beginPath();
+                      ctx2d.roundRect(dx + 1, dy + 1, dw - 2, dh - 2, Math.min(18, dw * 0.14));
+                      ctx2d.stroke();
+                    } else {
+                      ctx2d.strokeRect(dx + 1, dy + 1, dw - 2, dh - 2);
+                    }
+                    ctx2d.restore();
+                  }
                 }
               }
               if (Array.isArray(bCue.highlights) && bCue.highlights.length) {
@@ -8243,6 +8290,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     const hh = Math.max(12, Math.min(dh, Number(hl.h ?? 0.24) * dh));
                     const hStyle = hl.style || "spotlight";
                     const hClr = hl.color || "#fde047";
+                    const hBw = hl.borderWidth != null ? Math.max(0, Math.min(12, Number(hl.borderWidth))) : (hStyle === "pop" ? 2.5 : 3);
                     const hDim = hl.dim != null ? Math.max(0, Math.min(0.88, Number(hl.dim))) : (hStyle === "spotlight" ? 0.55 : 0);
                     if (hDim > 0.01 && hStyle !== "circle") {
                       ctx2d.save();
@@ -8264,33 +8312,39 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                         ctx2d.fill("evenodd");
                         ctx2d.restore();
                       }
-                      ctx2d.save();
-                      ctx2d.strokeStyle = hClr;
-                      ctx2d.lineWidth = 3;
-                      ctx2d.shadowColor = hClr;
-                      ctx2d.shadowBlur = 12;
-                      ctx2d.beginPath(); ctx2d.arc(cxH, cyH, rH, 0, Math.PI * 2); ctx2d.stroke();
-                      ctx2d.restore();
+                      if (hBw > 0.05) {
+                        ctx2d.save();
+                        ctx2d.strokeStyle = hClr;
+                        ctx2d.lineWidth = hBw;
+                        ctx2d.shadowColor = hClr;
+                        ctx2d.shadowBlur = 12;
+                        ctx2d.beginPath(); ctx2d.arc(cxH, cyH, rH, 0, Math.PI * 2); ctx2d.stroke();
+                        ctx2d.restore();
+                      }
                     } else if (hStyle === "pop") {
                       ctx2d.save();
                       ctx2d.shadowColor = "rgba(0,0,0,0.65)";
                       ctx2d.shadowBlur = 14;
                       const pxH = hx - hw * 0.08, pyH = hy - hh * 0.08, pwH = hw * 1.16, phH = hh * 1.16;
                       ctx2d.drawImage(el, sx + (hx - dx) / dw * sw, sy + (hy - dy) / dh * sh, (hw / dw) * sw, (hh / dh) * sh, pxH, pyH, pwH, phH);
-                      ctx2d.strokeStyle = hClr;
-                      ctx2d.lineWidth = 2.5;
-                      if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(pxH, pyH, pwH, phH, 8); ctx2d.stroke(); }
-                      else ctx2d.strokeRect(pxH, pyH, pwH, phH);
+                      if (hBw > 0.05) {
+                        ctx2d.strokeStyle = hClr;
+                        ctx2d.lineWidth = hBw;
+                        if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(pxH, pyH, pwH, phH, 8); ctx2d.stroke(); }
+                        else ctx2d.strokeRect(pxH, pyH, pwH, phH);
+                      }
                       ctx2d.restore();
                     } else {
-                      ctx2d.save();
-                      ctx2d.strokeStyle = hClr;
-                      ctx2d.lineWidth = 2.8;
-                      ctx2d.shadowColor = hClr;
-                      ctx2d.shadowBlur = 12;
-                      if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(hx, hy, hw, hh, 8); ctx2d.stroke(); }
-                      else ctx2d.strokeRect(hx, hy, hw, hh);
-                      ctx2d.restore();
+                      if (hBw > 0.05) {
+                        ctx2d.save();
+                        ctx2d.strokeStyle = hClr;
+                        ctx2d.lineWidth = hBw;
+                        ctx2d.shadowColor = hClr;
+                        ctx2d.shadowBlur = 12;
+                        if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(hx, hy, hw, hh, 8); ctx2d.stroke(); }
+                        else ctx2d.strokeRect(hx, hy, hw, hh);
+                        ctx2d.restore();
+                      }
                     }
                   });
                 }
@@ -8789,15 +8843,40 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             "Permanent Marker": "'Permanent Marker', cursive",
             Pacifico: "Pacifico, cursive",
           };
-          const fam = (state.loadedFontNames && state.loadedFontNames.includes(p.font)) ? `"${p.font}", sans-serif` : (fontMap[p.font] || fontMap.Inter);
+          const styleAllowedFonts = {
+            "editorial-stack": ["Montserrat", "Poppins", "Inter", "Plus Jakarta Sans", "DM Sans", "Bebas Neue", "Anton", "Oswald"],
+            "hero": ["Montserrat", "Poppins", "Inter", "Bebas Neue", "Oswald"],
+            "mint-hero": ["Montserrat", "Poppins", "Inter", "Plus Jakarta Sans"],
+            "contrast": ["Montserrat", "Inter", "Oswald", "Bebas Neue"],
+            "editorial": ["Inter", "DM Sans", "Montserrat", "Plus Jakarta Sans"],
+            "serif-mix": ["Inter", "DM Sans", "Playfair Display", "Cormorant Garamond", "Lora"],
+            "script-mix": ["Inter", "Montserrat", "Poppins"],
+            "hook": ["Inter", "Montserrat", "Poppins", "Rubik"],
+            "callout": ["Inter", "Montserrat", "Poppins", "DM Sans"],
+            "stat": ["Montserrat", "Inter", "Bebas Neue", "Oswald"]
+          };
+          const pickStyledFont = (reqFont, fallbackName) => {
+            if (p.manualFont && reqFont) {
+              return (state.loadedFontNames && state.loadedFontNames.includes(reqFont)) ? `"${reqFont}", sans-serif` : (fontMap[reqFont] || fontMap[fallbackName] || fontMap.Inter);
+            }
+            const allowed = styleAllowedFonts[styleType];
+            if (allowed && reqFont && !allowed.includes(reqFont)) return fontMap[fallbackName] || fontMap.Montserrat;
+            return (state.loadedFontNames && state.loadedFontNames.includes(reqFont)) ? `"${reqFont}", sans-serif` : (fontMap[reqFont] || fontMap[fallbackName] || fontMap.Inter);
+          };
+          const fam = pickStyledFont(p.font, styleType === "editorial-stack" ? "Montserrat" : "Inter");
           const fWeight = p.fontWeight || "800";
           const isMixedSizeStyle = ["hero", "mint-hero", "script-mix", "serif-mix", "contrast", "outline-mix", "marker", "underline-fx", "bracket"].includes(styleType);
           const baseScale = ["hero", "mint-hero", "script-mix", "serif-mix", "contrast", "outline-mix"].includes(styleType) ? 0.76 : 1.0;
           const basePSize = Math.max(10, Math.round(pSize * baseScale));
           const hlScale = p.highlightScale != null ? Number(p.highlightScale) : (styleType === "mint-hero" ? 1.75 : isMixedSizeStyle ? 1.45 : 1.0);
           const hlPSize = Math.max(basePSize, Math.min(88, Math.round(basePSize * hlScale)));
-          const defaultHlFam = styleType === "script-mix" ? fontMap.Caveat : styleType === "serif-mix" ? fontMap["Playfair Display"] : (styleType === "hero" || styleType === "contrast" || styleType === "mint-hero") ? fontMap.Montserrat : fam;
-          const hlFam = p.highlightFont ? ((state.loadedFontNames && state.loadedFontNames.includes(p.highlightFont)) ? `"${p.highlightFont}", sans-serif` : (fontMap[p.highlightFont] || defaultHlFam)) : defaultHlFam;
+          const defaultHlFam = styleType === "script-mix" ? fontMap.Caveat : styleType === "serif-mix" ? fontMap["Playfair Display"] : (styleType === "hero" || styleType === "contrast" || styleType === "mint-hero" || styleType === "editorial-stack") ? fontMap.Montserrat : fam;
+          const hlAllowed = styleType === "editorial-stack" ? ["Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins", "Inter"] : null;
+          const hlFam = p.highlightFont
+            ? ((hlAllowed && !p.manualFont && !hlAllowed.includes(p.highlightFont))
+                ? defaultHlFam
+                : ((state.loadedFontNames && state.loadedFontNames.includes(p.highlightFont)) ? `"${p.highlightFont}", sans-serif` : (fontMap[p.highlightFont] || defaultHlFam)))
+            : defaultHlFam;
           const effectiveSpacing = styleType === "contrast" ? Math.max(2.5, Number(p.letterSpacing || 0)) : Number(p.letterSpacing || 0);
           ctx2d.save();
           if ("letterSpacing" in ctx2d) ctx2d.letterSpacing = `${effectiveSpacing}px`;
@@ -9041,17 +9120,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const heroWord = cleanWords[hiIdx] || "";
               const afterW = cleanWords.slice(hiIdx + 1);
               const heroSz = Math.max(18, Math.min(88, Math.round(pSize * 1.48)));
-              const smallSz = Math.max(11, Math.round(heroSz * 0.45));
+              let smallSz = Math.max(11, Math.round(heroSz * 0.43));
               const heroFont = `900 ${heroSz}px ${hlFam}`;
-              const smallFont = `700 ${smallSz}px ${fam}`;
               ctx2d.font = heroFont;
-              const heroW = ctx2d.measureText(heroWord).width;
+              const heroMet = ctx2d.measureText(heroWord);
+              const heroW = heroMet.width;
               const cxStack = bx + bw * 0.5;
-              const heroLeft = cxStack - heroW * 0.5;
-              const heroRight = cxStack + heroW * 0.5;
+              const heroLeft = (typeof heroMet.actualBoundingBoxLeft === "number" && heroMet.actualBoundingBoxLeft > 0)
+                ? (cxStack - heroMet.actualBoundingBoxLeft)
+                : (cxStack - heroW * 0.5);
+              const heroRight = (typeof heroMet.actualBoundingBoxRight === "number" && heroMet.actualBoundingBoxRight > 0)
+                ? (cxStack + heroMet.actualBoundingBoxRight)
+                : (cxStack + heroW * 0.5);
               const hasTop = beforeW.length > 0;
               const hasBot = afterW.length > 0;
-              const gapY = Math.round(heroSz * 0.86 + smallSz * 0.28);
+              const gapY = Math.round(heroSz * 0.64 + smallSz * 0.14);
               let heroYc = by + bh * 0.5;
               if (hasTop && !hasBot) heroYc = by + bh * 0.5 + gapY * 0.36;
               else if (!hasTop && hasBot) heroYc = by + bh * 0.5 - gapY * 0.36;
@@ -9070,14 +9153,25 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 ctx2d.fillText(txt, xPos, yPos);
                 ctx2d.restore();
               };
+              const fitSmallFont = (txt, maxAvailW) => {
+                let s = smallSz;
+                ctx2d.font = `700 ${s}px ${fam}`;
+                const mw = ctx2d.measureText(txt).width;
+                if (mw > maxAvailW && maxAvailW > 40) {
+                  s = Math.max(10, Math.floor(s * (maxAvailW / mw)));
+                }
+                return `700 ${s}px ${fam}`;
+              };
               if (hasTop) {
                 const topStr = beforeW.join(" ");
-                drawStackText(topStr, beforeW.length === 1 ? heroLeft : cxStack, heroYc - gapY, smallFont, txtClr, beforeW.length === 1 ? "left" : "center");
+                const topF = fitSmallFont(topStr, Math.max(80, (vx + vw * 0.94) - heroLeft));
+                drawStackText(topStr, heroLeft, heroYc - gapY, topF, txtClr, "left");
               }
               drawStackText(heroWord, cxStack, heroYc, heroFont, hlClr, "center");
               if (hasBot) {
                 const botStr = afterW.join(" ");
-                drawStackText(botStr, afterW.length === 1 ? heroRight : cxStack, heroYc + gapY, smallFont, txtClr, afterW.length === 1 ? "right" : "center");
+                const botF = fitSmallFont(botStr, Math.max(80, heroRight - (vx + vw * 0.06)));
+                drawStackText(botStr, heroRight, heroYc + gapY, botF, txtClr, "right");
               }
               ctx2d.restore();
               ctx2d.restore();
@@ -11060,36 +11154,90 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           otaTokenInp.onchange = () => localStorage.setItem("executorOtaToken", otaTokenInp.value.trim());
         }
 
+        const EXECUTOR_BUILD_ID = "20261209-2122";
         let pendingOtaCommit = null;
+        let pendingOtaHtml = null;
+        function showOtaModal(titleMsg, metaMsg, commitObj, preloadedHtml = null) {
+          pendingOtaCommit = commitObj;
+          pendingOtaHtml = preloadedHtml;
+          if ($("updCommitTitle")) $("updCommitTitle").textContent = titleMsg;
+          if ($("updCommitMeta")) $("updCommitMeta").textContent = metaMsg;
+          closeAllStudioWindows();
+          if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
+        }
+        async function fetchRawBuildFallback(repo, token) {
+          const paths = ["www/index.html", "index.html"];
+          for (const p of paths) {
+            const url = token
+              ? `https://api.github.com/repos/${repo}/contents/${p}?ref=main`
+              : `https://raw.githubusercontent.com/${repo}/main/${p}?_=${Date.now()}`;
+            const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
+            const r = await fetch(url, { headers, cache: "no-store" });
+            if (!r.ok) continue;
+            const txt = await r.text();
+            if (!txt || txt.length < 5000 || !txt.includes("Executor")) continue;
+            const m = txt.match(/EXECUTOR_BUILD_ID\s*=\s*"([^"]+)"/);
+            const remoteBuild = m ? m[1] : `len-${txt.length}`;
+            return { html: txt, buildId: remoteBuild, path: p };
+          }
+          return null;
+        }
         async function checkForGithubUpdate(manual = false) {
           const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
           const token = (localStorage.getItem("executorOtaToken") || "").trim();
           const headers = { "Accept": "application/vnd.github.v3+json" };
           if (token) headers["Authorization"] = `token ${token}`;
+          const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
+          const dismissedId = localStorage.getItem("executorOtaDismissed") || "";
           try {
             if (manual) showToast("Checking GitHub for updates...");
-            const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=www/index.html&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
-            if (!resp.ok) {
-              if (manual) showToast(resp.status === 404 ? "Repo private hai ya path nahi mila (Settings me Token dalein)" : `Update check failed (${resp.status})`);
+            let latest = null;
+            let apiStatus = 0;
+            try {
+              const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=www/index.html&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
+              apiStatus = resp.status;
+              if (resp.ok) {
+                const arr = await resp.json();
+                if (Array.isArray(arr) && arr[0] && arr[0].sha) latest = arr[0];
+              }
+            } catch (_) {}
+
+            if (!latest) {
+              // Fallback to raw.githubusercontent.com (bypasses GitHub 60/hr IP rate limit!)
+              const rawRes = await fetchRawBuildFallback(repo, token);
+              if (!rawRes) {
+                if (manual) showToast(apiStatus === 404 ? "Repo private hai ya path nahi mila (Settings me Token dalein)" : `Update check failed (${apiStatus || "network"})`);
+                return;
+              }
+              if (rawRes.buildId !== EXECUTOR_BUILD_ID) {
+                if (!manual && dismissedId === rawRes.buildId) return;
+                showOtaModal("New update available on GitHub", `Build ${rawRes.buildId} (current ${EXECUTOR_BUILD_ID})`, { sha: "main", buildId: rawRes.buildId, path: rawRes.path }, rawRes.html);
+              } else if (manual) {
+                showToast("Already on latest version ✓");
+              }
               return;
             }
-            const arr = await resp.json();
-            const latest = Array.isArray(arr) && arr[0];
-            if (!latest || !latest.sha) return;
-            const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
+
             if (!currentSha) {
-              localStorage.setItem("executorOtaSha", latest.sha);
-              if (manual) showToast("App is up to date ✓");
-              return;
-            }
-            if (latest.sha !== currentSha) {
-              pendingOtaCommit = latest;
+              // Fresh APK / Reset OTA: verify via raw build ID instead of blindly marking latest as installed!
+              const rawRes = await fetchRawBuildFallback(repo, token);
+              if (rawRes && rawRes.buildId === EXECUTOR_BUILD_ID) {
+                localStorage.setItem("executorOtaSha", latest.sha);
+                if (manual) showToast("Already on latest version ✓");
+                return;
+              }
+              if (!manual && dismissedId === latest.sha) return;
               const msg = (latest.commit && latest.commit.message ? latest.commit.message.split("\n")[0] : "New update").slice(0, 80);
               const dt = (latest.commit && latest.commit.author && latest.commit.author.date) ? new Date(latest.commit.author.date).toLocaleString() : "";
-              if ($("updCommitTitle")) $("updCommitTitle").textContent = msg;
-              if ($("updCommitMeta")) $("updCommitMeta").textContent = `Commit ${latest.sha.slice(0, 7)} · ${dt}`;
-              closeAllStudioWindows();
-              if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
+              showOtaModal(msg, `Commit ${latest.sha.slice(0, 7)} · ${dt}`, latest, rawRes ? rawRes.html : null);
+              return;
+            }
+
+            if (latest.sha !== currentSha) {
+              if (!manual && dismissedId === latest.sha) return;
+              const msg = (latest.commit && latest.commit.message ? latest.commit.message.split("\n")[0] : "New update").slice(0, 80);
+              const dt = (latest.commit && latest.commit.author && latest.commit.author.date) ? new Date(latest.commit.author.date).toLocaleString() : "";
+              showOtaModal(msg, `Commit ${latest.sha.slice(0, 7)} · ${dt}`, latest, null);
             } else if (manual) {
               showToast("Already on latest version ✓");
             }
@@ -11098,10 +11246,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
         }
 
+        const winUpd = $("winAppUpdate");
+        if (winUpd) {
+          winUpd.querySelectorAll('[data-close-win="winAppUpdate"]').forEach((b) => {
+            b.addEventListener("click", () => {
+              const id = pendingOtaCommit && (pendingOtaCommit.buildId || pendingOtaCommit.sha);
+              if (id) localStorage.setItem("executorOtaDismissed", id);
+            });
+          });
+        }
+
         if ($("checkUpdateBtn")) $("checkUpdateBtn").onclick = () => checkForGithubUpdate(true);
         if ($("resetOtaBtn")) {
           $("resetOtaBtn").onclick = async () => {
             localStorage.removeItem("executorOtaSha");
+            localStorage.removeItem("executorOtaDismissed");
             if (isCapNative()) {
               await window.Capacitor.Plugins.Filesystem.rmdir({ path: "ota_www", directory: "DATA", recursive: true }).catch(() => {});
             }
@@ -11115,25 +11274,32 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
             const token = (localStorage.getItem("executorOtaToken") || "").trim();
             const branch = (pendingOtaCommit && pendingOtaCommit.sha) ? pendingOtaCommit.sha : "main";
+            const filePath = (pendingOtaCommit && pendingOtaCommit.path) ? pendingOtaCommit.path : "www/index.html";
             btn.disabled = true;
             btn.textContent = "Downloading...";
             try {
-              const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
-              const url = token
-                ? `https://api.github.com/repos/${repo}/contents/www/index.html?ref=${branch}`
-                : `https://raw.githubusercontent.com/${repo}/${branch}/www/index.html?_=${Date.now()}`;
-              const r = await fetch(url, { headers, cache: "no-store" });
-              if (!r.ok) throw new Error(`HTTP ${r.status}`);
-              const newHtml = await r.text();
+              let newHtml = pendingOtaHtml;
+              if (!newHtml) {
+                const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
+                const url = token
+                  ? `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${branch}`
+                  : `https://raw.githubusercontent.com/${repo}/${branch}/${filePath}?_=${Date.now()}`;
+                const r = await fetch(url, { headers, cache: "no-store" });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                newHtml = await r.text();
+              }
               if (!newHtml || newHtml.length < 5000 || !newHtml.includes("Executor")) {
                 throw new Error("Invalid index.html received");
               }
               if (isCapNative()) {
                 const fs = window.Capacitor.Plugins.Filesystem;
                 await fs.writeFile({ path: "ota_www/index.html", data: newHtml, directory: "DATA", encoding: "utf8", recursive: true });
-                if (pendingOtaCommit && pendingOtaCommit.sha) {
+                if (pendingOtaCommit && pendingOtaCommit.sha && pendingOtaCommit.sha !== "main") {
                   localStorage.setItem("executorOtaSha", pendingOtaCommit.sha);
+                } else {
+                  localStorage.removeItem("executorOtaSha");
                 }
+                localStorage.removeItem("executorOtaDismissed");
                 showToast("Update installed! Reloading...");
                 const gPlug = getGpuExportPlugin();
                 if (gPlug && gPlug.applyOtaUpdate) {
@@ -11143,6 +11309,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 }
               } else {
                 showToast("Downloaded latest HTML (OTA reload works inside APK)");
+                btn.disabled = false;
+                btn.textContent = "Update Now →";
               }
             } catch (err) {
               showToast("Update failed: " + (err && err.message ? err.message : err));
