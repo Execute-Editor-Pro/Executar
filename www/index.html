@@ -2198,7 +2198,7 @@
             : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
           const verticalOverlapRule = (!isLandscape
             ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single transparent PNG overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.65–0.75) — NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
-            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a crisp 1:1 square floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}). (2) **Multi-PNG Progressive Stack (2–6 PNGs):** When speaker lists items one by one, stagger each PNG's "start" at its exact spoken word and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below.`;
+            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a crisp 1:1 square floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}). (2) **Multi-PNG Progressive Stack (2–6 PNGs):** When speaker lists items one by one, stagger each PNG's "start" at its exact spoken word and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). **Uniform Shape Lock per List:** Give ALL PNGs inside the same list group the exact same "mask" — either ALL **"rounded"** (uniform square card) or ALL **"circle"** (uniform circular badge) — so every item in that list has the exact same size and shape (you can pick "rounded" for one list and "circle" for another list). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below.`;
           const totalDur = getActualVideoDuration() || 60;
           const parts = getPromptParts();
           const pt = parts[state.activePartIdx] || parts[0];
@@ -4856,10 +4856,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             else if (mainVideo.paused) renderOverlayAt(mainVideo.currentTime || 0);
           });
         }
+        const isAnyModalOpen = () => Boolean(document.querySelector(".win.open, .sheet.open, #winCueEditor.open, #winPromptViewer.open"));
         if (tlScroll) {
           tlScroll.addEventListener("scroll", () => {
             const tlDur = getTimelineDuration();
-            if (isSyncingScroll || performance.now() < syncScrollUntil || !tlDur || !tlTracksWrap) return;
+            if (isSyncingScroll || performance.now() < syncScrollUntil || isAnyModalOpen() || !tlDur || !tlTracksWrap) return;
             window._exactFrameT = null;
             if (!mainVideo.paused) return;
             const totalW = tlTracksWrap.offsetWidth || 1;
@@ -4879,6 +4880,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         function renderTimeline() {
           if (!tlDynamicTracks || !tlTracksWrap) return;
+          const _keepT = mainVideo ? (mainVideo.currentTime || 0) : 0;
           const dur = getTimelineDuration();
           const vpW = (tlScroll && tlScroll.clientWidth) ? tlScroll.clientWidth : 300;
           const halfVp = Math.floor(vpW * 0.5);
@@ -5184,6 +5186,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (isMajor) tk.textContent = fmtRuler(ts);
               tlRuler.appendChild(tk);
             }
+            syncScrollUntil = performance.now() + 200;
+            if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(_keepT);
             if (!tlRuler._scrubBound) {
               tlRuler._scrubBound = true;
               const scrubAt = (ev) => {
@@ -5197,6 +5201,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 renderOverlayAt(targetT);
               };
               tlRuler.addEventListener("pointerdown", (ev) => {
+                if (isAnyModalOpen()) return;
                 const startX = ev.clientX;
                 let dragging = false;
                 const mv = (m) => {
@@ -5294,6 +5299,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         let panActive = false, panLockedAxis = "", panX0 = 0, panY0 = 0, panSL0 = 0, panST0 = 0;
         const tlBodyGridEl = document.querySelector(".tl-body-grid");
         tlScroll.addEventListener("touchstart", (e) => {
+          if (isAnyModalOpen()) { panActive = false; return; }
           if (e.touches.length === 2) {
             panActive = false;
             window._isScrubbingTimeline = false;
@@ -5309,6 +5315,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
         }, { passive: true });
         tlScroll.addEventListener("touchmove", (e) => {
+          if (isAnyModalOpen()) return;
           if (e.touches.length === 2 && pinchDist0 > 10) {
             e.preventDefault();
             panActive = false;
@@ -6713,7 +6720,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (po) { po.style.display = "block"; po.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
             };
             syncHlUi();
-            if ($("edHlIdx")) $("edHlIdx").onchange = () => syncHlUi();
+            if ($("edHlIdx")) $("edHlIdx").onchange = () => {
+              syncHlUi();
+              const h = curHl();
+              if (h) {
+                const hs = Number(h.start || 0), he = Number(h.end || hs + 0.5);
+                const jt = Math.min(he - 0.02, hs + Math.min(0.25, Math.max(0.05, (he - hs) * 0.35)));
+                if (typeof seekPlayheadTo === "function") seekPlayheadTo(jt, false);
+              }
+            };
             if ($("edHlAddBtn")) $("edHlAddBtn").onclick = () => {
               pushHistory();
               if (!Array.isArray(item.highlights)) item.highlights = [];
@@ -8052,7 +8067,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const ratio = Math.min((vw * 0.64) / iw, (vh * 0.40) / ih) * stackFit;
             const userScale = kfBScale != null ? kfBScale : (Number(bCue.overlayScale) || 1);
             const easeScale = (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
-            const dw = iw * ratio * easeScale, dh = ih * ratio * easeScale;
+            let dw = iw * ratio * easeScale, dh = ih * ratio * easeScale;
+            if (isAutoStack && (bCue.mask === "circle" || bCue.mask === "rounded")) {
+              const uniSide = Math.min(vw * 0.28, vh * 0.17) * (multiPngCount === 2 ? 1.15 : multiPngCount <= 4 ? 1.0 : 0.85) * (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
+              dw = uniSide; dh = uniSide;
+            }
             const pos = (!bCue.position || bCue.position === "center") ? "top-right" : bCue.position;
             const padX = vw * 0.05;
             let dx = vx + (vw - dw) * 0.5;
@@ -9032,7 +9051,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const heroRight = cxStack + heroW * 0.5;
               const hasTop = beforeW.length > 0;
               const hasBot = afterW.length > 0;
-              const gapY = Math.round(heroSz * 0.68);
+              const gapY = Math.round(heroSz * 0.86 + smallSz * 0.28);
               let heroYc = by + bh * 0.5;
               if (hasTop && !hasBot) heroYc = by + bh * 0.5 + gapY * 0.36;
               else if (!hasTop && hasBot) heroYc = by + bh * 0.5 - gapY * 0.36;
@@ -10566,6 +10585,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
                   if (Array.isArray(b.highlights)) b.highlights.forEach((hl) => { if (hl) { addPt(mapSrcToOut(hl.start)); addPt(mapSrcToOut(hl.end)); } });
+                  const bMot = b.motion || "zoom-in";
+                  if (fo && fo.isImage && bMot !== "none" && (b.layout || "fullscreen") !== "overlay" && b.mediaType !== "png") {
+                    for (let mt = bs + 0.10; mt < be - 0.02; mt += 0.10) addPt(mt);
+                  }
                   if (b.transition && b.transition !== "cut") {
                     const h = getBrollTransHalf(b) || 0.22;
                     for (let dt = -h; dt <= h; dt += 0.033) { addPt(bs + dt); addPt(be + dt); }
