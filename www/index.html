@@ -2197,8 +2197,8 @@
             ? '"fullscreen" | "split-left" | "split-right" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"'
             : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
           const verticalOverlapRule = (!isLandscape
-            ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single PNG/card overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.38–0.50) — compact and NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
-            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** (or "overlay" with "overlayScale": 0.35–0.48) when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Progressive Stack (2–6 Compact Mini-Cards):** When speaker lists items one by one, use **compact mini-card images ("mediaType": "png", "layout": "overlay", "overlayScale": 0.42–0.55) on a clean, subject-matched solid/gradient background (warm, bright, pastel, or dark studio — match the item's mood, NOT always dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). **Shape-Matched Prompt & Uniform Mask Lock:** If a list uses **"mask": "circle"**, describe the visual subject **centered with generous padding inside a circular badge** so circle-cropping never cuts the subject; if it uses **"mask": "rounded"**, compose it as a **compact square mini-card** with safe margins. Every item inside the same list MUST share the exact same "mask" ("circle" OR "rounded"). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
+            ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single PNG/card overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.35–0.45) — compact and NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
+            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Coin-Sized Mini-Cards (2–6 Items):** When speaker lists items one by one, use **coin-sized mini-card images ("mediaType": "png", "layout": "overlay") on a clean, subject-matched background (bright, pastel, warm, or dark studio suited to the item — NOT forced dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly: 2 per row in 9:16, 3 per row in 16:9). **Uniform Ratio & Mask Lock:** Generate ALL cards in ONE uniform **4:5** aspect ratio (NEVER 1:1 and NEVER mixed ratios). Every item in the same list MUST share the exact same "mask" ("circle" with centered subject padding OR "rounded" square mini-card). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
           const totalDur = getActualVideoDuration() || 60;
           const parts = getPromptParts();
           const pt = parts[state.activePartIdx] || parts[0];
@@ -2352,8 +2352,7 @@ ${allowBroll ? `STEP 2 — Extra Materials Needed (Exact Ratio & Shape per Layou
 Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line & layout:
 - "fullscreen" -> ${ratioShort} (${fullRes}), edge-to-edge
 - ${splitSizeRule}
-- "card-square" or single "overlay" card -> compact 1:1 (512x512) studio card (or transparent cutout if icon)
-- Multi-item list (2–6 items) -> small 1:1 (384x384) mini-cards on a clean, subject-matched background (bright, pastel, warm, or dark studio matching the item — NOT always dark and NOT transparent cutouts); if "mask": "circle" center the subject inside a circular badge with padding, if "mask": "rounded" compose a clean square mini-card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
+- "card-square" or single/multi "overlay" mini-cards (2–6 coin-sized cards) -> ALL cards MUST use ONE uniform **4:5** aspect ratio (NEVER 1:1) on a clean, subject-matched background (bright, pastel, warm, or dark studio — NOT always dark and NOT transparent cutouts); if "mask": "circle" center the subject with generous padding inside a circular badge, if "mask": "rounded" compose a clean card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
 
 STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
 ${styleCnt > 1 ? `{
@@ -4274,7 +4273,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         function validateEditPlan(raw, options = {}) {
           if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Plan must be a JSON object");
           const fromAI = Boolean(options.fromAI);
-          const validLayouts = new Set(["fullscreen", "overlay", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
+          const validLayouts = new Set(["fullscreen", "overlay", "card-square", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
           const validPopupStyles = new Set(["kinetic", "editorial", "editorial-stack", "minimal", "badge", "hook", "callout", "cta", "social", "stat", "quote", "checklist", "hero", "script-mix", "serif-mix", "contrast", "glow", "marker", "gradient", "outline-mix", "shadow-3d", "glass", "underline-fx", "bracket", "mint-hero", "donut-stat"]);
           const validPopupPos = new Set(["top", "top-left", "top-right", "bottom", "bottom-left", "bottom-right", "center"]);
           const validSfx = new Set(["whoosh", "swoosh", "pop", "click", "boom", "rise", "ding", "glitch", "snap", "paper", "rip", "shutter", "bell", "subdrop", "sparkle", "none"]);
@@ -4860,11 +4859,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             else if (mainVideo.paused) renderOverlayAt(mainVideo.currentTime || 0);
           });
         }
-        const isAnyModalOpen = () => Boolean(document.querySelector(".win.open, .sheet.open, #winCueEditor.open, #winPromptViewer.open"));
         if (tlScroll) {
           tlScroll.addEventListener("scroll", () => {
             const tlDur = getTimelineDuration();
-            if (isSyncingScroll || performance.now() < syncScrollUntil || isAnyModalOpen() || !tlDur || !tlTracksWrap) return;
+            if (isSyncingScroll || performance.now() < syncScrollUntil || !tlDur || !tlTracksWrap) return;
             window._exactFrameT = null;
             if (!mainVideo.paused) return;
             const totalW = tlTracksWrap.offsetWidth || 1;
@@ -4884,7 +4882,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         function renderTimeline() {
           if (!tlDynamicTracks || !tlTracksWrap) return;
-          const _keepT = mainVideo ? (mainVideo.currentTime || 0) : 0;
           const dur = getTimelineDuration();
           const vpW = (tlScroll && tlScroll.clientWidth) ? tlScroll.clientWidth : 300;
           const halfVp = Math.floor(vpW * 0.5);
@@ -5190,8 +5187,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (isMajor) tk.textContent = fmtRuler(ts);
               tlRuler.appendChild(tk);
             }
-            syncScrollUntil = performance.now() + 200;
-            if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(_keepT);
             if (!tlRuler._scrubBound) {
               tlRuler._scrubBound = true;
               const scrubAt = (ev) => {
@@ -5205,7 +5200,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 renderOverlayAt(targetT);
               };
               tlRuler.addEventListener("pointerdown", (ev) => {
-                if (isAnyModalOpen()) return;
                 const startX = ev.clientX;
                 let dragging = false;
                 const mv = (m) => {
@@ -5303,7 +5297,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         let panActive = false, panLockedAxis = "", panX0 = 0, panY0 = 0, panSL0 = 0, panST0 = 0;
         const tlBodyGridEl = document.querySelector(".tl-body-grid");
         tlScroll.addEventListener("touchstart", (e) => {
-          if (isAnyModalOpen()) { panActive = false; return; }
           if (e.touches.length === 2) {
             panActive = false;
             window._isScrubbingTimeline = false;
@@ -5319,7 +5312,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
         }, { passive: true });
         tlScroll.addEventListener("touchmove", (e) => {
-          if (isAnyModalOpen()) return;
           if (e.touches.length === 2 && pinchDist0 > 10) {
             e.preventDefault();
             panActive = false;
@@ -6449,7 +6441,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <button class="cc-set-pill" type="button" data-pill="popP_kf">◆ Keyframe</button>
               </div>
               <div class="cc-set-stage">
-                <div class="cc-set-pane active" id="popP_txt"><div class="form-grid"><div class="form-field"><label>Title</label><input class="form-inp" id="edTitle" value="${escapeHtml(item.title || "")}" /></div><div class="form-field"><label>Subtitle</label><input class="form-inp" id="edSub" value="${escapeHtml(item.subtitle || "")}" /></div><div class="form-field"><label>Style</label><select class="form-sel" id="edStyle"><option value="kinetic" ${item.style==="kinetic"?"selected":""}>kinetic (no card)</option><option value="editorial" ${item.style==="editorial"?"selected":""}>editorial (underline)</option><option value="editorial-stack" ${item.style==="editorial-stack"?"selected":""}>editorial-stack (hero word)</option><option value="minimal" ${item.style==="minimal"?"selected":""}>minimal (floating)</option><option value="badge" ${item.style==="badge"?"selected":""}>badge (card)</option><option value="hook" ${item.style==="hook"?"selected":""}>hook (card)</option><option value="callout" ${item.style==="callout"?"selected":""}>callout (card)</option><option value="cta" ${item.style==="cta"?"selected":""}>cta (card)</option><option value="social" ${item.style==="social"?"selected":""}>social (icon + @handle)</option><option value="stat" ${item.style==="stat"?"selected":""}>stat (metric card)</option><option value="quote" ${item.style==="quote"?"selected":""}>quote (editorial)</option><option value="checklist" ${item.style==="checklist"?"selected":""}>checklist (✓ card)</option><option value="hero" ${item.style==="hero"?"selected":""}>hero (big keyword)</option><option value="script-mix" ${item.style==="script-mix"?"selected":""}>script-mix (sans + script)</option><option value="serif-mix" ${item.style==="serif-mix"?"selected":""}>serif-mix (sans + serif)</option><option value="contrast" ${item.style==="contrast"?"selected":""}>contrast (wide + giant)</option><option value="glow" ${item.style==="glow"?"selected":""}>glow (neon glow)</option><option value="marker" ${item.style==="marker"?"selected":""}>marker (highlight strip)</option><option value="gradient" ${item.style==="gradient"?"selected":""}>gradient (2-tone fill)</option><option value="outline-mix" ${item.style==="outline-mix"?"selected":""}>outline-mix (hollow + solid)</option><option value="shadow-3d" ${item.style==="shadow-3d"?"selected":""}>shadow-3d (3D punch)</option><option value="glass" ${item.style==="glass"?"selected":""}>glass (frosted card)</option><option value="underline-fx" ${item.style==="underline-fx"?"selected":""}>underline-fx (accent line)</option><option value="bracket" ${item.style==="bracket"?"selected":""}>bracket ([ KEYWORD ])</option><option value="mint-hero" ${item.style==="mint-hero"?"selected":""}>mint-hero (white + mint)</option><option value="donut-stat" ${item.style==="donut-stat"?"selected":""}>donut-stat (progress ring)</option></select></div><div class="form-field"><label>Highlight Word(s)</label><input class="form-inp" id="edHighlightWord" placeholder="e.g. THIS or *word*" value="${escapeHtml(item.highlight || "")}" /></div></div></div>
+                <div class="cc-set-pane active" id="popP_txt"><div class="form-grid"><div class="form-field"><label>Title</label><input class="form-inp" id="edTitle" value="${escapeHtml(item.title || "")}" /></div><div class="form-field"><label>Subtitle</label><input class="form-inp" id="edSub" value="${escapeHtml(item.subtitle || "")}" /></div><div class="form-field"><label>Style</label><select class="form-sel" id="edStyle"><option value="kinetic" ${item.style==="kinetic"?"selected":""}>kinetic (no card)</option><option value="editorial" ${item.style==="editorial"?"selected":""}>editorial (underline)</option><option value="editorial-stack" ${item.style==="editorial-stack"?"selected":""}>editorial-stack (hero middle)</option><option value="minimal" ${item.style==="minimal"?"selected":""}>minimal (floating)</option><option value="badge" ${item.style==="badge"?"selected":""}>badge (card)</option><option value="hook" ${item.style==="hook"?"selected":""}>hook (card)</option><option value="callout" ${item.style==="callout"?"selected":""}>callout (card)</option><option value="cta" ${item.style==="cta"?"selected":""}>cta (card)</option><option value="social" ${item.style==="social"?"selected":""}>social (icon + @handle)</option><option value="stat" ${item.style==="stat"?"selected":""}>stat (metric card)</option><option value="quote" ${item.style==="quote"?"selected":""}>quote (editorial)</option><option value="checklist" ${item.style==="checklist"?"selected":""}>checklist (✓ card)</option><option value="hero" ${item.style==="hero"?"selected":""}>hero (big keyword)</option><option value="script-mix" ${item.style==="script-mix"?"selected":""}>script-mix (sans + script)</option><option value="serif-mix" ${item.style==="serif-mix"?"selected":""}>serif-mix (sans + serif)</option><option value="contrast" ${item.style==="contrast"?"selected":""}>contrast (wide + giant)</option><option value="glow" ${item.style==="glow"?"selected":""}>glow (neon glow)</option><option value="marker" ${item.style==="marker"?"selected":""}>marker (highlight strip)</option><option value="gradient" ${item.style==="gradient"?"selected":""}>gradient (2-tone fill)</option><option value="outline-mix" ${item.style==="outline-mix"?"selected":""}>outline-mix (hollow + solid)</option><option value="shadow-3d" ${item.style==="shadow-3d"?"selected":""}>shadow-3d (3D punch)</option><option value="glass" ${item.style==="glass"?"selected":""}>glass (frosted card)</option><option value="underline-fx" ${item.style==="underline-fx"?"selected":""}>underline-fx (accent line)</option><option value="bracket" ${item.style==="bracket"?"selected":""}>bracket ([ KEYWORD ])</option><option value="mint-hero" ${item.style==="mint-hero"?"selected":""}>mint-hero (white + mint)</option><option value="donut-stat" ${item.style==="donut-stat"?"selected":""}>donut-stat (progress ring)</option></select></div><div class="form-field"><label>Highlight Word(s)</label><input class="form-inp" id="edHighlightWord" placeholder="e.g. THIS or *word*" value="${escapeHtml(item.highlight || "")}" /></div></div></div>
                 <div class="cc-set-pane" id="popP_fnt"><div class="form-grid"><div class="form-field full"><label>Font</label><select class="form-sel" id="edFont"><option value="Inter" ${!item.font||item.font==="Inter"?"selected":""}>Inter Sans</option><option value="Impact" ${item.font==="Impact"?"selected":""}>Impact Bold</option><option value="Anton" ${item.font==="Anton"?"selected":""}>Anton</option><option value="Bebas Neue" ${item.font==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Oswald" ${item.font==="Oswald"?"selected":""}>Oswald</option><option value="Archivo Black" ${item.font==="Archivo Black"?"selected":""}>Archivo Black</option><option value="Teko" ${item.font==="Teko"?"selected":""}>Teko</option><option value="Russo One" ${item.font==="Russo One"?"selected":""}>Russo One</option><option value="Righteous" ${item.font==="Righteous"?"selected":""}>Righteous</option><option value="Bangers" ${item.font==="Bangers"?"selected":""}>Bangers</option><option value="Black Ops One" ${item.font==="Black Ops One"?"selected":""}>Black Ops One</option><option value="Montserrat" ${item.font==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.font==="Poppins"?"selected":""}>Poppins</option><option value="Space Grotesk" ${item.font==="Space Grotesk"?"selected":""}>Space Grotesk</option><option value="Syne" ${item.font==="Syne"?"selected":""}>Syne</option><option value="Outfit" ${item.font==="Outfit"?"selected":""}>Outfit</option><option value="DM Sans" ${item.font==="DM Sans"?"selected":""}>DM Sans</option><option value="Plus Jakarta Sans" ${item.font==="Plus Jakarta Sans"?"selected":""}>Plus Jakarta Sans</option><option value="Sora" ${item.font==="Sora"?"selected":""}>Sora</option><option value="Rubik" ${item.font==="Rubik"?"selected":""}>Rubik</option><option value="Manrope" ${item.font==="Manrope"?"selected":""}>Manrope</option><option value="Playfair Display" ${item.font==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Cinzel" ${item.font==="Cinzel"?"selected":""}>Cinzel</option><option value="Cormorant Garamond" ${item.font==="Cormorant Garamond"?"selected":""}>Cormorant Garamond</option><option value="DM Serif Display" ${item.font==="DM Serif Display"?"selected":""}>DM Serif Display</option><option value="Lora" ${item.font==="Lora"?"selected":""}>Lora</option><option value="Georgia" ${item.font==="Georgia"?"selected":""}>Editorial Serif</option><option value="Roboto Condensed" ${item.font==="Roboto Condensed"?"selected":""}>Roboto Condensed</option><option value="Mono" ${item.font==="Mono"?"selected":""}>JetBrains Mono</option><option value="Space Mono" ${item.font==="Space Mono"?"selected":""}>Space Mono</option><option value="Caveat" ${item.font==="Caveat"?"selected":""}>Caveat (Script)</option><option value="Permanent Marker" ${item.font==="Permanent Marker"?"selected":""}>Permanent Marker</option><option value="Pacifico" ${item.font==="Pacifico"?"selected":""}>Pacifico</option></select></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon Size":"Size"} (<span id="edFontSizeLbl">${((window._selectedSubTarget==="icon"&&item.socialPlatform)?(item.iconScale||1):(item.fontSize||1)).toFixed(2)}</span>x)</label><input id="edFontSize" type="range" data-def="1" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0.5":"0.7"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"2.2":"1.5"}" step="0.05" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?(item.iconScale||1):(item.fontSize||1)}" /></div><div class="form-field"><label>Highlight Font</label><select class="form-sel" id="edHlFont"><option value="" ${!item.highlightFont?"selected":""}>Auto (Style Default)</option><option value="Inter" ${item.highlightFont==="Inter"?"selected":""}>Inter Sans</option><option value="Impact" ${item.highlightFont==="Impact"?"selected":""}>Impact Bold</option><option value="Anton" ${item.highlightFont==="Anton"?"selected":""}>Anton</option><option value="Bebas Neue" ${item.highlightFont==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Oswald" ${item.highlightFont==="Oswald"?"selected":""}>Oswald</option><option value="Archivo Black" ${item.highlightFont==="Archivo Black"?"selected":""}>Archivo Black</option><option value="Teko" ${item.highlightFont==="Teko"?"selected":""}>Teko</option><option value="Russo One" ${item.highlightFont==="Russo One"?"selected":""}>Russo One</option><option value="Righteous" ${item.highlightFont==="Righteous"?"selected":""}>Righteous</option><option value="Bangers" ${item.highlightFont==="Bangers"?"selected":""}>Bangers</option><option value="Black Ops One" ${item.highlightFont==="Black Ops One"?"selected":""}>Black Ops One</option><option value="Montserrat" ${item.highlightFont==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.highlightFont==="Poppins"?"selected":""}>Poppins</option><option value="Space Grotesk" ${item.highlightFont==="Space Grotesk"?"selected":""}>Space Grotesk</option><option value="Syne" ${item.highlightFont==="Syne"?"selected":""}>Syne</option><option value="Outfit" ${item.highlightFont==="Outfit"?"selected":""}>Outfit</option><option value="DM Sans" ${item.highlightFont==="DM Sans"?"selected":""}>DM Sans</option><option value="Plus Jakarta Sans" ${item.highlightFont==="Plus Jakarta Sans"?"selected":""}>Plus Jakarta Sans</option><option value="Sora" ${item.highlightFont==="Sora"?"selected":""}>Sora</option><option value="Rubik" ${item.highlightFont==="Rubik"?"selected":""}>Rubik</option><option value="Manrope" ${item.highlightFont==="Manrope"?"selected":""}>Manrope</option><option value="Playfair Display" ${item.highlightFont==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Cinzel" ${item.highlightFont==="Cinzel"?"selected":""}>Cinzel</option><option value="Cormorant Garamond" ${item.highlightFont==="Cormorant Garamond"?"selected":""}>Cormorant Garamond</option><option value="DM Serif Display" ${item.highlightFont==="DM Serif Display"?"selected":""}>DM Serif Display</option><option value="Lora" ${item.highlightFont==="Lora"?"selected":""}>Lora</option><option value="Georgia" ${item.highlightFont==="Georgia"?"selected":""}>Editorial Serif</option><option value="Roboto Condensed" ${item.highlightFont==="Roboto Condensed"?"selected":""}>Roboto Condensed</option><option value="Mono" ${item.highlightFont==="Mono"?"selected":""}>JetBrains Mono</option><option value="Space Mono" ${item.highlightFont==="Space Mono"?"selected":""}>Space Mono</option><option value="Caveat" ${item.highlightFont==="Caveat"?"selected":""}>Caveat (Script)</option><option value="Permanent Marker" ${item.highlightFont==="Permanent Marker"?"selected":""}>Permanent Marker</option><option value="Pacifico" ${item.highlightFont==="Pacifico"?"selected":""}>Pacifico</option></select></div><div class="form-field full"><label>Highlight Word Size (<span id="edHlScaleLbl">${Number(item.highlightScale || 1.45).toFixed(2)}</span>x)</label><input id="edHlScale" type="range" data-def="1.45" min="1.0" max="2.2" step="0.05" value="${Number(item.highlightScale || 1.45)}" /></div><div class="form-field"><label>Weight</label><select class="form-sel" id="edWeight"><option value="600" ${item.fontWeight==="600"?"selected":""}>SemiBold</option><option value="700" ${item.fontWeight==="700"?"selected":""}>Bold</option><option value="800" ${!item.fontWeight||item.fontWeight==="800"?"selected":""}>ExtraBold</option><option value="900" ${item.fontWeight==="900"?"selected":""}>Black</option></select></div><div class="form-field"><label>Case</label><select class="form-sel" id="edTransform"><option value="none" ${!item.textTransform||item.textTransform==="none"?"selected":""}>Normal</option><option value="uppercase" ${item.textTransform==="uppercase"?"selected":""}>UPPERCASE</option><option value="lowercase" ${item.textTransform==="lowercase"?"selected":""}>lowercase</option><option value="capitalize" ${item.textTransform==="capitalize"?"selected":""}>Title Case</option></select></div><div class="form-field full"><label>Letter Spacing (<span id="edSpacingLbl">${Number(item.letterSpacing || 0)}</span>px)</label><input id="edSpacing" type="range" data-def="0" min="-2" max="8" step="0.5" value="${Number(item.letterSpacing || 0)}" /></div><div class="form-field"><label>Align</label><select class="form-sel" id="edAlign"><option value="center" ${!item.textAlign||item.textAlign==="center"?"selected":""}>Center</option><option value="left" ${item.textAlign==="left"?"selected":""}>Left</option><option value="right" ${item.textAlign==="right"?"selected":""}>Right</option></select></div></div></div>
                 <div class="cc-set-pane" id="popP_clr"><div class="form-grid"><div class="form-field"><label>Text</label><input class="form-inp" id="edTxtClr" type="color" value="${item.textColor || defTxt}" /></div><div class="form-field"><label>Background</label><input class="form-inp" id="edBgClr" type="color" value="${item.bgColor || defBg}" /></div><div class="form-field"><label>Highlight Color</label><input class="form-inp" id="edHighlightClr" type="color" value="${item.highlightColor || "#fde047"}" /></div><div class="form-field full"><label>BG Opacity (<span id="edBgOpLbl">${Math.round((item.bgOpacity != null ? item.bgOpacity : 0.94) * 100)}</span>%)</label><input id="edBgOp" type="range" data-def="0.94" min="0" max="1" step="0.05" value="${item.bgOpacity != null ? item.bgOpacity : 0.94}" /></div></div></div>
                 <div class="cc-set-pane" id="popP_out"><div class="form-grid"><div class="form-field full"><label>Outline (<span id="edStWidthLbl">${item.strokeWidth != null ? Number(item.strokeWidth) : (item.textStroke ? 3 : 0)}</span>px)</label><input id="edStWidth" type="range" data-def="0" min="0" max="8" step="0.5" value="${item.strokeWidth != null ? Number(item.strokeWidth) : (item.textStroke ? 3 : 0)}" /></div><div class="form-field"><label>Outline Color</label><input class="form-inp" id="edStClr" type="color" value="${item.strokeColor || "#000000"}" /></div><div class="form-field"><label>Shadow Color</label><input class="form-inp" id="edShClr" type="color" value="${item.shadowColor || "#000000"}" /></div><div class="form-field full"><label>Shadow (<span id="edShBlurLbl">${item.shadowBlur != null ? Number(item.shadowBlur) : 10}</span>px)</label><input id="edShBlur" type="range" data-def="10" min="0" max="24" step="1" value="${item.shadowBlur != null ? Number(item.shadowBlur) : 10}" /></div></div></div>
@@ -6586,7 +6578,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               </div>
               <div class="cc-set-stage">
                 ${item.gfxData ? `<div class="cc-set-pane active" id="brP_gfx"><div class="form-grid"><div class="form-field"><label>Text</label><input class="form-inp" id="edGfxText" value="${escapeHtml(item.gfxData.label || "")}" /></div><div class="form-field"><label>Font</label><select class="form-sel" id="edGfxFont"><option value="Inter" ${item.gfxData.font==="Inter"?"selected":""}>Inter</option><option value="Bebas Neue" ${item.gfxData.font==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Anton" ${item.gfxData.font==="Anton"?"selected":""}>Anton</option><option value="Montserrat" ${item.gfxData.font==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.gfxData.font==="Poppins"?"selected":""}>Poppins</option><option value="Playfair Display" ${item.gfxData.font==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Oswald" ${item.gfxData.font==="Oswald"?"selected":""}>Oswald</option><option value="Caveat" ${item.gfxData.font==="Caveat"?"selected":""}>Caveat</option><option value="Space Grotesk" ${item.gfxData.font==="Space Grotesk"?"selected":""}>Space Grotesk</option></select></div><div class="form-field"><label>Text Size (<span id="edGfxTxtSzLbl">${Number(item.gfxData.textScale || 1).toFixed(2)}</span>x)</label><input id="edGfxTxtSz" type="range" data-def="1" min="0.5" max="1.6" step="0.05" value="${Number(item.gfxData.textScale || 1)}" /></div><div class="form-field"><label>BG Opacity (<span id="edGfxBgOpLbl">${Math.round((item.gfxData.bgOpacity != null ? item.gfxData.bgOpacity : 0.88) * 100)}</span>%)</label><input id="edGfxBgOp" type="range" data-def="0.88" min="0" max="1" step="0.05" value="${item.gfxData.bgOpacity != null ? item.gfxData.bgOpacity : 0.88}" /></div><div class="form-field"><label>Icon</label><input class="form-inp" id="edGfxIconClr" type="color" value="${item.gfxData.iconColor || "#00e5ff"}" /></div><div class="form-field"><label>Text</label><input class="form-inp" id="edGfxTxtClr" type="color" value="${item.gfxData.textColor || "#ffffff"}" /></div><div class="form-field"><label>BG</label><input class="form-inp" id="edGfxBgClr" type="color" value="${item.gfxData.bgColor || "#0c0d12"}" /></div><div class="form-field"><label>Border</label><input class="form-inp" id="edGfxBdrClr" type="color" value="${item.gfxData.borderColor || "#00e5ff"}" /></div></div></div>` : ""}
-                <div class="cc-set-pane ${item.gfxData ? "" : "active"}" id="brP_med"><div class="form-grid"><div class="form-field full"><label>Media <button class="btn" id="edPickGfxBtn" type="button" style="height:20px;padding:0 7px;color:var(--accent);">✨ GFX</button> <button type="button" class="cue-ed-btn" id="edUploadReplaceBtn" style="height:20px;padding:0 7px;color:var(--accent);">${resolveMediaForCue(item) ? "🔄 Replace" : "📁 Upload"}</button></label><select class="form-sel" id="edMediaPick">${mediaOpts}</select></div><div class="form-field"><label>Layout</label><select class="form-sel" id="edLay"><option value="fullscreen" ${item.layout==="fullscreen"?"selected":""}>fullscreen</option><option value="overlay" ${item.layout==="overlay"?"selected":""}>overlay</option><option value="pip" ${item.layout==="pip"?"selected":""}>PiP (Square)</option><option value="pip-circle" ${item.layout==="pip-circle"?"selected":""}>PiP (Circle)</option><option value="card-square" ${item.layout==="card-square"?"selected":""}>Square Card</option><option value="split-top" ${item.layout==="split-top"?"selected":""}>Split Top</option><option value="split-bottom" ${item.layout==="split-bottom"?"selected":""}>Split Bottom</option><option value="split-left" ${item.layout==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.layout==="split-right"?"selected":""}>Split Right</option></select></div><div class="form-field"><label>Fit</label><select class="form-sel" id="edFit"><option value="cover" ${item.fit!=="contain"?"selected":""}>Cover (Fill)</option><option value="contain" ${item.fit==="contain"?"selected":""}>Contain (Full)</option></select></div><div class="form-field"><label>Start Trim (s)</label><input class="form-inp" id="edInPt" type="number" min="0" step="0.2" value="${Number(item.inPoint || 0).toFixed(1)}" /></div><div id="brPipOpts" style="grid-column:1/-1;display:${(!item.layout||item.layout==="fullscreen"||item.layout==="pip"||item.layout==="pip-circle")?"block":"none"};padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Outer Box</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Box Size (<span id="edPipBoxLbl">${Number(item.pipBoxScale || 1).toFixed(2)}</span>x)</label><input id="edPipBox" type="range" data-def="1" min="0.55" max="1.75" step="0.05" value="${Number(item.pipBoxScale || 1)}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Inner Camera (Face Crop)</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Inner Zoom (<span id="edPipInZLbl">${Number(item.pipInnerZoom != null ? item.pipInnerZoom : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0)).toFixed(2)}</span>x)</label><input id="edPipInZ" type="range" data-def="${getTargetAspectRatio() >= 1 ? 1.55 : 1.0}" min="1.0" max="2.2" step="0.05" value="${Number(item.pipInnerZoom != null ? item.pipInnerZoom : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0))}" /></div><div class="form-field"><label>Inner X (<span id="edPipInXLbl">${Math.round((item.pipInnerX ?? 0.5) * 100)}</span>%)</label><input id="edPipInX" type="range" data-def="0.5" min="0" max="1" step="0.02" value="${Number(item.pipInnerX ?? 0.5)}" /></div><div class="form-field"><label>Inner Y (<span id="edPipInYLbl">${Math.round((item.pipInnerY ?? (getTargetAspectRatio() >= 1 ? 0.48 : 0.22)) * 100)}</span>%)</label><input id="edPipInY" type="range" data-def="${getTargetAspectRatio() >= 1 ? 0.48 : 0.22}" min="0" max="1" step="0.02" value="${Number(item.pipInnerY ?? (getTargetAspectRatio() >= 1 ? 0.48 : 0.22))}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Border Style</div><div class="form-grid"><div class="form-field"><label>Border Color</label><input class="form-inp" id="edPipClr" type="color" value="${item.pipBorderColor || state.pipBorderColor || "#ffffff"}" /></div><div class="form-field"><label>Border Size (<span id="edPipWLbl">${Number(item.pipBorderWidth ?? state.pipBorderWidth ?? 2.5)}</span>px)</label><input id="edPipW" type="range" data-def="2.5" min="0" max="8" step="0.5" value="${Number(item.pipBorderWidth ?? state.pipBorderWidth ?? 2.5)}" /></div></div></div><div id="brSplitOpts" class="form-field full" style="display:${(item.layout && item.layout.startsWith("split-"))?"flex":"none"};"><label>Split Soft Blend (<span id="edSplitBlendLbl">${Number(item.splitBlend ?? 0)}</span>px)</label><input id="edSplitBlend" type="range" data-def="0" min="0" max="48" step="2" value="${Number(item.splitBlend ?? 0)}" /></div></div></div>
+                <div class="cc-set-pane ${item.gfxData ? "" : "active"}" id="brP_med"><div class="form-grid"><div class="form-field full"><label>Media <button class="btn" id="edPickGfxBtn" type="button" style="height:20px;padding:0 7px;color:var(--accent);">✨ GFX</button> <button type="button" class="cue-ed-btn" id="edUploadReplaceBtn" style="height:20px;padding:0 7px;color:var(--accent);">${resolveMediaForCue(item) ? "🔄 Replace" : "📁 Upload"}</button></label><select class="form-sel" id="edMediaPick">${mediaOpts}</select></div><div class="form-field"><label>Layout</label><select class="form-sel" id="edLay"><option value="fullscreen" ${item.layout==="fullscreen"?"selected":""}>fullscreen</option><option value="overlay" ${item.layout==="overlay"?"selected":""}>overlay</option><option value="card-square" ${item.layout==="card-square"?"selected":""}>Square Card</option><option value="pip" ${item.layout==="pip"?"selected":""}>PiP (Square)</option><option value="pip-circle" ${item.layout==="pip-circle"?"selected":""}>PiP (Circle)</option><option value="split-top" ${item.layout==="split-top"?"selected":""}>Split Top</option><option value="split-bottom" ${item.layout==="split-bottom"?"selected":""}>Split Bottom</option><option value="split-left" ${item.layout==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.layout==="split-right"?"selected":""}>Split Right</option></select></div><div class="form-field"><label>Fit</label><select class="form-sel" id="edFit"><option value="cover" ${item.fit!=="contain"?"selected":""}>Cover (Fill)</option><option value="contain" ${item.fit==="contain"?"selected":""}>Contain (Full)</option></select></div><div class="form-field"><label>Start Trim (s)</label><input class="form-inp" id="edInPt" type="number" min="0" step="0.2" value="${Number(item.inPoint || 0).toFixed(1)}" /></div><div id="brPipOpts" style="grid-column:1/-1;display:${(!item.layout||item.layout==="fullscreen"||item.layout==="pip"||item.layout==="pip-circle")?"block":"none"};padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Outer Box</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Box Size (<span id="edPipBoxLbl">${Number(item.pipBoxScale || 1).toFixed(2)}</span>x)</label><input id="edPipBox" type="range" data-def="1" min="0.55" max="1.75" step="0.05" value="${Number(item.pipBoxScale || 1)}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Inner Camera (Face Crop)</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Inner Zoom (<span id="edPipInZLbl">${Number(item.pipInnerZoom != null ? item.pipInnerZoom : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0)).toFixed(2)}</span>x)</label><input id="edPipInZ" type="range" data-def="${getTargetAspectRatio() >= 1 ? 1.55 : 1.0}" min="1.0" max="2.2" step="0.05" value="${Number(item.pipInnerZoom != null ? item.pipInnerZoom : (getTargetAspectRatio() >= 1 ? 1.55 : 1.0))}" /></div><div class="form-field"><label>Inner X (<span id="edPipInXLbl">${Math.round((item.pipInnerX ?? 0.5) * 100)}</span>%)</label><input id="edPipInX" type="range" data-def="0.5" min="0" max="1" step="0.02" value="${Number(item.pipInnerX ?? 0.5)}" /></div><div class="form-field"><label>Inner Y (<span id="edPipInYLbl">${Math.round((item.pipInnerY ?? (getTargetAspectRatio() >= 1 ? 0.48 : 0.22)) * 100)}</span>%)</label><input id="edPipInY" type="range" data-def="${getTargetAspectRatio() >= 1 ? 0.48 : 0.22}" min="0" max="1" step="0.02" value="${Number(item.pipInnerY ?? (getTargetAspectRatio() >= 1 ? 0.48 : 0.22))}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Border Style</div><div class="form-grid"><div class="form-field"><label>Border Color</label><input class="form-inp" id="edPipClr" type="color" value="${item.pipBorderColor || state.pipBorderColor || "#ffffff"}" /></div><div class="form-field"><label>Border Size (<span id="edPipWLbl">${Number(item.pipBorderWidth ?? state.pipBorderWidth ?? 2.5)}</span>px)</label><input id="edPipW" type="range" data-def="2.5" min="0" max="8" step="0.5" value="${Number(item.pipBorderWidth ?? state.pipBorderWidth ?? 2.5)}" /></div></div></div><div id="brSplitOpts" class="form-field full" style="display:${(item.layout && item.layout.startsWith("split-"))?"flex":"none"};"><label>Split Soft Blend (<span id="edSplitBlendLbl">${Number(item.splitBlend ?? 0)}</span>px)</label><input id="edSplitBlend" type="range" data-def="0" min="0" max="48" step="2" value="${Number(item.splitBlend ?? 0)}" /></div></div></div>
                 <div class="cc-set-pane" id="brP_sc"><div class="form-field"><label>Scale (<span id="edScaleLbl">${(item.overlayScale || 1).toFixed(2)}</span>x)</label><input id="edScale" type="range" data-def="1" min="0.2" max="3.0" step="0.05" value="${item.overlayScale || 1}" /></div></div>
                 <div class="cc-set-pane" id="brP_op"><div class="form-field"><label>Opacity (<span id="edOpLbl">${Math.round((item.opacity != null ? item.opacity : 1) * 100)}</span>%)</label><input id="edOp" type="range" data-def="1" min="0" max="1" step="0.05" value="${item.opacity != null ? item.opacity : 1}" /></div></div>
                 <div class="cc-set-pane" id="brP_spd"><div class="form-field"><label>Speed (<span id="edSpeedLbl">${(item.speed||1).toFixed(2)}</span>x)</label><input id="edSpeed" type="range" data-def="1" min="0.25" max="3.0" step="0.05" value="${item.speed || 1}" /></div></div>
@@ -8087,7 +8079,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const fx = resolveMediaForCue(x);
               if (!fx) return false;
               const xl = x.layout || "fullscreen";
-              return xl === "overlay" || (!x.manualLayout && fx.isImage && (x.mediaType === "png" || fx.hasAlpha) && !xl.startsWith("split-") && xl !== "pip" && xl !== "pip-circle" && xl !== "card-square");
+              return xl === "overlay" || (fx.isImage && (x.mediaType === "png" || (!x.manualLayout && fx.hasAlpha)) && !xl.startsWith("split-") && xl !== "pip" && xl !== "pip-circle" && xl !== "card-square");
             };
             const stackGroup = state.brollCues.filter((x) => {
               if (!isPngStackItem(x)) return false;
@@ -8097,14 +8089,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }).sort((a, b) => (Number(a.start || 0) - Number(b.start || 0)) || ((a._idx || 0) - (b._idx || 0)));
             const multiPngCount = stackGroup.length;
             const isAutoStack = multiPngCount > 1 && !bCue.manualPos && kfBX == null && kfBY == null && typeof bCue.xPct !== "number" && typeof bCue.yPct !== "number";
-            const stackFit = isAutoStack ? (multiPngCount === 2 ? 0.72 : multiPngCount <= 4 ? 0.58 : 0.46) : 1.0;
+            const stackFit = isAutoStack ? 0.36 : 1.0;
             const ratio = Math.min((vw * 0.64) / iw, (vh * 0.40) / ih) * stackFit;
             const userScale = kfBScale != null ? kfBScale : (Number(bCue.overlayScale) || 1);
             const easeScale = (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
             let dw = iw * ratio * easeScale, dh = ih * ratio * easeScale;
             if (isAutoStack && (bCue.mask === "circle" || bCue.mask === "rounded")) {
-              const uniSide = Math.min(vw * 0.28, vh * 0.17) * (multiPngCount === 2 ? 1.15 : multiPngCount <= 4 ? 1.0 : 0.85) * (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
-              dw = uniSide; dh = uniSide;
+              const isLandCoin = vw > vh;
+              const coinBase = isLandCoin ? Math.min(vw * 0.095, vh * 0.16) : Math.min(vw * 0.165, vh * 0.105);
+              const uniSide = coinBase * (tr === "zoom" ? (0.78 + 0.22 * ease) : 1) * userScale;
+              dw = uniSide;
+              dh = bCue.mask === "circle" ? uniSide : (uniSide * 1.15);
             }
             const pos = (!bCue.position || bCue.position === "center") ? "top-right" : bCue.position;
             const padX = vw * 0.05;
@@ -8122,17 +8117,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const sIdx = Math.max(0, stackGroup.indexOf(bCue));
               const total = Math.min(6, multiPngCount);
               const isLandPng = vw > vh;
-              const cols = isLandPng ? (total <= 2 ? 1 : 2) : (total <= 3 ? total : (total <= 4 ? 2 : 3));
+              const cols = isLandPng ? Math.min(3, total) : Math.min(2, total);
               const rows = Math.ceil(total / cols);
               const col = sIdx % cols;
               const row = Math.floor(sIdx / cols);
-              const zoneX0 = isLandPng ? (vx + vw * 0.54) : (vx + vw * 0.05);
-              const zoneW = isLandPng ? (vw * 0.42) : (vw * 0.90);
-              const zoneY0 = isLandPng ? (vy + vh * 0.14) : (vy + vh * 0.56);
-              const zoneH = isLandPng ? (vh * 0.72) : (vh * 0.30);
-              const cellW = zoneW / cols, cellH = zoneH / rows;
-              dx = zoneX0 + cellW * (col + 0.5) - dw * 0.5;
-              dy = zoneY0 + cellH * (row + 0.5) - dh * 0.5;
+              const gapX = dw * 0.22;
+              const gapY = dh * 0.22;
+              const gridW = cols * dw + Math.max(0, cols - 1) * gapX;
+              const gridH = rows * dh + Math.max(0, rows - 1) * gapY;
+              const zoneCx = isLandPng ? (vx + vw * 0.74) : (vx + vw * 0.50);
+              const zoneCy = isLandPng ? (vy + vh * 0.52) : (vy + vh * 0.70);
+              dx = (zoneCx - gridW * 0.5) + col * (dw + gapX);
+              dy = (zoneCy - gridH * 0.5) + row * (dh + gapY);
             }
             if (typeof effBX === "number") dx = vx + effBX * vw - dw * 0.5;
             if (typeof effBY === "number") dy = vy + effBY * vh - dh * 0.5;
@@ -8185,6 +8181,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const useCardMask = (!fileObj.hasAlpha && (!bCue.mask || bCue.mask === "none")) ? "rounded" : bCue.mask;
             if (window._renderedBoxes && bCue._idx != null) window._renderedBoxes["broll_" + bCue._idx] = { x: dx, y: dy, w: dw, h: dh, isCircle: useCardMask === "circle" };
             drawFeatheredMaskWrap(ctx2d, useCardMask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, dx, dy, dw, dh));
+            if (isAutoStack && (useCardMask === "circle" || useCardMask === "rounded")) {
+              ctx2d.save();
+              ctx2d.strokeStyle = "rgba(255,255,255,0.88)";
+              ctx2d.lineWidth = 2;
+              if (useCardMask === "circle") {
+                ctx2d.beginPath();
+                ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.min(dw, dh) * 0.5 - 1, 0, Math.PI * 2);
+                ctx2d.stroke();
+              } else if (typeof ctx2d.roundRect === "function") {
+                ctx2d.beginPath();
+                ctx2d.roundRect(dx + 1, dy + 1, dw - 2, dh - 2, Math.min(12, dw * 0.14));
+                ctx2d.stroke();
+              } else {
+                ctx2d.strokeRect(dx + 1, dy + 1, dw - 2, dh - 2);
+              }
+              ctx2d.restore();
+            }
           } else {
             const motion = bCue.motion || (fileObj.isImage ? "zoom-in" : "none");
             const drawSrc = (dx, dy, dw, dh) => {
@@ -8274,23 +8287,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   ctx2d.restore();
                 } else {
                   drawFeatheredMaskWrap(ctx2d, bCue.mask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh));
-                  if (isAutoStack && (bCue.mask === "circle" || bCue.mask === "rounded")) {
-                    ctx2d.save();
-                    ctx2d.strokeStyle = "rgba(255,255,255,0.88)";
-                    ctx2d.lineWidth = 2;
-                    if (bCue.mask === "circle") {
-                      ctx2d.beginPath();
-                      ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.min(dw, dh) * 0.5 - 1, 0, Math.PI * 2);
-                      ctx2d.stroke();
-                    } else if (typeof ctx2d.roundRect === "function") {
-                      ctx2d.beginPath();
-                      ctx2d.roundRect(dx + 1, dy + 1, dw - 2, dh - 2, Math.min(18, dw * 0.14));
-                      ctx2d.stroke();
-                    } else {
-                      ctx2d.strokeRect(dx + 1, dy + 1, dw - 2, dh - 2);
-                    }
-                    ctx2d.restore();
-                  }
                 }
               }
               if (Array.isArray(bCue.highlights) && bCue.highlights.length) {
@@ -8919,20 +8915,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }, 0);
           };
 
-          const wrapRichTitle = (txt) => {
-            if (!txt) return [];
-            const words = String(txt).trim().split(/\s+/);
-            const out = [];
-            let cur = "";
-            for (const wd of words) {
-              const test = cur ? cur + " " + wd : wd;
-              if (measureRichLine(test, true, titleFont, hlTitleFont) > (maxTextW - 12) && cur) { out.push(cur); cur = wd; }
-              else { cur = test; }
-            }
-            if (cur) out.push(cur);
-            return out;
-          };
-          const titleLines = wrapRichTitle(titleStr);
+          const titleLines = wrapText(titleStr, titleFont);
           const subLines = wrapText(applyTextCase(p.subtitle || ""), subFont);
 
           const maxTitleW = titleLines.length ? Math.max(...titleLines.map((l) => measureRichLine(l, true, titleFont, hlTitleFont))) : 0;
@@ -8945,7 +8928,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const lineH = Math.max(basePSize, hlPSize) * 1.24;
           const subLineH = subSize * 1.34;
           const titleSubGap = subLines.length ? Math.max(6, Math.round(pSize * 0.24)) : 0;
-          const bw = Math.min(vw * (isVert ? 0.94 : 0.96), Math.max(maxTitleW, maxSubW) + (iconKind ? iconPad + 20 : 40));
+          const bw = Math.min(vw * (isVert ? 0.92 : 0.95), Math.max(maxTitleW, maxSubW) + (iconKind ? iconPad + 16 : 32));
           const bh = Math.max(iconKind ? (iconR * 2 + 18) : 0, titleLines.length * lineH + titleSubGap + subLines.length * subLineH + 20);
           const pPos = p.position || "bottom";
           let bx = (pPos === "top-left" || pPos === "bottom-left") ? (vx + vw * (isVert ? 0.04 : 0.03)) : (pPos === "top-right" || pPos === "bottom-right") ? (vx + vw * (isVert ? 0.86 : 0.97) - bw) : (vx + vw * 0.5 - bw * 0.5);
@@ -9197,11 +9180,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           const drawRichLine = (line, yc, fStr, fSize, baseClr, isTitle = false) => {
             const toks = getLineTokens(line, isTitle);
-            const hasMarkerPill = (tk) => isTitle && (tk.mode === "mark" || (styleType === "marker" && tk.mode === "color")) && tk.text.trim();
             const widths = toks.map((tk) => {
               const isHl = tk.mode === "mark" || tk.mode === "color";
               ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
-              return ctx2d.measureText(tk.text).width + (hasMarkerPill(tk) ? 12 : 0);
+              return ctx2d.measureText(tk.text).width;
             });
             const totalW = widths.reduce((a, b) => a + b, 0);
             let xCur = alignMode === "left" ? innerLeft : alignMode === "right" ? (innerRight - totalW) : (textCx - totalW * 0.5);
@@ -9210,9 +9192,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const isHl = tk.mode === "mark" || tk.mode === "color";
               const tkSize = (isTitle && isHl) ? hlPSize : fSize;
               ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
-              const pillPad = hasMarkerPill(tk) ? 6 : 0;
-              const tw = widths[ti] - pillPad * 2;
-              if (pillPad > 0) xCur += pillPad;
+              const tw = widths[ti];
               if (isTitle && isHl && styleType === "marker" && tk.text.trim()) {
                 ctx2d.save();
                 ctx2d.fillStyle = hlClr;
@@ -9267,7 +9247,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 ctx2d.fillRect(xCur, yc + tkSize * 0.52, tw, Math.max(3, tkSize * 0.1));
               }
               ctx2d.restore();
-              xCur += tw + pillPad;
+              xCur += tw;
             });
           };
 
@@ -9544,7 +9524,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const bc = ri.bc;
             const fo = resolveMediaForCue(bc);
             if (fo) {
-              if ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && !(fo.isImage && (bc.mediaType === "png" || (!bc.manualLayout && fo.hasAlpha))))) hasPip = bc;
+              if ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha)) hasPip = bc;
               drawMediaElement(ctx2d, fo, bc, 0, 0, w, h, t);
             }
           });
@@ -9659,7 +9639,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             const bc = ri.bc;
             const fo = resolveMediaForCue(bc);
-            if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && !(fo.isImage && (bc.mediaType === "png" || (!bc.manualLayout && fo.hasAlpha)))))) hasPip = bc;
+            if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha))) hasPip = bc;
             if (fo && !fo.isImage && fo.videoEl) {
               if (!mainVideo.paused && fo.videoEl.paused) fo.videoEl.play().catch(() => {});
               if (mainVideo.paused && fo.videoEl.readyState >= 2) {
@@ -9904,7 +9884,29 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         function tickPreview() {
           if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
           const t = mainVideo.currentTime;
-          const selB = null;
+          const selB = getSelectedCueBounds();
+          if (selB) {
+            if (t < selB.start - 0.02) {
+              mainVideo.currentTime = selB.start;
+              resetPreviewAudioTriggers(selB.start);
+              renderOverlayAt(selB.start);
+              playRAF = requestAnimationFrame(tickPreview);
+              return;
+            }
+            if (t >= selB.end - 0.02) {
+              mainVideo.currentTime = selB.end;
+              mainVideo.pause();
+              stopPreviewMusic();
+              state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
+              playBtn.dataset.state = "paused";
+              timeLabel.textContent = `${fmt(selB.end)} / ${fmt(state.duration)}`;
+              if (typeof syncFsControls === "function") syncFsControls(selB.end);
+              updateTimelinePlayhead(selB.end);
+              renderOverlayAt(selB.end);
+              playRAF = 0;
+              return;
+            }
+          }
           if (!isTimeInAroll(t)) {
             if (!mainVideo.seeking) {
               const nxt = getNextArollStart(t);
@@ -9921,8 +9923,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         playBtn.addEventListener("click", () => {
           if (mainVideo.paused) {
-            if (mainVideo.ended && state.duration > 0) {
-              mainVideo.currentTime = 0;
+            const selB = getSelectedCueBounds();
+            if (selB) {
+              const cur = mainVideo.currentTime || 0;
+              if (cur < selB.start - 0.02 || cur >= selB.end - 0.03) {
+                mainVideo.currentTime = selB.start;
+                updateTimelinePlayhead(selB.start);
+                renderOverlayAt(selB.start);
+              }
             }
             ensurePreviewAudio();
             resetPreviewAudioTriggers(mainVideo.currentTime || 0);
@@ -10667,15 +10675,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 if (!fo || fo.isImage) {
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
-                  if (Array.isArray(b.highlights)) b.highlights.forEach((hl) => { if (hl) { addPt(mapSrcToOut(hl.start)); addPt(mapSrcToOut(hl.end)); } });
-                  const bMot = b.motion || "zoom-in";
-                  if (fo && fo.isImage && bMot !== "none" && (b.layout || "fullscreen") !== "overlay" && b.mediaType !== "png") {
-                    for (let mt = bs + 0.10; mt < be - 0.02; mt += 0.10) addPt(mt);
-                  }
                   if (b.transition && b.transition !== "cut") {
                     const h = getBrollTransHalf(b) || 0.22;
                     for (let dt = -h; dt <= h; dt += 0.033) { addPt(bs + dt); addPt(be + dt); }
                   }
+                }
+                if (Array.isArray(b.highlights)) {
+                  b.highlights.forEach((hl) => {
+                    if (!hl) return;
+                    addPt(mapSrcToOut(Number(hl.start || 0)));
+                    addPt(mapSrcToOut(Number(hl.end || 0)));
+                  });
                 }
               });
               state.popupCues.forEach((p) => {
@@ -10806,8 +10816,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       opacity: bc.opacity != null ? Number(bc.opacity) : 1,
                       scale: Number(bc.overlayScale || 1),
                       fit: bc.fit || "cover",
-                      xPct: typeof bc.xPct === "number" ? bc.xPct : (bc.layout === "card-square" ? (w > h ? 0.76 : 0.50) : 0.5),
-                      yPct: typeof bc.yPct === "number" ? bc.yPct : (bc.layout === "card-square" ? (w > h ? 0.50 : 0.68) : 0.5),
+                      xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
+                      yPct: typeof bc.yPct === "number" ? bc.yPct : 0.5,
                       manualPos: Boolean(bc.manualPos || bc.manualPipPos),
                       manualPip: Boolean(bc.manualPip || bc.manualPipPos),
                       manualPipAt: Number(bc.manualPipAt || 0),
@@ -11132,135 +11142,47 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         refreshGpuStatusLbl();
 
         // === GitHub OTA Auto-Updater ===
-        function normalizeOtaRepo(raw) {
-          let s = String(raw || "").trim();
-          s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, "");
-          s = s.replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
-          const parts = s.split("/").filter(Boolean);
-          if (parts.length >= 2) return parts[0] + "/" + parts[1];
-          return s || "Execute-Editor-Pro/Executor";
-        }
         const otaRepoInp = $("otaRepoInp");
         const otaTokenInp = $("otaTokenInp");
         if (otaRepoInp) {
-          otaRepoInp.value = normalizeOtaRepo(localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor");
-          otaRepoInp.onchange = () => {
-            const norm = normalizeOtaRepo(otaRepoInp.value);
-            otaRepoInp.value = norm;
-            localStorage.setItem("executorOtaRepo", norm);
-          };
+          otaRepoInp.value = localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor";
+          otaRepoInp.onchange = () => localStorage.setItem("executorOtaRepo", otaRepoInp.value.trim() || "Execute-Editor-Pro/Executor");
         }
         if (otaTokenInp) {
           otaTokenInp.value = localStorage.getItem("executorOtaToken") || "";
           otaTokenInp.onchange = () => localStorage.setItem("executorOtaToken", otaTokenInp.value.trim());
         }
 
-        const EXECUTOR_BUILD_ID = "20261209-2233";
         let pendingOtaCommit = null;
-        let pendingOtaHtml = null;
-        function showOtaModal(titleMsg, metaMsg, commitObj, preloadedHtml = null) {
-          pendingOtaCommit = commitObj;
-          pendingOtaHtml = preloadedHtml;
-          if ($("updCommitTitle")) $("updCommitTitle").textContent = titleMsg;
-          if ($("updCommitMeta")) $("updCommitMeta").textContent = metaMsg;
-          closeAllStudioWindows();
-          if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
-        }
-        async function fetchRawBuildFallback(repo, token, customBranch = "", customPaths = []) {
-          const branches = Array.from(new Set([customBranch, "main", "master"].filter(Boolean)));
-          const paths = Array.from(new Set([...customPaths, "www/index.html", "index.html", "public/index.html", "app/src/main/assets/public/index.html"].filter(Boolean)));
-          for (const br of branches) {
-            for (const p of paths) {
-              try {
-                const url = token
-                  ? `https://api.github.com/repos/${repo}/contents/${p}?ref=${br}`
-                  : `https://raw.githubusercontent.com/${repo}/${br}/${p}?_=${Date.now()}`;
-                const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
-                const r = await fetch(url, { headers, cache: "no-store" });
-                if (!r.ok) continue;
-                const txt = await r.text();
-                if (!txt || txt.length < 5000 || !txt.includes("Executor")) continue;
-                const m = txt.match(/EXECUTOR_BUILD_ID\s*=\s*"([^"]+)"/);
-                const remoteBuild = m ? m[1] : `len-${txt.length}`;
-                return { html: txt, buildId: remoteBuild, path: p, branch: br };
-              } catch (_) {}
-            }
-          }
-          return null;
-        }
         async function checkForGithubUpdate(manual = false) {
-          const repo = normalizeOtaRepo(localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor");
+          const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
           const token = (localStorage.getItem("executorOtaToken") || "").trim();
           const headers = { "Accept": "application/vnd.github.v3+json" };
           if (token) headers["Authorization"] = `token ${token}`;
-          const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
-          const dismissedId = localStorage.getItem("executorOtaDismissed") || "";
           try {
-            if (manual) showToast(`Checking ${repo}...`);
-            let latest = null;
-            let apiStatus = 0;
-            let defBranch = "";
-            let treePaths = [];
-            try {
-              const rMeta = await fetch(`https://api.github.com/repos/${repo}?_=${Date.now()}`, { headers, cache: "no-store" });
-              apiStatus = rMeta.status;
-              if (rMeta.ok) {
-                const meta = await rMeta.json();
-                defBranch = meta && meta.default_branch ? String(meta.default_branch) : "";
-                const rTree = await fetch(`https://api.github.com/repos/${repo}/git/trees/${defBranch || "main"}?recursive=1&_=${Date.now()}`, { headers, cache: "no-store" });
-                if (rTree.ok) {
-                  const td = await rTree.json();
-                  if (td && Array.isArray(td.tree)) {
-                    treePaths = td.tree.filter((n) => n && n.type === "blob" && /(^|\/)index\.html$/i.test(n.path)).map((n) => n.path);
-                  }
-                }
-              }
-            } catch (_) {}
-            const targetPath = treePaths[0] || "www/index.html";
-            try {
-              const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=${encodeURIComponent(targetPath)}&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
-              if (!apiStatus) apiStatus = resp.status;
-              if (resp.ok) {
-                const arr = await resp.json();
-                if (Array.isArray(arr) && arr[0] && arr[0].sha) latest = { ...arr[0], _path: targetPath, _branch: defBranch || "main" };
-              }
-            } catch (_) {}
-
-            if (!latest) {
-              const rawRes = await fetchRawBuildFallback(repo, token, defBranch, treePaths);
-              if (!rawRes) {
-                if (manual) showToast(`Repo/file nahi mila: ${repo} (HTTP ${apiStatus || 404})`);
-                return;
-              }
-              if (rawRes.buildId !== EXECUTOR_BUILD_ID) {
-                if (!manual && dismissedId === rawRes.buildId) return;
-                showOtaModal("New update available on GitHub", `Build ${rawRes.buildId} · ${rawRes.branch}/${rawRes.path}`, { sha: rawRes.branch, buildId: rawRes.buildId, path: rawRes.path }, rawRes.html);
-              } else if (manual) {
-                showToast("Already on latest version ✓");
-              }
+            if (manual) showToast("Checking GitHub for updates...");
+            const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=www/index.html&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
+            if (!resp.ok) {
+              if (manual) showToast(resp.status === 404 ? "Repo private hai ya path nahi mila (Settings me Token dalein)" : `Update check failed (${resp.status})`);
               return;
             }
-
+            const arr = await resp.json();
+            const latest = Array.isArray(arr) && arr[0];
+            if (!latest || !latest.sha) return;
+            const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
             if (!currentSha) {
-              // Fresh APK / Reset OTA: verify via raw build ID instead of blindly marking latest as installed!
-              const rawRes = await fetchRawBuildFallback(repo, token);
-              if (rawRes && rawRes.buildId === EXECUTOR_BUILD_ID) {
-                localStorage.setItem("executorOtaSha", latest.sha);
-                if (manual) showToast("Already on latest version ✓");
-                return;
-              }
-              if (!manual && dismissedId === latest.sha) return;
-              const msg = (latest.commit && latest.commit.message ? latest.commit.message.split("\n")[0] : "New update").slice(0, 80);
-              const dt = (latest.commit && latest.commit.author && latest.commit.author.date) ? new Date(latest.commit.author.date).toLocaleString() : "";
-              showOtaModal(msg, `Commit ${latest.sha.slice(0, 7)} · ${dt}`, latest, rawRes ? rawRes.html : null);
+              localStorage.setItem("executorOtaSha", latest.sha);
+              if (manual) showToast("App is up to date ✓");
               return;
             }
-
             if (latest.sha !== currentSha) {
-              if (!manual && dismissedId === latest.sha) return;
+              pendingOtaCommit = latest;
               const msg = (latest.commit && latest.commit.message ? latest.commit.message.split("\n")[0] : "New update").slice(0, 80);
               const dt = (latest.commit && latest.commit.author && latest.commit.author.date) ? new Date(latest.commit.author.date).toLocaleString() : "";
-              showOtaModal(msg, `Commit ${latest.sha.slice(0, 7)} · ${dt}`, latest, null);
+              if ($("updCommitTitle")) $("updCommitTitle").textContent = msg;
+              if ($("updCommitMeta")) $("updCommitMeta").textContent = `Commit ${latest.sha.slice(0, 7)} · ${dt}`;
+              closeAllStudioWindows();
+              if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
             } else if (manual) {
               showToast("Already on latest version ✓");
             }
@@ -11269,21 +11191,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
         }
 
-        const winUpd = $("winAppUpdate");
-        if (winUpd) {
-          winUpd.querySelectorAll('[data-close-win="winAppUpdate"]').forEach((b) => {
-            b.addEventListener("click", () => {
-              const id = pendingOtaCommit && (pendingOtaCommit.buildId || pendingOtaCommit.sha);
-              if (id) localStorage.setItem("executorOtaDismissed", id);
-            });
-          });
-        }
-
         if ($("checkUpdateBtn")) $("checkUpdateBtn").onclick = () => checkForGithubUpdate(true);
         if ($("resetOtaBtn")) {
           $("resetOtaBtn").onclick = async () => {
             localStorage.removeItem("executorOtaSha");
-            localStorage.removeItem("executorOtaDismissed");
             if (isCapNative()) {
               await window.Capacitor.Plugins.Filesystem.rmdir({ path: "ota_www", directory: "DATA", recursive: true }).catch(() => {});
             }
@@ -11297,32 +11208,25 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
             const token = (localStorage.getItem("executorOtaToken") || "").trim();
             const branch = (pendingOtaCommit && pendingOtaCommit.sha) ? pendingOtaCommit.sha : "main";
-            const filePath = (pendingOtaCommit && pendingOtaCommit.path) ? pendingOtaCommit.path : "www/index.html";
             btn.disabled = true;
             btn.textContent = "Downloading...";
             try {
-              let newHtml = pendingOtaHtml;
-              if (!newHtml) {
-                const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
-                const url = token
-                  ? `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${branch}`
-                  : `https://raw.githubusercontent.com/${repo}/${branch}/${filePath}?_=${Date.now()}`;
-                const r = await fetch(url, { headers, cache: "no-store" });
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
-                newHtml = await r.text();
-              }
+              const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
+              const url = token
+                ? `https://api.github.com/repos/${repo}/contents/www/index.html?ref=${branch}`
+                : `https://raw.githubusercontent.com/${repo}/${branch}/www/index.html?_=${Date.now()}`;
+              const r = await fetch(url, { headers, cache: "no-store" });
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              const newHtml = await r.text();
               if (!newHtml || newHtml.length < 5000 || !newHtml.includes("Executor")) {
                 throw new Error("Invalid index.html received");
               }
               if (isCapNative()) {
                 const fs = window.Capacitor.Plugins.Filesystem;
                 await fs.writeFile({ path: "ota_www/index.html", data: newHtml, directory: "DATA", encoding: "utf8", recursive: true });
-                if (pendingOtaCommit && pendingOtaCommit.sha && pendingOtaCommit.sha !== "main") {
+                if (pendingOtaCommit && pendingOtaCommit.sha) {
                   localStorage.setItem("executorOtaSha", pendingOtaCommit.sha);
-                } else {
-                  localStorage.removeItem("executorOtaSha");
                 }
-                localStorage.removeItem("executorOtaDismissed");
                 showToast("Update installed! Reloading...");
                 const gPlug = getGpuExportPlugin();
                 if (gPlug && gPlug.applyOtaUpdate) {
@@ -11332,8 +11236,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 }
               } else {
                 showToast("Downloaded latest HTML (OTA reload works inside APK)");
-                btn.disabled = false;
-                btn.textContent = "Update Now →";
               }
             } catch (err) {
               showToast("Update failed: " + (err && err.message ? err.message : err));
