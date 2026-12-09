@@ -11143,18 +11143,30 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         refreshGpuStatusLbl();
 
         // === GitHub OTA Auto-Updater ===
+        function normalizeOtaRepo(raw) {
+          let s = String(raw || "").trim();
+          s = s.replace(/^https?:\/\/(www\.)?github\.com\//i, "");
+          s = s.replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
+          const parts = s.split("/").filter(Boolean);
+          if (parts.length >= 2) return parts[0] + "/" + parts[1];
+          return s || "Execute-Editor-Pro/Executor";
+        }
         const otaRepoInp = $("otaRepoInp");
         const otaTokenInp = $("otaTokenInp");
         if (otaRepoInp) {
-          otaRepoInp.value = localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor";
-          otaRepoInp.onchange = () => localStorage.setItem("executorOtaRepo", otaRepoInp.value.trim() || "Execute-Editor-Pro/Executor");
+          otaRepoInp.value = normalizeOtaRepo(localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor");
+          otaRepoInp.onchange = () => {
+            const norm = normalizeOtaRepo(otaRepoInp.value);
+            otaRepoInp.value = norm;
+            localStorage.setItem("executorOtaRepo", norm);
+          };
         }
         if (otaTokenInp) {
           otaTokenInp.value = localStorage.getItem("executorOtaToken") || "";
           otaTokenInp.onchange = () => localStorage.setItem("executorOtaToken", otaTokenInp.value.trim());
         }
 
-        const EXECUTOR_BUILD_ID = "20261209-2122";
+        const EXECUTOR_BUILD_ID = "20261209-2135";
         let pendingOtaCommit = null;
         let pendingOtaHtml = null;
         function showOtaModal(titleMsg, metaMsg, commitObj, preloadedHtml = null) {
@@ -11166,24 +11178,29 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
         }
         async function fetchRawBuildFallback(repo, token) {
-          const paths = ["www/index.html", "index.html"];
-          for (const p of paths) {
-            const url = token
-              ? `https://api.github.com/repos/${repo}/contents/${p}?ref=main`
-              : `https://raw.githubusercontent.com/${repo}/main/${p}?_=${Date.now()}`;
-            const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
-            const r = await fetch(url, { headers, cache: "no-store" });
-            if (!r.ok) continue;
-            const txt = await r.text();
-            if (!txt || txt.length < 5000 || !txt.includes("Executor")) continue;
-            const m = txt.match(/EXECUTOR_BUILD_ID\s*=\s*"([^"]+)"/);
-            const remoteBuild = m ? m[1] : `len-${txt.length}`;
-            return { html: txt, buildId: remoteBuild, path: p };
+          const branches = ["main", "master"];
+          const paths = ["www/index.html", "index.html", "public/index.html", "app/src/main/assets/public/index.html"];
+          for (const br of branches) {
+            for (const p of paths) {
+              try {
+                const url = token
+                  ? `https://api.github.com/repos/${repo}/contents/${p}?ref=${br}`
+                  : `https://raw.githubusercontent.com/${repo}/${br}/${p}?_=${Date.now()}`;
+                const headers = token ? { "Authorization": `token ${token}`, "Accept": "application/vnd.github.v3.raw" } : {};
+                const r = await fetch(url, { headers, cache: "no-store" });
+                if (!r.ok) continue;
+                const txt = await r.text();
+                if (!txt || txt.length < 5000 || !txt.includes("Executor")) continue;
+                const m = txt.match(/EXECUTOR_BUILD_ID\s*=\s*"([^"]+)"/);
+                const remoteBuild = m ? m[1] : `len-${txt.length}`;
+                return { html: txt, buildId: remoteBuild, path: p, branch: br };
+              } catch (_) {}
+            }
           }
           return null;
         }
         async function checkForGithubUpdate(manual = false) {
-          const repo = (localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor").trim();
+          const repo = normalizeOtaRepo(localStorage.getItem("executorOtaRepo") || "Execute-Editor-Pro/Executor");
           const token = (localStorage.getItem("executorOtaToken") || "").trim();
           const headers = { "Accept": "application/vnd.github.v3+json" };
           if (token) headers["Authorization"] = `token ${token}`;
@@ -11203,15 +11220,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             } catch (_) {}
 
             if (!latest) {
-              // Fallback to raw.githubusercontent.com (bypasses GitHub 60/hr IP rate limit!)
+              // Fallback to raw.githubusercontent.com (bypasses GitHub 60/hr IP rate limit & checks main/master!)
               const rawRes = await fetchRawBuildFallback(repo, token);
               if (!rawRes) {
-                if (manual) showToast(apiStatus === 404 ? "Repo private hai ya path nahi mila (Settings me Token dalein)" : `Update check failed (${apiStatus || "network"})`);
+                if (manual) showToast(`Repo/file nahi mila: ${repo} (HTTP ${apiStatus || 404}) — Settings me Repo check karein`);
                 return;
               }
               if (rawRes.buildId !== EXECUTOR_BUILD_ID) {
                 if (!manual && dismissedId === rawRes.buildId) return;
-                showOtaModal("New update available on GitHub", `Build ${rawRes.buildId} (current ${EXECUTOR_BUILD_ID})`, { sha: "main", buildId: rawRes.buildId, path: rawRes.path }, rawRes.html);
+                showOtaModal("New update available on GitHub", `Build ${rawRes.buildId} · ${rawRes.branch}/${rawRes.path}`, { sha: rawRes.branch, buildId: rawRes.buildId, path: rawRes.path }, rawRes.html);
               } else if (manual) {
                 showToast("Already on latest version ✓");
               }
