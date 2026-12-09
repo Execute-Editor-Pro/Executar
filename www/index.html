@@ -2197,8 +2197,8 @@
             ? '"fullscreen" | "split-left" | "split-right" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"'
             : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
           const verticalOverlapRule = (!isLandscape
-            ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single transparent PNG overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.65–0.75) — NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
-            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a crisp 1:1 square floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}). (2) **Multi-Item Progressive Stack (2–6 Square/Box Mini-Cards):** When speaker lists items one by one, use crisp **1:1 square/box mini-card images on a clean solid/dark studio background** (do NOT use transparent cutout PNGs for multi-item lists!), stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). **Uniform Shape Lock per List:** Give ALL items inside the same list group the exact same "mask" — either ALL **"rounded"** (uniform square box card) or ALL **"circle"** (uniform circular card) — so every item in that list has the exact same size and shape. (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
+            ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single PNG/card overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.38–0.50) — compact and NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
+            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** (or "overlay" with "overlayScale": 0.35–0.48) when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Progressive Stack (2–6 Compact Mini-Cards):** When speaker lists items one by one, use **compact mini-card images ("mediaType": "png", "layout": "overlay", "overlayScale": 0.42–0.55) on a clean, subject-matched solid/gradient background (warm, bright, pastel, or dark studio — match the item's mood, NOT always dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly and vanish together). **Shape-Matched Prompt & Uniform Mask Lock:** If a list uses **"mask": "circle"**, describe the visual subject **centered with generous padding inside a circular badge** so circle-cropping never cuts the subject; if it uses **"mask": "rounded"**, compose it as a **compact square mini-card** with safe margins. Every item inside the same list MUST share the exact same "mask" ("circle" OR "rounded"). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
           const totalDur = getActualVideoDuration() || 60;
           const parts = getPromptParts();
           const pt = parts[state.activePartIdx] || parts[0];
@@ -2348,8 +2348,12 @@ ${faceSafePlacement}${verticalOverlapRule}
 ${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Exact Word-Level Spoken Timestamps (Romanized Hinglish, 0.1s Precision):
 Listen closely to the audio from ${pStart}s to ${pEnd}s and list each spoken phrase/keyword with its exact start–end timestamp (e.g., [1.4s–2.6s] "dark patches") so every popup, B-roll, and SFX in STEP 3 syncs to the exact spoken word.
 
-${allowBroll ? `STEP 2 — Extra Materials Needed (Images & Transparent PNGs ONLY — ${ratioShort} Ratio):
-Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line at that timestamp ("fullscreen" -> ${ratioShort} ${fullRes}, ${splitSizeRule}, "overlay" PNG -> 1:1 512x512 transparent).` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
+${allowBroll ? `STEP 2 — Extra Materials Needed (Exact Ratio & Shape per Layout — ${ratioShort} Video):
+Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line & layout:
+- "fullscreen" -> ${ratioShort} (${fullRes}), edge-to-edge
+- ${splitSizeRule}
+- "card-square" or single "overlay" card -> compact 1:1 (512x512) studio card (or transparent cutout if icon)
+- Multi-item list (2–6 items) -> small 1:1 (384x384) mini-cards on a clean, subject-matched background (bright, pastel, warm, or dark studio matching the item — NOT always dark and NOT transparent cutouts); if "mask": "circle" center the subject inside a circular badge with padding, if "mask": "rounded" compose a clean square mini-card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
 
 STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
 ${styleCnt > 1 ? `{
@@ -2748,7 +2752,7 @@ ${styleCnt > 1 ? `{
                 state.partStyleLock = data.styleLock;
               }
               const isAppendPart = partNum > 1 && state.brollCues.length > 0 && confirm(`Merge Part ${partNum} into existing timeline? (Cancel replaces timeline)`);
-              const validLayouts = new Set(["fullscreen", "overlay", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
+              const validLayouts = new Set(["fullscreen", "overlay", "card-square", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
               pushHistory();
               const newBrolls = (Array.isArray(data.broll) ? data.broll : []).map((b, i) => {
                 const st = Number(b.start);
@@ -8054,7 +8058,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const ease = uTrM.ease;
           const outAlpha = uTrM.outAlpha;
           const lay = bCue.layout || "fullscreen";
-          const isOverlayGraphic = lay === "overlay" || (!bCue.manualLayout && fileObj.isImage && (bCue.mediaType === "png" || fileObj.hasAlpha) && lay !== "split-top" && lay !== "split-bottom" && lay !== "split-left" && lay !== "split-right" && lay !== "pip" && lay !== "pip-circle" && lay !== "card-square");
+          const isOverlayGraphic = lay === "overlay" || (fileObj.isImage && (bCue.mediaType === "png" || (!bCue.manualLayout && fileObj.hasAlpha)) && lay !== "split-top" && lay !== "split-bottom" && lay !== "split-left" && lay !== "split-right" && lay !== "pip" && lay !== "pip-circle" && lay !== "card-square");
           const bKf = interpolateKeyframes(bCue, t);
           const baseOp = bKf ? Number(bKf.opacity ?? 1) : (bCue.opacity != null ? Number(bCue.opacity) : 1);
           const op = baseOp * outAlpha;
@@ -8241,23 +8245,32 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               } else {
                 if (window._renderedBoxes && bCue._idx != null) window._renderedBoxes["broll_" + bCue._idx] = { x: dx, y: dy, w: dw, h: dh, isCircle: bCue.mask === "circle" };
                 if (lay === "card-square") {
+                  const isCardCircle = bCue.mask === "circle";
+                  const cardR = isCardCircle ? Math.min(dw, dh) * 0.5 : 8;
+                  const traceCard = () => {
+                    ctx2d.beginPath();
+                    if (isCardCircle) ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, cardR, 0, Math.PI * 2);
+                    else if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(dx, dy, dw, dh, cardR);
+                    else ctx2d.rect(dx, dy, dw, dh);
+                  };
                   ctx2d.save();
                   ctx2d.shadowColor = "rgba(0,0,0,0.58)";
                   ctx2d.shadowBlur = 18;
                   ctx2d.shadowOffsetY = 6;
                   ctx2d.fillStyle = "#08080a";
-                  if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(dx, dy, dw, dh, 4); ctx2d.fill(); }
-                  else ctx2d.fillRect(dx, dy, dw, dh);
+                  traceCard();
+                  ctx2d.fill();
                   ctx2d.restore();
                   ctx2d.save();
-                  if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(dx, dy, dw, dh, 4); ctx2d.clip(); }
+                  traceCard();
+                  ctx2d.clip();
                   ctx2d.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh);
                   ctx2d.restore();
                   ctx2d.save();
                   ctx2d.strokeStyle = bCue.pipBorderColor || "#ffffff";
                   ctx2d.lineWidth = Math.max(1.5, Number(bCue.pipBorderWidth != null ? bCue.pipBorderWidth : 2.5));
-                  if (typeof ctx2d.roundRect === "function") { ctx2d.beginPath(); ctx2d.roundRect(dx, dy, dw, dh, 4); ctx2d.stroke(); }
-                  else ctx2d.strokeRect(dx, dy, dw, dh);
+                  traceCard();
+                  ctx2d.stroke();
                   ctx2d.restore();
                 } else {
                   drawFeatheredMaskWrap(ctx2d, bCue.mask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh));
@@ -9171,7 +9184,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (hasBot) {
                 const botStr = afterW.join(" ");
                 const botF = fitSmallFont(botStr, Math.max(80, heroRight - (vx + vw * 0.06)));
-                drawStackText(botStr, heroRight, heroYc + gapY, botF, txtClr, "right");
+                ctx2d.save();
+                ctx2d.font = botF;
+                const botW = ctx2d.measureText(botStr).width;
+                ctx2d.restore();
+                drawStackText(botStr, heroRight - botW, heroYc + gapY, botF, txtClr, "left");
               }
               ctx2d.restore();
               ctx2d.restore();
@@ -9527,7 +9544,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const bc = ri.bc;
             const fo = resolveMediaForCue(bc);
             if (fo) {
-              if ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha)) hasPip = bc;
+              if ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && !(fo.isImage && (bc.mediaType === "png" || (!bc.manualLayout && fo.hasAlpha))))) hasPip = bc;
               drawMediaElement(ctx2d, fo, bc, 0, 0, w, h, t);
             }
           });
@@ -9642,7 +9659,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             const bc = ri.bc;
             const fo = resolveMediaForCue(bc);
-            if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha))) hasPip = bc;
+            if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && !(fo.isImage && (bc.mediaType === "png" || (!bc.manualLayout && fo.hasAlpha)))))) hasPip = bc;
             if (fo && !fo.isImage && fo.videoEl) {
               if (!mainVideo.paused && fo.videoEl.paused) fo.videoEl.play().catch(() => {});
               if (mainVideo.paused && fo.videoEl.readyState >= 2) {
@@ -9887,29 +9904,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         function tickPreview() {
           if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
           const t = mainVideo.currentTime;
-          const selB = getSelectedCueBounds();
-          if (selB) {
-            if (t < selB.start - 0.02) {
-              mainVideo.currentTime = selB.start;
-              resetPreviewAudioTriggers(selB.start);
-              renderOverlayAt(selB.start);
-              playRAF = requestAnimationFrame(tickPreview);
-              return;
-            }
-            if (t >= selB.end - 0.02) {
-              mainVideo.currentTime = selB.end;
-              mainVideo.pause();
-              stopPreviewMusic();
-              state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
-              playBtn.dataset.state = "paused";
-              timeLabel.textContent = `${fmt(selB.end)} / ${fmt(state.duration)}`;
-              if (typeof syncFsControls === "function") syncFsControls(selB.end);
-              updateTimelinePlayhead(selB.end);
-              renderOverlayAt(selB.end);
-              playRAF = 0;
-              return;
-            }
-          }
+          const selB = null;
           if (!isTimeInAroll(t)) {
             if (!mainVideo.seeking) {
               const nxt = getNextArollStart(t);
@@ -9926,14 +9921,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         playBtn.addEventListener("click", () => {
           if (mainVideo.paused) {
-            const selB = getSelectedCueBounds();
-            if (selB) {
-              const cur = mainVideo.currentTime || 0;
-              if (cur < selB.start - 0.02 || cur >= selB.end - 0.03) {
-                mainVideo.currentTime = selB.start;
-                updateTimelinePlayhead(selB.start);
-                renderOverlayAt(selB.start);
-              }
+            if (mainVideo.ended && state.duration > 0) {
+              mainVideo.currentTime = 0;
             }
             ensurePreviewAudio();
             resetPreviewAudioTriggers(mainVideo.currentTime || 0);
@@ -11166,7 +11155,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           otaTokenInp.onchange = () => localStorage.setItem("executorOtaToken", otaTokenInp.value.trim());
         }
 
-        const EXECUTOR_BUILD_ID = "20261209-2135";
+        const EXECUTOR_BUILD_ID = "20261209-2233";
         let pendingOtaCommit = null;
         let pendingOtaHtml = null;
         function showOtaModal(titleMsg, metaMsg, commitObj, preloadedHtml = null) {
@@ -11177,9 +11166,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           closeAllStudioWindows();
           if ($("winAppUpdate")) $("winAppUpdate").classList.add("open");
         }
-        async function fetchRawBuildFallback(repo, token) {
-          const branches = ["main", "master"];
-          const paths = ["www/index.html", "index.html", "public/index.html", "app/src/main/assets/public/index.html"];
+        async function fetchRawBuildFallback(repo, token, customBranch = "", customPaths = []) {
+          const branches = Array.from(new Set([customBranch, "main", "master"].filter(Boolean)));
+          const paths = Array.from(new Set([...customPaths, "www/index.html", "index.html", "public/index.html", "app/src/main/assets/public/index.html"].filter(Boolean)));
           for (const br of branches) {
             for (const p of paths) {
               try {
@@ -11207,23 +11196,40 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const currentSha = localStorage.getItem("executorOtaSha") || window.__APP_COMMIT_SHA__ || "";
           const dismissedId = localStorage.getItem("executorOtaDismissed") || "";
           try {
-            if (manual) showToast("Checking GitHub for updates...");
+            if (manual) showToast(`Checking ${repo}...`);
             let latest = null;
             let apiStatus = 0;
+            let defBranch = "";
+            let treePaths = [];
             try {
-              const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=www/index.html&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
-              apiStatus = resp.status;
+              const rMeta = await fetch(`https://api.github.com/repos/${repo}?_=${Date.now()}`, { headers, cache: "no-store" });
+              apiStatus = rMeta.status;
+              if (rMeta.ok) {
+                const meta = await rMeta.json();
+                defBranch = meta && meta.default_branch ? String(meta.default_branch) : "";
+                const rTree = await fetch(`https://api.github.com/repos/${repo}/git/trees/${defBranch || "main"}?recursive=1&_=${Date.now()}`, { headers, cache: "no-store" });
+                if (rTree.ok) {
+                  const td = await rTree.json();
+                  if (td && Array.isArray(td.tree)) {
+                    treePaths = td.tree.filter((n) => n && n.type === "blob" && /(^|\/)index\.html$/i.test(n.path)).map((n) => n.path);
+                  }
+                }
+              }
+            } catch (_) {}
+            const targetPath = treePaths[0] || "www/index.html";
+            try {
+              const resp = await fetch(`https://api.github.com/repos/${repo}/commits?path=${encodeURIComponent(targetPath)}&per_page=1&_=${Date.now()}`, { headers, cache: "no-store" });
+              if (!apiStatus) apiStatus = resp.status;
               if (resp.ok) {
                 const arr = await resp.json();
-                if (Array.isArray(arr) && arr[0] && arr[0].sha) latest = arr[0];
+                if (Array.isArray(arr) && arr[0] && arr[0].sha) latest = { ...arr[0], _path: targetPath, _branch: defBranch || "main" };
               }
             } catch (_) {}
 
             if (!latest) {
-              // Fallback to raw.githubusercontent.com (bypasses GitHub 60/hr IP rate limit & checks main/master!)
-              const rawRes = await fetchRawBuildFallback(repo, token);
+              const rawRes = await fetchRawBuildFallback(repo, token, defBranch, treePaths);
               if (!rawRes) {
-                if (manual) showToast(`Repo/file nahi mila: ${repo} (HTTP ${apiStatus || 404}) — Settings me Repo check karein`);
+                if (manual) showToast(`Repo/file nahi mila: ${repo} (HTTP ${apiStatus || 404})`);
                 return;
               }
               if (rawRes.buildId !== EXECUTOR_BUILD_ID) {
