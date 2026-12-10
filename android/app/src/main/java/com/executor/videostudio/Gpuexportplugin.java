@@ -783,9 +783,15 @@ public class GpuExportPlugin extends Plugin {
                         draw2dOverlay(prog2d, fb, ovTexId);
                     }
                     if (drawArPipAfterOv && pipAlpha >= 0.02f) {
-                        ClipSeg pipAr = (activeBr != null && outT > activeBr.end) ? findClipAt(clips, Math.max(activeBr.start, activeBr.end - 0.01)) : activeClip;
+                        double pipRefS = activeBr != null ? activeBr.start : (activeBrImg != null ? activeBrImg.start : -1);
+                        double pipRefE = activeBr != null ? activeBr.end : (activeBrImg != null ? activeBrImg.end : -1);
+                        ClipSeg pipAr = activeClip;
+                        if (pipRefS >= 0 && pipRefE >= pipRefS) {
+                            if (outT < pipRefS) pipAr = findClipAt(clips, Math.min(pipRefE, pipRefS + 0.01));
+                            else if (outT > pipRefE) pipAr = findClipAt(clips, Math.max(pipRefS, pipRefE - 0.01));
+                        }
                         if (pipAr == null) pipAr = activeClip;
-                        ClipSeg brC = (activeBr != null) ? activeBr.clip : (activeOv != null ? activeOv.pipClip : null);
+                        ClipSeg brC = (activeBr != null) ? activeBr.clip : (activeBrImg != null ? activeBrImg.clip : (activeOv != null ? activeOv.pipClip : null));
                         boolean brWins = brC != null && brC.manualPip && (!(pipAr != null && pipAr.manualPip) || brC.manualPipAt >= pipAr.manualPipAt);
                         boolean isCir = (pipAr != null && ("pip-circle".equals(pipAr.layout) || pipAr.isCircle))
                             || (brC != null && brC.isCircle) || "pip-circle".equals(ovArLay);
