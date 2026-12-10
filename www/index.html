@@ -5343,7 +5343,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             createTrackRow("BGM", (state.musicClips || []).map((item, idx) => ({ item, idx })), "music", (m) => `🎵 ${m.trackName || state.musicName || "Upload Music"} (${(m.end - m.start).toFixed(1)}s${m.decodedAudio || state.decodedMusic ? "" : " · Tap Upload"})`, false);
           }
           const sfxLanes = [];
-          const sfxSpanSec = Math.max(0.4, dur * 0.018);
+          const minSfxPxSec = trackW > 0 ? (28 / trackW) * dur : 0;
+          const sfxSpanSec = Math.max(0.5, dur * 0.02, minSfxPxSec);
           state.sfxCues.map((item, idx) => ({ item, idx })).sort((a, b) => Number(a.item.time || 0) - Number(b.item.time || 0)).forEach((entry) => {
             const st = Number(entry.item.time || 0);
             let placed = false;
@@ -8565,15 +8566,22 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const ovBdrW = bCue.pipBorderWidth != null ? Number(bCue.pipBorderWidth) : (isStackGroup ? 2 : 0);
             const hasOvShape = useCardMask === "circle" || useCardMask === "rounded" || typeof bCue.cardRadius === "number" || ovBdrW > 0;
             if (ovBdrW > 0 && hasOvShape) {
+              const bdrScale = Math.max(1, Math.min(vw, vh) / 360);
+              const scaledBdrW = ovBdrW * bdrScale;
               ctx2d.save();
+              ctx2d.filter = "none";
+              ctx2d.imageSmoothingEnabled = true;
+              ctx2d.imageSmoothingQuality = "high";
+              ctx2d.lineJoin = "round";
+              ctx2d.lineCap = "round";
               ctx2d.strokeStyle = bCue.pipBorderColor || "#ffffff";
-              ctx2d.lineWidth = ovBdrW;
-              const halfB = ovBdrW * 0.5;
-              const bwRect = Math.max(2, dw - ovBdrW), bhRect = Math.max(2, dh - ovBdrW);
+              ctx2d.lineWidth = scaledBdrW;
+              const halfB = scaledBdrW * 0.5;
+              const bwRect = Math.max(2, dw - scaledBdrW), bhRect = Math.max(2, dh - scaledBdrW);
               const radPct = typeof bCue.cardRadius === "number" ? bCue.cardRadius : (useCardMask === "circle" ? 50 : useCardMask === "rounded" ? 14 : 0);
               if (useCardMask === "circle" || radPct >= 49) {
                 ctx2d.beginPath();
-                ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.max(2, Math.min(dw, dh) * 0.5 - halfB), 0, Math.PI * 2);
+                ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.max(2, Math.min(dw, dh) * 0.5 - halfB - 0.5), 0, Math.PI * 2);
                 ctx2d.stroke();
               } else if (radPct > 0.5 && typeof ctx2d.roundRect === "function") {
                 ctx2d.beginPath();
@@ -8646,31 +8654,37 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 if (lay === "card-square") {
                   const isCardCircle = bCue.mask === "circle";
                   const cardR = isCardCircle ? Math.min(dw, dh) * 0.5 : (typeof bCue.cardRadius === "number" ? Math.min(dw, dh) * (bCue.cardRadius / 100) : 8);
-                  const traceCard = () => {
+                  const traceCard = (inset = 0) => {
                     ctx2d.beginPath();
-                    if (isCardCircle) ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, cardR, 0, Math.PI * 2);
-                    else if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(dx, dy, dw, dh, cardR);
-                    else ctx2d.rect(dx, dy, dw, dh);
+                    if (isCardCircle) ctx2d.arc(dx + dw * 0.5, dy + dh * 0.5, Math.max(2, cardR - inset), 0, Math.PI * 2);
+                    else if (typeof ctx2d.roundRect === "function") ctx2d.roundRect(dx + inset, dy + inset, Math.max(2, dw - inset * 2), Math.max(2, dh - inset * 2), Math.max(0, cardR - inset));
+                    else ctx2d.rect(dx + inset, dy + inset, Math.max(2, dw - inset * 2), Math.max(2, dh - inset * 2));
                   };
                   ctx2d.save();
                   ctx2d.shadowColor = "rgba(0,0,0,0.58)";
                   ctx2d.shadowBlur = 18;
                   ctx2d.shadowOffsetY = 6;
                   ctx2d.fillStyle = "#08080a";
-                  traceCard();
+                  traceCard(0.5);
                   ctx2d.fill();
                   ctx2d.restore();
                   ctx2d.save();
-                  traceCard();
+                  traceCard(0.5);
                   ctx2d.clip();
                   ctx2d.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh);
                   ctx2d.restore();
                   const csBdrW = bCue.pipBorderWidth != null ? Number(bCue.pipBorderWidth) : 2.5;
                   if (csBdrW > 0) {
+                    const scaledCsW = csBdrW * Math.max(1, Math.min(vw, vh) / 360);
                     ctx2d.save();
+                    ctx2d.filter = "none";
+                    ctx2d.imageSmoothingEnabled = true;
+                    ctx2d.imageSmoothingQuality = "high";
+                    ctx2d.lineJoin = "round";
+                    ctx2d.lineCap = "round";
                     ctx2d.strokeStyle = bCue.pipBorderColor || "#ffffff";
-                    ctx2d.lineWidth = csBdrW;
-                    traceCard();
+                    ctx2d.lineWidth = scaledCsW;
+                    traceCard(scaledCsW * 0.5);
                     ctx2d.stroke();
                     ctx2d.restore();
                   }
@@ -10287,16 +10301,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             previewSfxGain.gain.value = state.sfxVol != null ? Number(state.sfxVol) : 1.0;
             previewSfxGain.connect(previewAudioCtx.destination);
           }
-          if (previewAudioCtx && !previewVoiceConnected && mainVideo) {
-            try {
-              const vSrc = previewAudioCtx.createMediaElementSource(mainVideo);
-              previewVoiceGain = previewAudioCtx.createGain();
-              previewVoiceGain.gain.value = state.voiceVol != null ? Number(state.voiceVol) : 1.0;
-              vSrc.connect(previewVoiceGain);
-              previewVoiceGain.connect(previewAudioCtx.destination);
-              previewVoiceConnected = true;
-            } catch (e) {}
-          }
+          // Keep mainVideo on native hardware audio output during preview to avoid WebAudio buffer underrun crackling
           return previewAudioCtx;
         }
 
@@ -10351,15 +10356,19 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (mainVideo.paused) return;
           const ctx = ensurePreviewAudio();
           if (!ctx) return;
-          if (lastAudioT < 0 || t < lastAudioT || (t - lastAudioT) > 0.6) {
+          if (lastAudioT < 0 || t < lastAudioT - 0.12 || (t - lastAudioT) > 0.6) {
             lastAudioT = t;
             firedAudioKeys.clear();
             return;
           }
+          if (t < lastAudioT) return;
           const checkFire = (key, cueTime, sfxType, clipVol = 1.0) => {
             if (!sfxType || sfxType === "none" || firedAudioKeys.has(key)) return;
+            const sigKey = `sig_${sfxType}_${Math.round(cueTime * 5)}`;
+            if (firedAudioKeys.has(sigKey)) return;
             if (cueTime >= lastAudioT - 0.02 && cueTime <= t + 0.04) {
               firedAudioKeys.add(key);
+              firedAudioKeys.add(sigKey);
               scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol);
             }
           };
