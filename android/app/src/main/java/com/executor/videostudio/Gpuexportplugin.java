@@ -697,8 +697,8 @@ public class GpuExportPlugin extends Plugin {
                         float maxPipH = h * (isLand ? 0.38f : 0.32f) * boxSc;
                         float pipH = isCir ? pipW : Math.min(maxPipH, isLand ? (pipW * 0.90f) : (pipW * 1.18f));
                         if (isCir) { float d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
-                        float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.045f);
-                        float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.055f);
+                        float defPx = isLand ? (w - pipW - w * 0.035f) : (w - pipW - w * 0.08f);
+                        float defPy = isLand ? (h - pipH - h * 0.06f) : (h * 0.095f);
                         double effPipX = brWins ? (brC.pipX >= 0 ? brC.pipX : (brC.manualPos ? brC.xPct : (pipAr != null && pipAr.pipX >= 0 ? pipAr.pipX : -1.0)))
                             : ((pipAr != null && pipAr.pipX >= 0) ? pipAr.pipX : (brC != null && brC.pipX >= 0 ? brC.pipX : (brC != null && brC.manualPos ? brC.xPct : -1.0)));
                         double effPipY = brWins ? (brC.pipY >= 0 ? brC.pipY : (brC.manualPos ? brC.yPct : (pipAr != null && pipAr.pipY >= 0 ? pipAr.pipY : -1.0)))
