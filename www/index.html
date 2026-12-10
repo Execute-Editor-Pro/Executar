@@ -2852,10 +2852,13 @@ ${styleCnt > 1 ? `{
                 const lay = validLayouts.has(b.layout) ? b.layout : "fullscreen";
                 const idx = Number(b.brollIndex) || (i + 1);
                 const fMatch = (!isAppendPart && !b.assetName) ? state.brollFiles[idx - 1] : null;
+                const isStrongTrans = Boolean(b.transition && b.transition !== "cut" && b.transition !== "fade" && b.transition !== "dissolve" && b.transition !== "none");
+                const keepAutoSfx = b.mediaType === "png" || isStrongTrans;
                 return {
                   ...b,
                   cueId: b.cueId || makeUid(),
                   layout: lay,
+                  sfx: keepAutoSfx ? (b.sfx || "none") : "none",
                   brollIndex: idx,
                   brollId: b.brollId || (fMatch ? fMatch.id : null),
                   start: safeStart,
@@ -4437,7 +4440,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               mask: String(b.mask || "none"),
               motion: String(b.motion || "zoom-in"),
               transition: String(b.transition || "fade"),
-              sfx: validSfx.has(b.sfx) ? b.sfx : "none",
+              sfx: ((b.mediaType === "png" || (b.transition && b.transition !== "cut" && b.transition !== "fade" && b.transition !== "dissolve" && b.transition !== "none")) && validSfx.has(b.sfx)) ? b.sfx : "none",
               description: desc,
               searchQuery: sq,
               purpose: String(b.purpose || "Supports spoken context").slice(0, 180),
@@ -7432,7 +7435,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               layout: "fullscreen",
               position: "center",
               transition: "zoom",
-              sfx: "whoosh",
+              sfx: "none",
             });
             newIdx = state.brollCues.length - 1;
           } else if (kind === "popup") {
@@ -9922,8 +9925,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           let pipH = isCircle ? pipW : Math.min(maxPipH, isLandscapePip ? (pipW * 0.90) : (pipW * 1.18));
           if (isCircle) { const d = Math.min(pipW, maxPipH); pipW = d; pipH = d; }
           const pipCueIsPip = Boolean(pipCue && (pipCue.layout === "pip" || pipCue.layout === "pip-circle" || ((pipCue.layout || "fullscreen") === "fullscreen" && pipCue.manualPipPos)));
-          const useX = (activeAr && typeof activeAr.pipX === "number") ? activeAr.pipX : (pipCueIsPip && typeof pipCue.pipX === "number" ? pipCue.pipX : (pipCueIsPip && typeof pipCue.xPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.xPct - 0.5) > 0.04) ? pipCue.xPct : null));
-          const useY = (activeAr && typeof activeAr.pipY === "number") ? activeAr.pipY : (pipCueIsPip && typeof pipCue.pipY === "number" ? pipCue.pipY : (pipCueIsPip && typeof pipCue.yPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.yPct - 0.5) > 0.04) ? pipCue.yPct : null));
+          const brPipX = (pipCueIsPip && typeof pipCue.pipX === "number") ? pipCue.pipX : (pipCueIsPip && typeof pipCue.xPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.xPct - 0.5) > 0.04) ? pipCue.xPct : null);
+          const brPipY = (pipCueIsPip && typeof pipCue.pipY === "number") ? pipCue.pipY : (pipCueIsPip && typeof pipCue.yPct === "number" && (pipCue.manualPipPos || Math.abs(pipCue.yPct - 0.5) > 0.04) ? pipCue.yPct : null);
+          const arPipX = (activeAr && typeof activeAr.pipX === "number") ? activeAr.pipX : null;
+          const arPipY = (activeAr && typeof activeAr.pipY === "number") ? activeAr.pipY : null;
+          const useX = prio(brPipX, arPipX, null);
+          const useY = prio(brPipY, arPipY, null);
           const defPx = isLandscapePip ? (vx + vw - pipW - vw * 0.035) : (vx + vw - pipW - vw * 0.08);
           const defPy = isLandscapePip ? (vy + vh - pipH - vh * 0.06) : (vy + vh * 0.095);
           const px = useX != null ? (vx + useX * vw - pipW * 0.5) : defPx;
@@ -10127,7 +10134,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             const bc = ri.bc;
             const fo = resolveMediaForCue(bc);
-            if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha))) hasPip = bc;
+            if (fo && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png" && !fo.hasAlpha))) {
+              if (!hasPip || (t >= bc.start && t <= bc.end)) hasPip = bc;
+            }
             if (fo && !fo.isImage && fo.videoEl) {
               if (!mainVideo.paused && fo.videoEl.paused) fo.videoEl.play().catch(() => {});
               if (mainVideo.paused && fo.videoEl.readyState >= 2) {
@@ -10148,7 +10157,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             state.brollFiles.forEach((bf) => { if (bf.videoEl && !bf.videoEl.paused) bf.videoEl.pause(); });
           }
           if (hasPip || arDirectPipPrev) {
-            const pipArLockPrev = (hasPip && t > hasPip.end) ? (getActiveArollClipAt(Math.max(hasPip.start, hasPip.end - 0.01)) || activeAr) : activeAr;
+            const pipArLockPrev = hasPip
+              ? (t < hasPip.start
+                  ? (getActiveArollClipAt(Math.min(hasPip.end, hasPip.start + 0.01)) || activeAr)
+                  : (t > hasPip.end
+                      ? (getActiveArollClipAt(Math.max(hasPip.start, hasPip.end - 0.01)) || activeAr)
+                      : activeAr))
+              : activeAr;
             const pipBox = drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, hasPip, pipArLockPrev, t);
             if (pipBox && activeAr) {
               const arI = state.arollClips.indexOf(activeAr);
@@ -10404,7 +10419,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
           };
           state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, s.time, s.type, s.volume != null ? Number(s.volume) : 1.0, true));
-          state.brollCues.forEach((b, i) => checkFire(`b_${i}`, Math.max(0, b.start - getBrollTransHalf(b) * 0.55), b.sfx, 1.0, false));
+          state.brollCues.forEach((b, i) => checkFire(`b_${i}`, Math.max(0, b.start - 0.04), b.sfx, 1.0, false));
           state.popupCues.forEach((p, i) => checkFire(`p_${i}`, p.start, p.sfx, 1.0, false));
           lastAudioT = t;
         }
@@ -11098,7 +11113,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const expAutoCues = [];
               state.brollCues.forEach((b) => {
                 if (b.sfx && b.sfx !== "none" && isTimeInAroll(b.start)) {
-                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(Math.max(0, b.start - getBrollTransHalf(b) * 0.55))), type: b.sfx });
+                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(Math.max(0, b.start - 0.04))), type: b.sfx });
                 }
               });
               state.popupCues.forEach((p) => {
