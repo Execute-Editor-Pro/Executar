@@ -150,6 +150,33 @@ public class GpuExportPlugin extends Plugin {
         "  gl_FragColor = texture2D(uTex, vTex);\n" +
         "}";
 
+    private static final String VS_IMG =
+        "attribute vec2 aPos;\n" +
+        "attribute vec2 aTex;\n" +
+        "uniform vec4 uRect;\n" +
+        "uniform vec4 uCrop;\n" +
+        "uniform float uFlipH;\n" +
+        "uniform float uRotRad;\n" +
+        "varying vec2 vTex;\n" +
+        "varying vec2 vLocal;\n" +
+        "void main() {\n" +
+        "  vec2 pos = vec2(mix(uRect.x, uRect.z, (aPos.x + 1.0) * 0.5), mix(uRect.y, uRect.w, (aPos.y + 1.0) * 0.5));\n" +
+        "  gl_Position = vec4(pos, 0.0, 1.0);\n" +
+        "  vLocal = aTex;\n" +
+        "  vec2 t = aTex - 0.5;\n" +
+        "  if (uFlipH > 0.5) t.x = -t.x;\n" +
+        "  if (abs(uRotRad) > 0.01) {\n" +
+        "    float cs = cos(uRotRad); float sn = sin(uRotRad);\n" +
+        "    t = vec2(t.x * cs - t.y * sn, t.x * sn + t.y * cs);\n" +
+        "  }\n" +
+        "  vec2 cTex = uCrop.xy + (t + 0.5) * uCrop.zw;\n" +
+        "  vTex = vec2(cTex.x, 1.0 - cTex.y);\n" +
+        "}";
+
+    private static final String FS_IMG = FS_OES
+        .replace("#extension GL_OES_EGL_image_external : require\n", "")
+        .replace("samplerExternalOES", "sampler2D");
+
     static class ClipSeg {
         double start, end, speed, scale, opacity, bright, contrast, sat, warm, gray;
         String layout, mask, pipBorderColor;
@@ -176,6 +203,12 @@ public class GpuExportPlugin extends Plugin {
     static class BrollVidSeg {
         double start, end, speed, inPoint, opacity = 1.0;
         String path, layout, transition = "fade", fit = "cover";
+        ClipSeg clip;
+    }
+
+    static class BrollImgSeg {
+        double start, end, opacity = 1.0;
+        String path, layout, transition = "fade", motion = "zoom-in";
         ClipSeg clip;
     }
 
@@ -336,6 +369,7 @@ public class GpuExportPlugin extends Plugin {
         String clipsJson = call.getString("clipsJson", "[]");
         String overlaysJson = call.getString("overlaysJson", "[]");
         String brollVidsJson = call.getString("brollVidsJson", "[]");
+        String brollImgsJson = call.getString("brollImgsJson", "[]");
         String camJson = call.getString("camJson", "[]");
         boolean topProgBar = call.getBoolean("topProgBar", false);
 
@@ -354,11 +388,14 @@ public class GpuExportPlugin extends Plugin {
             VideoDecoderHelper brDec = null;
             String activeBrPath = "";
             int ovTexId = 0;
+            int brImgTexId = 0, brImgW = 1, brImgH = 1;
+            String loadedBrImgPath = "";
 
             try {
                 List<ClipSeg> clips = parseClips(clipsJson);
                 List<OverlaySeg> overlays = parseOverlays(overlaysJson);
                 List<BrollVidSeg> brollVids = parseBrollVids(brollVidsJson);
+                List<BrollImgSeg> brollImgs = parseBrollImgs(brollImgsJson);
                 List<CamSeg> camCues = parseCams(camJson);
 
                 File outFile = new File(outPath);
@@ -408,6 +445,15 @@ public class GpuExportPlugin extends Plugin {
 
                 int progOes = buildProgram(VS_OES, FS_OES);
                 int prog2d = buildProgram(VS_2D, FS_2D);
+                int progImg = buildProgram(VS_IMG, FS_IMG);
+                int[] brImgTexArr = new int[1];
+                GLES20.glGenTextures(1, brImgTexArr, 0);
+                brImgTexId = brImgTexArr[0];
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, brImgTexId);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 
                 int[] ovTexArr = new int[1];
                 GLES20.glGenTextures(1, ovTexArr, 0);
@@ -520,6 +566,19 @@ public class GpuExportPlugin extends Plugin {
 
                     arDec.decodeTo((long) (srcT * 1_000_000.0));
 
+                    BrollImgSeg activeBrImg = findBrollImgAt(brollImgs, outT);
+                    if (activeBrImg != null && !activeBrImg.path.equals(loadedBrImgPath)) {
+                        Bitmap ibmp = BitmapFactory.decodeFile(activeBrImg.path);
+                        if (ibmp != null) {
+                            brImgW = Math.max(1, ibmp.getWidth());
+                            brImgH = Math.max(1, ibmp.getHeight());
+                            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, brImgTexId);
+                            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, ibmp, 0);
+                            ibmp.recycle();
+                            loadedBrImgPath = activeBrImg.path;
+                        }
+                    }
+
                     BrollVidSeg activeBr = findBrollVidAt(brollVids, outT);
                     if (activeBr != null) {
                         if (brDec == null || !activeBr.path.equals(activeBrPath)) {
@@ -550,13 +609,44 @@ public class GpuExportPlugin extends Plugin {
                     GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
 
                     String ovArLay = (activeOv != null && activeOv.arLayout != null && !"auto".equals(activeOv.arLayout)) ? activeOv.arLayout : "auto";
-                    String lay = activeBr != null ? activeBr.layout : (!"auto".equals(ovArLay) ? ovArLay : (activeClip != null ? activeClip.layout : "fullscreen"));
+                    String lay = activeBr != null ? activeBr.layout : (activeBrImg != null ? activeBrImg.layout : (!"auto".equals(ovArLay) ? ovArLay : (activeClip != null ? activeClip.layout : "fullscreen")));
                     boolean drawArPipAfterOv = false;
                     boolean brDrivesSplit = (activeBr != null && brDec != null && ("split-top".equals(activeBr.layout) || "split-bottom".equals(activeBr.layout) || "split-left".equals(activeBr.layout) || "split-right".equals(activeBr.layout)));
+                    boolean brImgDrivesSplit = (activeBr == null && activeBrImg != null && !loadedBrImgPath.isEmpty() && ("split-top".equals(activeBrImg.layout) || "split-bottom".equals(activeBrImg.layout) || "split-left".equals(activeBrImg.layout) || "split-right".equals(activeBrImg.layout)));
                     boolean ovDrivesSplit = ("split-top".equals(ovArLay) || "split-bottom".equals(ovArLay) || "split-left".equals(ovArLay) || "split-right".equals(ovArLay));
-                    boolean brollDrivesSplit = brDrivesSplit || ovDrivesSplit;
+                    boolean brollDrivesSplit = brDrivesSplit || brImgDrivesSplit || ovDrivesSplit;
                     float brAlpha = 1f, brZoom = 1f, brDx = 0f, brDy = 0f;
+                    float brImgAlpha = 1f, brImgZoom = 1f, brImgDx = 0f, brImgDy = 0f, brImgPanX = 0f;
                     float arTransZoom = 1f, arTransDx = 0f, arTransDy = 0f;
+                    if (activeBr == null && activeBrImg != null && !loadedBrImgPath.isEmpty()) {
+                        double durImg = Math.max(0.1, activeBrImg.end - activeBrImg.start);
+                        double cueProg = Math.max(0.0, Math.min(1.0, (outT - activeBrImg.start) / durImg));
+                        String mot = activeBrImg.motion != null ? activeBrImg.motion : "zoom-in";
+                        if ("zoom-in".equals(mot) || "ken-burns".equals(mot)) brImgZoom = (float)(1.0 + 0.10 * cueProg);
+                        else if ("zoom-out".equals(mot)) brImgZoom = (float)(1.10 - 0.10 * cueProg);
+                        else if ("pan-left".equals(mot)) { brImgZoom = 1.08f; brImgPanX = (float)((0.5 - cueProg) * 0.06); }
+                        else if ("pan-right".equals(mot)) { brImgZoom = 1.08f; brImgPanX = (float)((cueProg - 0.5) * 0.06); }
+                        double hTr = "cut".equals(activeBrImg.transition) ? 0.0 : Math.min(0.22, Math.max(0.4, durImg) * 0.28);
+                        if (hTr > 0.01) {
+                            String bTr = activeBrImg.transition != null ? activeBrImg.transition : "fade";
+                            if (outT < activeBrImg.start + hTr) {
+                                double p = Math.max(0.0, Math.min(1.0, (outT - activeBrImg.start + hTr) / (2.0 * hTr)));
+                                float ease = (float)(1.0 - Math.pow(1.0 - p, 4));
+                                if ("fade".equals(bTr) || "dissolve".equals(bTr)) brImgAlpha = ease;
+                                else if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) { brImgAlpha = ease; brImgZoom *= (float)(1.22 - 0.22 * ease); }
+                                else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) { brImgDx = (1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
+                                else if ("slide-left".equals(bTr)) { brImgDx = -(1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
+                                else if ("slide-up".equals(bTr)) { brImgDy = -(1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
+                                else if ("slide-down".equals(bTr)) { brImgDy = (1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
+                                else brImgAlpha = ease;
+                            } else if (outT > activeBrImg.end - hTr) {
+                                double p = Math.max(0.0, Math.min(1.0, (outT - (activeBrImg.end - hTr)) / (2.0 * hTr)));
+                                float outA = (float)(1.0 - p * p * (3.0 - 2.0 * p));
+                                brImgAlpha = outA;
+                                if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) brImgZoom *= (float)(1.0 + 0.14 * (1f - outA));
+                            }
+                        }
+                    }
                     float pipAlpha = (activeOv != null) ? (float) Math.max(0.0, Math.min(1.0, activeOv.pipAlpha)) : 1f;
                     if (ovDrivesSplit && activeOv != null && activeOv.arTrans) {
                         arTransDx = (float) activeOv.arDx;
@@ -637,6 +727,9 @@ public class GpuExportPlugin extends Plugin {
                         if (activeBr != null && brDec != null) {
                             float[] brRect = arOnBottom ? new float[]{-1f + brDx, 0f + brDy, 1f + brDx, 1f + brDy} : new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 0f + brDy};
                             drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w, h / 2, 0.5f, 0f, 0f, brZoom, false, brAlpha);
+                        } else if (activeBrImg != null && !loadedBrImgPath.isEmpty()) {
+                            float[] brRect = arOnBottom ? new float[]{-1f + brImgDx, 0f + brImgDy, 1f + brImgDx, 1f + brImgDy} : new float[]{-1f + brImgDx, -1f + brImgDy, 1f + brImgDx, 0f + brImgDy};
+                            drawImgQuad(progImg, fb, brImgTexId, brImgW, brImgH, brRect, activeBrImg.clip, w, h / 2, 0.5f + brImgPanX, 0.5f, 0f, 0f, brImgZoom, brImgAlpha);
                         }
                     } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
                         if (splitMoving) {
@@ -648,7 +741,16 @@ public class GpuExportPlugin extends Plugin {
                         if (activeBr != null && brDec != null) {
                             float[] brRect = arOnRight ? new float[]{-1f + brDx, -1f + brDy, 0f + brDx, 1f + brDy} : new float[]{0f + brDx, -1f + brDy, 1f + brDx, 1f + brDy};
                             drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w / 2, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
+                        } else if (activeBrImg != null && !loadedBrImgPath.isEmpty()) {
+                            float[] brRect = arOnRight ? new float[]{-1f + brImgDx, -1f + brImgDy, 0f + brImgDx, 1f + brImgDy} : new float[]{0f + brImgDx, -1f + brImgDy, 1f + brImgDx, 1f + brImgDy};
+                            drawImgQuad(progImg, fb, brImgTexId, brImgW, brImgH, brRect, activeBrImg.clip, w / 2, h, 0.5f + brImgPanX, 0.5f, 0f, 0f, brImgZoom, brImgAlpha);
                         }
+                    } else if (activeBr == null && activeBrImg != null && !loadedBrImgPath.isEmpty() && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
+                        if (brImgAlpha < 0.995f || Math.abs(brImgDx) > 0.005f || Math.abs(brImgDy) > 0.005f) {
+                            drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                        }
+                        drawImgQuad(progImg, fb, brImgTexId, brImgW, brImgH, new float[]{-1f + brImgDx, -1f + brImgDy, 1f + brImgDx, 1f + brImgDy}, activeBrImg.clip, w, h, 0.5f + brImgPanX, 0.5f, 0f, 0f, brImgZoom, brImgAlpha);
+                        drawArPipAfterOv = true;
                     } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
                         if (brAlpha < 0.995f || Math.abs(brDx) > 0.005f || Math.abs(brDy) > 0.005f) {
                             float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
@@ -843,6 +945,7 @@ public class GpuExportPlugin extends Plugin {
                 arDec.release();
                 if (brDec != null) brDec.release();
                 if (ovTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovTexId}, 0); } catch (Exception ignored) {} }
+                if (brImgTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{brImgTexId}, 0); } catch (Exception ignored) {} }
                 if (vEnc != null) { try { vEnc.stop(); vEnc.release(); } catch (Exception ignored) {} }
                 if (aEnc != null) { try { aEnc.stop(); aEnc.release(); } catch (Exception ignored) {} }
                 if (muxer != null) { try { muxer.stop(); muxer.release(); } catch (Exception ignored) {} }
@@ -943,6 +1046,60 @@ public class GpuExportPlugin extends Plugin {
 
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, dec.texId);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    private void drawImgQuad(int prog, FloatBuffer fb, int texId, int imgW, int imgH, float[] rect, ClipSeg clip, int boxW, int boxH, float xBias, float yBias, float cornerPx, float borderPx, float camSc, float extraOpacity) {
+        GLES20.glUseProgram(prog);
+        fb.position(0);
+        int aPos = GLES20.glGetAttribLocation(prog, "aPos");
+        int aTex = GLES20.glGetAttribLocation(prog, "aTex");
+        GLES20.glEnableVertexAttribArray(aPos);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, fb);
+        fb.position(2);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
+
+        float vRatio = (float) Math.max(1, imgW) / Math.max(1, imgH);
+        float dRatio = (float) Math.max(1, boxW) / Math.max(1, boxH);
+        float cw = 1f, ch = 1f, cx = 0f, cy = 0f;
+        float xb = Math.max(0f, Math.min(1f, xBias));
+        float yb = Math.max(0f, Math.min(1f, yBias));
+        if (vRatio > dRatio) { cw = dRatio / vRatio; cx = (1f - cw) * xb; }
+        else if (vRatio < dRatio) { ch = vRatio / dRatio; cy = (1f - ch) * yb; }
+        float sc = (clip != null ? (float) Math.max(1.0, clip.scale) : 1f) * camSc;
+        if (sc > 1.001f) {
+            float ncw = cw / sc, nch = ch / sc;
+            cx += (cw - ncw) * xb;
+            cy += (ch - nch) * yb;
+            cw = ncw; ch = nch;
+        }
+        if (clip != null && (clip.cropL > 0 || clip.cropR > 0 || clip.cropT > 0 || clip.cropB > 0)) {
+            float cl = (float)(clip.cropL / 100.0), cr = (float)(clip.cropR / 100.0);
+            float ct = (float)(clip.cropT / 100.0), cb = (float)(clip.cropB / 100.0);
+            cx += cw * cl; cy += ch * cb;
+            cw = Math.max(0.02f, cw * (1f - cl - cr));
+            ch = Math.max(0.02f, ch * (1f - ct - cb));
+        }
+
+        float[] bRgb = parseHexRgb(clip != null ? clip.pipBorderColor : "#ffffff");
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uRect"), rect[0], rect[1], rect[2], rect[3]);
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(prog, "uCrop"), cx, cy, cw, ch);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uFlipH"), (clip != null && clip.flipH) ? 1f : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uRotRad"), clip != null ? (float) Math.toRadians(clip.rotate) : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uBright"), clip != null ? (float) clip.bright : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uContrast"), clip != null ? (float) clip.contrast : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uSat"), clip != null ? (float) clip.sat : 1f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uGray"), clip != null ? (float) clip.gray : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uWarm"), clip != null ? (float) clip.warm : 0f);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uOpacity"), (clip != null ? (float) clip.opacity : 1f) * extraOpacity);
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(prog, "uBoxPx"), (float) Math.max(2, boxW), (float) Math.max(2, boxH));
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uCornerPx"), cornerPx);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uBorderPx"), borderPx);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "uBorderClr"), bRgb[0], bRgb[1], bRgb[2]);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
     }
@@ -1144,8 +1301,53 @@ public class GpuExportPlugin extends Plugin {
         return clips.get(clips.size() - 1).end - 0.005;
     }
 
+    private List<BrollImgSeg> parseBrollImgs(String js) throws Exception {
+        JSONArray arr = new JSONArray(js);
+        List<BrollImgSeg> out = new ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.getJSONObject(i);
+            BrollImgSeg b = new BrollImgSeg();
+            b.start = o.optDouble("start", 0); b.end = o.optDouble("end", 1);
+            b.opacity = o.optDouble("opacity", 1);
+            b.path = o.optString("path", "");
+            b.layout = o.optString("layout", "fullscreen");
+            b.transition = o.optString("transition", "fade");
+            b.motion = o.optString("motion", "zoom-in");
+            ClipSeg c = new ClipSeg();
+            c.scale = o.optDouble("scale", 1);
+            c.opacity = b.opacity;
+            c.bright = o.optDouble("bright", 1); c.contrast = o.optDouble("contrast", 1);
+            c.sat = o.optDouble("sat", 1); c.warm = o.optDouble("warm", 0); c.gray = o.optDouble("gray", 0);
+            c.cropT = o.optDouble("cropT", 0); c.cropB = o.optDouble("cropB", 0);
+            c.cropL = o.optDouble("cropL", 0); c.cropR = o.optDouble("cropR", 0);
+            c.flipH = o.optBoolean("flipH", false); c.rotate = o.optDouble("rotate", 0);
+            c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
+            c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
+            c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", -1.0);
+            c.pipBorderColor = o.optString("pipBorderColor", "#ffffff");
+            c.pipBorderWidth = o.optDouble("pipBorderWidth", 2.5);
+            c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
+            c.manualPos = o.optBoolean("manualPos", false);
+            c.manualPip = o.optBoolean("manualPip", false);
+            c.manualPipAt = o.optLong("manualPipAt", 0L);
+            c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
+            c.isCircle = o.optBoolean("isCircle", false);
+            b.clip = c;
+            out.add(b);
+        }
+        return out;
+    }
+
+    private BrollImgSeg findBrollImgAt(List<BrollImgSeg> list, double t) {
+        for (BrollImgSeg b : list) {
+            double h = "cut".equals(b.transition) ? 0.0 : Math.min(0.22, Math.max(0.4, b.end - b.start) * 0.28);
+            if (t >= b.start - h && t <= b.end + h) return b;
+        }
+        return null;
+    }
+
     private OverlaySeg findOverlayAt(List<OverlaySeg> list, double t) {
-        for (OverlaySeg o : list) if (t >= o.start && t <= o.end) return o;
+        for (OverlaySeg o : list) if (t >= o.start - 0.002 && t <= o.end + 0.002) return o;
         return null;
     }
 
