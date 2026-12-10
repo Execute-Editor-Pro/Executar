@@ -1710,12 +1710,12 @@
           <div class="cc-set-stage">
             <div class="cc-set-pane active" id="audP_music">
               <div class="row-card" style="padding:8px 10px !important;flex-direction:column;align-items:stretch;gap:8px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                  <div><div class="row-title" id="musicLabel">Background Music: None</div><div class="row-sub">Play preview first, then Add to Timeline</div></div>
-                  <div style="display:flex;gap:6px;">
-                    <label class="btn" for="musicPreviewInput">🎧 Preview File</label>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div style="min-width:0;flex:1 1 140px;"><div class="row-title" id="musicLabel">Background Music: None</div><div class="row-sub">Play preview first, then Add to Timeline</div></div>
+                  <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+                    <label class="btn" for="musicPreviewInput" style="text-align:center;">🎧 Preview File</label>
                     <input type="file" id="musicPreviewInput" accept="audio/*" hidden />
-                    <label class="btn btn-accent" for="musicInput">Direct Add</label>
+                    <label class="btn btn-accent" for="musicInput" style="text-align:center;">Direct Add</label>
                     <input type="file" id="musicInput" accept="audio/*" hidden />
                   </div>
                 </div>
@@ -4914,9 +4914,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
         function clampTimeToSelectedCue(t) {
           const maxD = state.duration || t || 0;
-          const b = getSelectedCueBounds();
-          if (!b) return Math.max(0, Math.min(maxD, t));
-          return Math.max(b.start, Math.min(b.end, t));
+          return Math.max(0, Math.min(maxD, t));
         }
 
         let syncScrollUntil = 0;
@@ -5253,7 +5251,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   }
                   renderOverlayAt(mainVideo.currentTime || 0);
                 };
-                const onUp = () => {
+                const onUp = (upEv) => {
+                  if (upEv && upEv.isPrimary === false) return;
                   window._clipHoldDragging = false;
                   if (holdTimer) clearTimeout(holdTimer);
                   div.classList.remove("holding");
@@ -5261,6 +5260,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   if (snapEl) snapEl.style.display = "none";
                   window.removeEventListener("pointermove", onMove);
                   window.removeEventListener("pointerup", onUp);
+                  window.removeEventListener("pointercancel", onUp);
                   try { if (div.releasePointerCapture) div.releasePointerCapture(ev.pointerId); } catch {}
                   if (dragMoved) {
                     validateCues(); renderTimeline(); renderCueList(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
@@ -5278,13 +5278,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                         : Math.max(0, Math.min(Number(item.end || 0) - 0.03, Number(item.start || 0) + 0.05));
                       curT = targetT;
                       mainVideo.currentTime = targetT;
-                      updateTimelinePlayhead(targetT);
                       if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
                     }
                     if (editSelCueBtn) editSelCueBtn.disabled = false;
                     if (tlDelBtn) tlDelBtn.disabled = false;
+                    document.querySelectorAll(".tl-block.selected").forEach((el) => el.classList.remove("selected"));
                     renderTimeline();
-                    if (window.innerWidth >= 960) openCueEditor();
+                    updateTimelinePlayhead(curT);
+                    if (typeof updateContextBar === "function") updateContextBar();
+                    if (window.innerWidth >= 960 || ($("cueEditorSheet") && $("cueEditorSheet").classList.contains("open"))) openCueEditor();
                     renderOverlayAt(curT);
                   }
                 };
@@ -10371,33 +10373,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         function tickPreview() {
           if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
           const t = mainVideo.currentTime;
-          const selB = getSelectedCueBounds();
-          if (selB) {
-            if (t < selB.start - 0.02) {
-              mainVideo.currentTime = selB.start;
-              resetPreviewAudioTriggers(selB.start);
-              renderOverlayAt(selB.start);
-              playRAF = requestAnimationFrame(tickPreview);
-              return;
-            }
-            if (t >= selB.end - 0.02) {
-              mainVideo.currentTime = selB.end;
-              mainVideo.pause();
-              stopPreviewMusic();
-              state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
-              playBtn.dataset.state = "paused";
-              timeLabel.textContent = `${fmt(selB.end)} / ${fmt(state.duration)}`;
-              if (typeof syncFsControls === "function") syncFsControls(selB.end);
-              updateTimelinePlayhead(selB.end);
-              renderOverlayAt(selB.end);
-              playRAF = 0;
-              return;
-            }
-          }
           if (!isTimeInAroll(t)) {
             if (!mainVideo.seeking) {
               const nxt = getNextArollStart(t);
-              if (nxt != null && (!selB || nxt <= selB.end)) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
+              if (nxt != null) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
               else { mainVideo.pause(); stopPreviewMusic(); playBtn.dataset.state = "paused"; playRAF = 0; return; }
             }
           }
@@ -10410,15 +10389,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         playBtn.addEventListener("click", () => {
           if (mainVideo.paused) {
-            const selB = getSelectedCueBounds();
-            if (selB) {
-              const cur = mainVideo.currentTime || 0;
-              if (cur < selB.start - 0.02 || cur >= selB.end - 0.03) {
-                mainVideo.currentTime = selB.start;
-                updateTimelinePlayhead(selB.start);
-                renderOverlayAt(selB.start);
-              }
-            }
             ensurePreviewAudio();
             resetPreviewAudioTriggers(mainVideo.currentTime || 0);
             startPreviewMusic(mainVideo.currentTime || 0);
@@ -11165,17 +11135,103 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               }
 
               exportStatus.textContent = "Preparing Overlays & Text...";
+              const isTrackMuted = (bc) => Boolean(state.trackFlags["M" + ((Number(bc.track) || 0) + 1)] && state.trackFlags["M" + ((Number(bc.track) || 0) + 1)].muted);
+              const isNativeGpuImgCue = (bc, fo) => {
+                if (!fo || !fo.isImage || isTrackMuted(bc)) return false;
+                if (bc.mediaType === "png" || fo.hasAlpha || bc.gfxData || bc.isCard) return false;
+                if (bc.fit === "contain") return false;
+                const lay = bc.layout || "fullscreen";
+                if (!["fullscreen", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"].includes(lay)) return false;
+                if (bc.mask && bc.mask !== "none") return false;
+                if (Array.isArray(bc.highlights) && bc.highlights.length > 0) return false;
+                if (Array.isArray(bc.keyframes) && bc.keyframes.length > 0) return false;
+                if (bc.borderColor && Number(bc.borderWidth || 0) > 0) return false;
+                const mot = bc.motion || "zoom-in";
+                if (!["none", "zoom-in", "ken-burns", "zoom-out", "pan-left", "pan-right"].includes(mot)) return false;
+                const tr = bc.transition || "fade";
+                if (!["cut", "fade", "dissolve", "zoom", "slide-left", "slide-right", "slide-up", "slide-down"].includes(tr)) return false;
+                return true;
+              };
+              const nativeImgCueSet = new Set();
+              const brollImgsList = [];
+              const nativeImgPathCache = new Map();
+              for (const bc of state.brollCues) {
+                const fo = resolveMediaForCue(bc);
+                if (!isNativeGpuImgCue(bc, fo)) continue;
+                let ip = fo.nativeUri ? toFsPath(fo.nativeUri) : "";
+                if (!ip && nativeImgPathCache.has(fo)) ip = nativeImgPathCache.get(fo);
+                if (!ip && (fo.blob || fo.imgEl || fo.url)) {
+                  let imgBlob = fo.blob || null;
+                  if (!imgBlob && fo.imgEl && fo.imgEl.naturalWidth) {
+                    const tc = document.createElement("canvas");
+                    tc.width = fo.imgEl.naturalWidth; tc.height = fo.imgEl.naturalHeight;
+                    tc.getContext("2d").drawImage(fo.imgEl, 0, 0);
+                    imgBlob = await new Promise((r) => tc.toBlob(r, "image/png"));
+                  } else if (!imgBlob && fo.url) {
+                    try { imgBlob = await (await fetch(fo.url)).blob(); } catch {}
+                  }
+                  if (imgBlob) {
+                    const ibn = `gpu_brimg_${brollImgsList.length}.png`;
+                    await gpuFs.writeFile({ path: ibn, data: await blobToBase64(imgBlob), directory: "CACHE" });
+                    const ibu = await gpuFs.getUri({ path: ibn, directory: "CACHE" });
+                    ip = toFsPath(ibu.uri);
+                    nativeImgPathCache.set(fo, ip);
+                  }
+                }
+                if (ip) {
+                  nativeImgCueSet.add(bc);
+                  const bg = normalizeColorGrade(bc.colorGrade || "none");
+                  let bb = bc.clrBright != null ? Number(bc.clrBright) : 1;
+                  let bct = bc.clrContrast != null ? Number(bc.clrContrast) : 1;
+                  let bs = bc.clrSat != null ? Number(bc.clrSat) : 1;
+                  let bwm = bc.clrWarm != null ? Number(bc.clrWarm) : 0;
+                  let bgr = 0;
+                  if (bg === "cinematic") { bct *= 1.12; bs *= 1.15; bb *= 0.97; }
+                  else if (bg === "warm") { bwm = Math.max(bwm, 0.16); bs *= 1.20; bct *= 1.06; }
+                  else if (bg === "punchy") { bct *= 1.22; bs *= 1.28; bb *= 1.03; }
+                  else if (bg === "bw") { bgr = 1; bct *= 1.20; }
+                  brollImgsList.push({
+                    start: mapSrcToOut(bc.start),
+                    end: mapSrcToOut(bc.end),
+                    path: ip,
+                    layout: bc.layout || "fullscreen",
+                    transition: bc.transition || "fade",
+                    motion: bc.motion || "zoom-in",
+                    opacity: bc.opacity != null ? Number(bc.opacity) : 1,
+                    scale: Number(bc.overlayScale || 1),
+                    xPct: typeof bc.xPct === "number" ? bc.xPct : 0.5,
+                    yPct: typeof bc.yPct === "number" ? bc.yPct : 0.5,
+                    manualPos: Boolean(bc.manualPos || bc.manualPipPos),
+                    manualPip: Boolean(bc.manualPip || bc.manualPipPos),
+                    manualPipAt: Number(bc.manualPipAt || 0),
+                    pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
+                    pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
+                    pipBoxScale: Number(bc.pipBoxScale || 1),
+                    pipInnerZoom: Number(bc.pipInnerZoom != null ? bc.pipInnerZoom : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 1.55 : 1.0)),
+                    pipInnerX: typeof bc.pipInnerX === "number" ? bc.pipInnerX : 0.5,
+                    pipInnerY: typeof bc.pipInnerY === "number" ? bc.pipInnerY : ((mainVideo.videoWidth > mainVideo.videoHeight) ? 0.48 : 0.22),
+                    pipBorderColor: bc.pipBorderColor || "",
+                    pipBorderWidth: bc.pipBorderWidth != null ? Number(bc.pipBorderWidth) : -1,
+                    isCircle: bc.layout === "pip-circle" || bc.pipShape === "circle",
+                    cropT: Number(bc.cropT || 0), cropB: Number(bc.cropB || 0),
+                    cropL: Number(bc.cropL || 0), cropR: Number(bc.cropR || 0),
+                    flipH: Boolean(bc.flipH), rotate: Number(bc.rotate || 0),
+                    bright: bb, contrast: bct, sat: bs, warm: bwm, gray: bgr,
+                  });
+                }
+              }
+
               const ptsSet = new Set([0, outDur]);
-              const addPt = (v) => { if (Number.isFinite(v) && v >= 0 && v <= outDur) ptsSet.add(Number(v.toFixed(2))); };
-              const motionStep = Math.max(0.033, 1 / fps);
+              const addPt = (v) => { if (Number.isFinite(v) && v >= 0 && v <= outDur) ptsSet.add(Number(v.toFixed(3))); };
+              const motionStep = 0.10;
               state.brollCues.forEach((b) => {
                 const fo = resolveMediaForCue(b);
-                if (!fo || fo.isImage) {
+                if ((!fo || fo.isImage) && !nativeImgCueSet.has(b)) {
                   const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
                     const h = getBrollTransHalf(b) || 0.22;
-                    for (let dt = -h; dt <= h; dt += 0.033) { addPt(bs + dt); addPt(be + dt); }
+                    for (let dt = -h; dt <= h; dt += 0.05) { addPt(bs + dt); addPt(be + dt); }
                   }
                   const hasMotion = (b.motion || "zoom-in") !== "none";
                   const hasBrollKfs = Array.isArray(b.keyframes) && b.keyframes.length > 0;
@@ -11194,8 +11250,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               state.popupCues.forEach((p) => {
                 const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
                 addPt(ps); addPt(pe);
-                for (let dt = 0.033; dt <= 0.34; dt += 0.033) addPt(ps + dt);
-                for (let dt = 0.033; dt <= 0.21; dt += 0.033) addPt(pe - dt);
+                for (let dt = 0.05; dt <= 0.34; dt += 0.05) addPt(ps + dt);
+                for (let dt = 0.05; dt <= 0.21; dt += 0.05) addPt(pe - dt);
                 if (p.anim === "typewriter" || p.anim === "word-pop" || p.style === "donut-stat") {
                   addPt(ps + 0.34); addPt(ps + 0.44);
                 }
@@ -11210,7 +11266,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
               });
               // topProgBar is rendered natively on GPU (zero PNG overhead)
-              const pts = [...ptsSet].sort((a, b) => a - b);
+              const rawPts = [...ptsSet].sort((a, b) => a - b);
+              const pts = [];
+              for (const p of rawPts) {
+                if (!pts.length || p - pts[pts.length - 1] >= 0.02 || p === outDur) pts.push(p);
+              }
+              if (pts.length && pts[pts.length - 1] < outDur - 0.001) pts.push(outDur);
               const ovCvs = document.createElement("canvas");
               ovCvs.width = w; ovCvs.height = h;
               const ovCtx = ovCvs.getContext("2d");
@@ -11228,10 +11289,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               state.topProgBar = false;
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
-                const s = pts[si], e = pts[si + 1];
-                if (e - s < 0.015) continue;
+                const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.025)
+                  ? overlaysList[overlaysList.length - 1].end
+                  : pts[si];
+                const e = pts[si + 1];
+                if (e - s <= 0.001) continue;
                 const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
-                const activeImgs = state.brollCues.filter((x) => { const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !(state.trackFlags["M" + ((Number(x.track) || 0) + 1)] && state.trackFlags["M" + ((Number(x.track) || 0) + 1)].muted); });
+                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
                 if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
@@ -11413,6 +11477,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 outDuration: outDur,
                 clipsJson: JSON.stringify(fullClips),
                 overlaysJson: JSON.stringify(overlaysList),
+                brollImgsJson: JSON.stringify(brollImgsList),
                 brollVidsJson: JSON.stringify(brollVidsList),
                 camJson: JSON.stringify(state.cameraCues || []),
               });
