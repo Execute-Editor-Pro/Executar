@@ -2198,7 +2198,7 @@
             : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
           const verticalOverlapRule = (!isLandscape
             ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single PNG/card overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.35–0.45) — compact and NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
-            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Coin-Sized Mini-Cards (2–6 Items):** When speaker lists items one by one, use **coin-sized mini-card images ("mediaType": "png", "layout": "overlay") on a clean, subject-matched background (bright, pastel, warm, or dark studio suited to the item — NOT forced dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly: 2 per row in 9:16, 3 per row in 16:9). **Uniform Ratio & Mask Lock:** Generate ALL cards in ONE uniform **4:5** aspect ratio (NEVER 1:1 and NEVER mixed ratios). Every item in the same list MUST share the exact same "mask" ("circle" with centered subject padding OR "rounded" square mini-card). **NO Inner Frame:** NEVER draw an inner white frame, polaroid border, or margin inside the generated image — keep subject & background full-bleed edge-to-edge (the editor adds the 2px outer border). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
+            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Coin-Sized Mini-Cards (2–6 Items):** When speaker lists items one by one, use **coin-sized mini-card images ("mediaType": "png", "layout": "overlay") on a clean, subject-matched background (bright, pastel, warm, or dark studio suited to the item — NOT forced dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly: 2 per row in 9:16, 3 per row in 16:9). **Uniform Ratio & Mask Lock:** Generate ALL cards in ONE uniform **4:5** aspect ratio (NEVER 1:1 and NEVER mixed ratios). Every item in the same list MUST share the exact same "mask" ("circle" with centered subject padding OR "rounded" square mini-card). **NO Inner Frame & Sharp 90° Corners:** NEVER draw an inner white frame, polaroid border, margin, or rounded corners inside the generated image — keep sharp 90-degree square corners and subject & background full-bleed edge-to-edge (the editor adds the mask & 2px outer border). For "mask": "circle", compose the main subject centered and filling 75–80% of the frame (never tiny with wide empty margins). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
           const totalDur = getActualVideoDuration() || 60;
           const parts = getPromptParts();
           const pt = parts[state.activePartIdx] || parts[0];
@@ -2352,7 +2352,7 @@ ${allowBroll ? `STEP 2 — Extra Materials Needed (Exact Ratio & Shape per Layou
 Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line & layout:
 - "fullscreen" -> ${ratioShort} (${fullRes}), edge-to-edge
 - ${splitSizeRule}
-- "card-square" or single/multi "overlay" mini-cards (2–6 cards) -> ALL cards MUST use ONE uniform **4:5** aspect ratio (NEVER 1:1) on a clean, subject-matched background (bright, pastel, warm, or dark studio — NOT always dark and NOT transparent cutouts), full-bleed edge-to-edge with **NO inner white frame/border** inside the image (the app draws the outer 2px border); if "mask": "circle" center the subject with generous padding inside a circular badge, if "mask": "rounded" compose a clean full-bleed card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
+- "card-square" or single/multi "overlay" mini-cards (2–6 cards) -> ALL cards MUST use ONE uniform **4:5** aspect ratio (NEVER 1:1) on a clean, subject-matched background (bright, pastel, warm, or dark studio — NOT always dark and NOT transparent cutouts), full-bleed edge-to-edge with **sharp 90-degree square corners and NO rounded corners or inner white frame/border** inside the image (the app draws the mask & outer 2px border); if "mask": "circle" keep the subject centered and filling 75–80% of the frame (never tiny), if "mask": "rounded" compose a clean full-bleed square-corner card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
 
 STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
 ${styleCnt > 1 ? `{
@@ -2813,6 +2813,29 @@ ${styleCnt > 1 ? `{
                   .sort((a, b) => a.start - b.start);
               } else {
                 autoSegmentArollAtCues();
+              }
+              if (state.arollClips.length && state.brollCues.length) {
+                const filledGaps = [];
+                const sortedAr = [...state.arollClips].sort((a, b) => a.start - b.start);
+                state.brollCues.forEach((bc) => {
+                  const bs = Number(bc.start || 0), be = Number(bc.end || 0);
+                  if (be - bs <= 0.08) return;
+                  let cursor = bs;
+                  for (const ac of sortedAr) {
+                    if (ac.end <= cursor + 0.04) continue;
+                    if (ac.start >= be - 0.04) break;
+                    if (ac.start > cursor + 0.08) {
+                      filledGaps.push({ start: Number(cursor.toFixed(2)), end: Number(Math.min(be, ac.start).toFixed(2)), speed: 1, volume: 1 });
+                    }
+                    cursor = Math.max(cursor, ac.end);
+                  }
+                  if (be > cursor + 0.08) {
+                    filledGaps.push({ start: Number(cursor.toFixed(2)), end: Number(be.toFixed(2)), speed: 1, volume: 1 });
+                  }
+                });
+                if (filledGaps.length) {
+                  state.arollClips = [...state.arollClips, ...filledGaps].sort((a, b) => a.start - b.start);
+                }
               }
               if (data.arollFraming && typeof data.arollFraming === "object" && state.arollClips.length) {
                 const af = data.arollFraming;
@@ -5098,14 +5121,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     const alreadySel = state.selectedCue && state.selectedCue.kind === kind && state.selectedCue.idx === idx;
                     if (!alreadySel) window._selectedSubTarget = null;
                     state.selectedCue = { kind, idx };
-                    const outsideClip = isPoint ? (Math.abs(curT - s) > 0.15) : (curT < s - 0.02 || curT > e + 0.02);
-                    if (outsideClip) {
-                      curT = isPoint ? s : Math.min(e - 0.02, s + Math.min(0.05, Math.max(0, (e - s) * 0.1)));
-                      curT = Math.max(0, Math.min(state.duration || e, curT));
-                      if (mainVideo) mainVideo.currentTime = curT;
-                      if (timeLabel) timeLabel.textContent = `${fmt(curT)} / ${fmt(state.duration || 0)}`;
-                      updateTimelinePlayhead(curT);
-                    }
+                    // Keep playhead at user's current position when selecting/editing a clip
                     if (editSelCueBtn) editSelCueBtn.disabled = false;
                     if (tlDelBtn) tlDelBtn.disabled = false;
                     renderTimeline();
@@ -6685,17 +6701,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const list = Array.isArray(item.highlights) ? item.highlights : [];
               if (!list.length) return null;
               const selEl = $("edHlIdx");
-              const rawV = selEl ? parseInt(selEl.value, 10) : 0;
+              const rawV = typeof item._selHlIdx === "number" ? item._selHlIdx : (selEl ? parseInt(selEl.value, 10) : 0);
               const ci = Math.max(0, Math.min(list.length - 1, Number.isFinite(rawV) ? rawV : 0));
+              item._selHlIdx = ci;
               return list[ci] || null;
             };
-            const ensureHlVisible = (h) => {
+            const ensureHlVisible = (h, forceCenter = false) => {
               if (!h) return;
               const hs = Number(h.start || 0), he = Number(h.end || hs + 0.5);
               const ct = Number(mainVideo.currentTime || 0);
-              if (ct < hs || ct > he) {
-                const jt = Math.min(he - 0.02, hs + Math.min(0.25, Math.max(0.05, (he - hs) * 0.35)));
-                if (typeof seekPlayheadTo === "function") seekPlayheadTo(jt, false);
+              if (forceCenter || ct < hs || ct > he) {
+                const jt = Math.max(0, Math.min(state.duration || he, (hs + he) * 0.5));
+                if (mainVideo) mainVideo.currentTime = jt;
+                if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(jt);
+                if (timeLabel) timeLabel.textContent = `${fmt(jt)} / ${fmt(state.duration || 0)}`;
+                if (typeof renderOverlayAt === "function") renderOverlayAt(jt);
               }
             };
             const syncHlUi = (preferActive = false) => {
@@ -6705,14 +6725,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (!list.length) { box.style.display = "none"; if ($("edHlEmpty")) $("edHlEmpty").style.display = "block"; return; }
               box.style.display = "block"; if ($("edHlEmpty")) $("edHlEmpty").style.display = "none";
               const sel = $("edHlIdx");
-              let curI = Math.max(0, Math.min(list.length - 1, parseInt(sel && sel.value, 10) || 0));
-              if (preferActive) {
+              let curI = typeof item._selHlIdx === "number"
+                ? Math.max(0, Math.min(list.length - 1, item._selHlIdx))
+                : Math.max(0, Math.min(list.length - 1, parseInt(sel && sel.value, 10) || 0));
+              if (preferActive && typeof item._selHlIdx !== "number") {
                 const ct = Number(mainVideo.currentTime || 0);
                 const actIdx = list.findIndex((hl) => hl && ct >= Number(hl.start || 0) && ct <= Number(hl.end || 0));
                 if (actIdx >= 0) curI = actIdx;
               }
+              item._selHlIdx = curI;
               if (sel) {
-                sel.innerHTML = list.map((h, hi) => `<option value="${hi}" ${hi===curI?"selected":""}>#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+                const nextHtml = list.map((h, hi) => `<option value="${hi}" ${hi===curI?"selected":""}>#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
+                if (sel.innerHTML !== nextHtml) sel.innerHTML = nextHtml;
                 sel.value = String(curI);
               }
               const h = list[curI];
@@ -6752,10 +6776,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (po) { po.style.display = "block"; po.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
             };
             syncHlUi(true);
-            if ($("edHlIdx")) $("edHlIdx").onchange = () => {
+            if ($("edHlIdx")) $("edHlIdx").onchange = (e) => {
+              const nextIdx = parseInt(e.target.value, 10);
+              item._selHlIdx = Number.isFinite(nextIdx) ? nextIdx : 0;
               syncHlUi(false);
               const h = curHl();
-              if (h) ensureHlVisible(h);
+              if (h) ensureHlVisible(h, true);
             };
             if ($("edHlEmptyAddBtn")) $("edHlEmptyAddBtn").onclick = () => { if ($("edHlAddBtn")) $("edHlAddBtn").click(); };
             if ($("edHlAddBtn")) $("edHlAddBtn").onclick = () => {
@@ -6763,34 +6789,36 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (!Array.isArray(item.highlights)) item.highlights = [];
               const curT = Math.max(Number(item.start || 0), Math.min(Number(item.end || 0) - 0.3, mainVideo.currentTime || Number(item.start || 0)));
               item.highlights.push({ word: "Item " + (item.highlights.length + 1), start: curT, end: Math.min(Number(item.end || curT + 1.5), curT + 1.5), x: 0.25, y: 0.25, w: 0.25, h: 0.25, style: "spotlight", dim: 0.55, borderWidth: 3, color: "#fde047" });
+              item._selHlIdx = item.highlights.length - 1;
               if ($("edHlIdx")) {
                 $("edHlIdx").innerHTML = item.highlights.map((h, hi) => `<option value="${hi}">#${hi+1} ${escapeHtml(h.word || "Item")}</option>`).join("");
-                $("edHlIdx").value = String(item.highlights.length - 1);
+                $("edHlIdx").value = String(item._selHlIdx);
               }
               syncHlUi(false);
-              ensureHlVisible(curHl());
+              ensureHlVisible(curHl(), true);
               renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edHlDelBtn")) $("edHlDelBtn").onclick = () => {
               if (!Array.isArray(item.highlights) || !item.highlights.length) return;
               pushHistory();
-              const ci = Math.max(0, parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0);
+              const ci = Math.max(0, typeof item._selHlIdx === "number" ? item._selHlIdx : (parseInt($("edHlIdx") && $("edHlIdx").value, 10) || 0));
               item.highlights.splice(ci, 1);
-              if ($("edHlIdx")) $("edHlIdx").value = "0";
+              item._selHlIdx = Math.max(0, Math.min(item.highlights.length - 1, ci));
+              if ($("edHlIdx")) $("edHlIdx").value = String(item._selHlIdx);
               syncHlUi(true); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edHlClrBtn")) $("edHlClrBtn").onclick = () => {
               if (!Array.isArray(item.highlights) || !item.highlights.length) return;
-              pushHistory(); item.highlights = []; syncHlUi(false); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+              pushHistory(); item.highlights = []; delete item._selHlIdx; syncHlUi(false); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
-            if ($("edHlStyle")) $("edHlStyle").onchange = (e) => { const h = curHl(); if (!h) return; h.style = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlDim")) $("edHlDim").oninput = (e) => { const h = curHl(); if (!h) return; h.dim = (parseFloat(e.target.value) || 0) / 100; if ($("edHlDimLbl")) $("edHlDimLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlX")) $("edHlX").oninput = (e) => { const h = curHl(); if (!h) return; h.x = (parseFloat(e.target.value) || 0) / 100; if ($("edHlXLbl")) $("edHlXLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlY")) $("edHlY").oninput = (e) => { const h = curHl(); if (!h) return; h.y = (parseFloat(e.target.value) || 0) / 100; if ($("edHlYLbl")) $("edHlYLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlW")) $("edHlW").oninput = (e) => { const h = curHl(); if (!h) return; h.w = (parseFloat(e.target.value) || 10) / 100; if ($("edHlWLbl")) $("edHlWLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlH")) $("edHlH").oninput = (e) => { const h = curHl(); if (!h) return; h.h = (parseFloat(e.target.value) || 10) / 100; if ($("edHlHLbl")) $("edHlHLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlBw")) $("edHlBw").oninput = (e) => { const h = curHl(); if (!h) return; h.borderWidth = parseFloat(e.target.value) || 0; if ($("edHlBwLbl")) $("edHlBwLbl").textContent = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edHlClr")) $("edHlClr").oninput = (e) => { const h = curHl(); if (!h) return; h.color = e.target.value; ensureHlVisible(h); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlStyle")) $("edHlStyle").onchange = (e) => { const h = curHl(); if (!h) return; h.style = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlDim")) $("edHlDim").oninput = (e) => { const h = curHl(); if (!h) return; h.dim = (parseFloat(e.target.value) || 0) / 100; if ($("edHlDimLbl")) $("edHlDimLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlX")) $("edHlX").oninput = (e) => { const h = curHl(); if (!h) return; h.x = (parseFloat(e.target.value) || 0) / 100; if ($("edHlXLbl")) $("edHlXLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlY")) $("edHlY").oninput = (e) => { const h = curHl(); if (!h) return; h.y = (parseFloat(e.target.value) || 0) / 100; if ($("edHlYLbl")) $("edHlYLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlW")) $("edHlW").oninput = (e) => { const h = curHl(); if (!h) return; h.w = (parseFloat(e.target.value) || 10) / 100; if ($("edHlWLbl")) $("edHlWLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlH")) $("edHlH").oninput = (e) => { const h = curHl(); if (!h) return; h.h = (parseFloat(e.target.value) || 10) / 100; if ($("edHlHLbl")) $("edHlHLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlBw")) $("edHlBw").oninput = (e) => { const h = curHl(); if (!h) return; h.borderWidth = parseFloat(e.target.value) || 0; if ($("edHlBwLbl")) $("edHlBwLbl").textContent = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edHlClr")) $("edHlClr").oninput = (e) => { const h = curHl(); if (!h) return; h.color = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
           } else if (kind === "music") {
             const mVol = item.volume != null ? Number(item.volume) : (Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
             const mOff = Number(item.offset != null ? item.offset : (state.musicOffset || 0));
@@ -6858,6 +6886,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const dy = (p === "top" || p === "top-left" || p === "top-right") ? 0.18 : (p === "bottom" || p === "bottom-left" || p === "bottom-right") ? 0.75 : 0.5;
             return [dx, dy];
           };
+          const getCurrentPosPct = () => {
+            const rb = window._renderedBoxes && window._renderedBoxes[`${kind}_${idx}`];
+            const vbox = typeof getPreviewVideoBox === "function" ? getPreviewVideoBox() : null;
+            if (rb && vbox && vbox.w > 1 && vbox.h > 1) {
+              return [
+                Math.max(-0.5, Math.min(1.5, (rb.x + rb.w * 0.5 - vbox.x) / vbox.w)),
+                Math.max(-0.5, Math.min(1.5, (rb.y + rb.h * 0.5 - vbox.y) / vbox.h))
+              ];
+            }
+            return defPosPct(item.position);
+          };
           const isIconSub = () => kind === "popup" && window._selectedSubTarget === "icon" && item.socialPlatform;
           const syncCuePosSliders = () => {
             if (isIconSub()) {
@@ -6869,7 +6908,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if ($("edPosYLbl")) $("edPosYLbl").textContent = String(iy);
               return;
             }
-            const [dx, dy] = defPosPct(item.position);
+            const [dx, dy] = getCurrentPosPct();
             const xp = Math.round((typeof item.xPct === "number" ? item.xPct : dx) * 100);
             const yp = Math.round((typeof item.yPct === "number" ? item.yPct : dy) * 100);
             if ($("edPosX")) $("edPosX").value = String(xp);
@@ -6877,6 +6916,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edPosXLbl")) $("edPosXLbl").textContent = String(xp);
             if ($("edPosYLbl")) $("edPosYLbl").textContent = String(yp);
           };
+          if ($("edPosX") || $("edPosY")) syncCuePosSliders();
           if ($("edPosX")) $("edPosX").oninput = (e) => { if (kind === "broll") item.manualPipPos = true;
             if (isIconSub()) {
               item.iconOffX = parseFloat(e.target.value) || 0;
@@ -6884,6 +6924,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               refreshAll();
               return;
             }
+            if (typeof item.yPct !== "number") item.yPct = getCurrentPosPct()[1];
             item.xPct = (parseFloat(e.target.value) || 0) / 100;
             if ($("edPosXLbl")) $("edPosXLbl").textContent = e.target.value;
             flashCenterGuide(item, 900);
@@ -6896,6 +6937,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               refreshAll();
               return;
             }
+            if (typeof item.xPct !== "number") item.xPct = getCurrentPosPct()[0];
             item.yPct = (parseFloat(e.target.value) || 0) / 100;
             if ($("edPosYLbl")) $("edPosYLbl").textContent = e.target.value;
             flashCenterGuide(item, 900);
@@ -6910,7 +6952,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               refreshAll();
               return;
             }
-            const [dpx, dpy] = defPosPct(item.position);
+            const [dpx, dpy] = getCurrentPosPct();
             if (typeof item.xPct !== "number") item.xPct = dpx;
             if (typeof item.yPct !== "number") item.yPct = dpy;
             if (kind === "broll") item.manualPipPos = true;
@@ -7440,8 +7482,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const origIconY = Number(targetCue.iconOffY || 0);
           const arInPip = targetKind === "aroll" && (targetCue.layout === "pip" || targetCue.layout === "pip-circle" || state.brollCues.some((bc) => t >= bc.start && t <= bc.end && resolveMediaForCue(bc) && ((bc.layout === "pip" || bc.layout === "pip-circle") || ((bc.layout || "fullscreen") === "fullscreen" && bc.mediaType !== "png"))));
           const defPipY = box.w >= box.h ? 0.80 : 0.18;
-          const origXPct = arInPip ? (typeof targetCue.pipX === "number" ? targetCue.pipX : 0.82) : (typeof targetCue.xPct === "number" ? targetCue.xPct : 0.5);
-          const origYPct = arInPip ? (typeof targetCue.pipY === "number" ? targetCue.pipY : defPipY) : (typeof targetCue.yPct === "number" ? targetCue.yPct : 0.5);
+          const dragRb = window._renderedBoxes && window._renderedBoxes[`${targetKind}_${state.selectedCue.idx}`];
+          const dragRbX = (dragRb && box.w > 1) ? ((dragRb.x + dragRb.w * 0.5 - box.x) / box.w) : 0.5;
+          const dragRbY = (dragRb && box.h > 1) ? ((dragRb.y + dragRb.h * 0.5 - box.y) / box.h) : 0.5;
+          const origXPct = arInPip ? (typeof targetCue.pipX === "number" ? targetCue.pipX : 0.82) : (typeof targetCue.xPct === "number" ? targetCue.xPct : dragRbX);
+          const origYPct = arInPip ? (typeof targetCue.pipY === "number" ? targetCue.pipY : defPipY) : (typeof targetCue.yPct === "number" ? targetCue.yPct : dragRbY);
           const isSplitBroll = targetKind === "broll" && (targetCue.layout === "split-top" || targetCue.layout === "split-bottom" || targetCue.layout === "split-left" || targetCue.layout === "split-right" || targetCue.layout === "fullscreen");
           let moved = false;
           const onMove = (mv) => {
@@ -8198,7 +8243,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             const useCardMask = (!fileObj.hasAlpha && (!bCue.mask || bCue.mask === "none")) ? "rounded" : bCue.mask;
             if (window._renderedBoxes && bCue._idx != null) window._renderedBoxes["broll_" + bCue._idx] = { x: dx, y: dy, w: dw, h: dh, isCircle: useCardMask === "circle" };
-            drawFeatheredMaskWrap(ctx2d, useCardMask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, dx, dy, dw, dh));
+            drawFeatheredMaskWrap(ctx2d, useCardMask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => {
+              if (useCardMask === "circle") {
+                const cZoom = 1.12;
+                const scSide = Math.min(iw, ih) / cZoom;
+                const csx = (iw - scSide) * 0.5, csy = (ih - scSide) * 0.5;
+                c2.drawImage(el, csx, csy, scSide, scSide, dx, dy, dw, dh);
+              } else {
+                c2.drawImage(el, dx, dy, dw, dh);
+              }
+            });
             const ovBdrW = bCue.pipBorderWidth != null ? Number(bCue.pipBorderWidth) : (isStackGroup ? 2 : 0);
             if (ovBdrW > 0 && (useCardMask === "circle" || useCardMask === "rounded")) {
               ctx2d.save();
@@ -8807,11 +8861,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const subSize = Math.max(10, Math.round(pSize * 0.68));
           const maxTextW = vw * (iconKind ? (isVert ? 0.76 : 0.82) : (isVert ? 0.86 : 0.92));
 
-          const stripMarkers = (s) => String(s || "").replace(/==([^=]+)==/g, "$1").replace(/\*([^*]+)\*/g, "$1");
+          const stripMarkers = (s) => String(s || "").replace(/==([^=]+)==/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/\*|==/g, "");
+          const expandMarkersPerWord = (s) => String(s || "")
+            .replace(/==([^=]+)==/g, (_, inner) => inner.trim().split(/\s+/).map((w) => `==${w}==`).join(" "))
+            .replace(/\*([^*]+)\*/g, (_, inner) => inner.trim().split(/\s+/).map((w) => `*${w}*`).join(" "));
           const wrapText = (txt, fontStr) => {
             if (!txt) return [];
             ctx2d.font = fontStr;
-            const words = String(txt).trim().split(/\s+/);
+            const norm = expandMarkersPerWord(txt);
+            const words = norm.trim().split(/\s+/);
             const out = [];
             let cur = "";
             for (const wd of words) {
@@ -8835,7 +8893,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const chars = Math.max(1, Math.floor(titleStr.length * Math.min(1, elapsed / 0.45)));
             titleStr = titleStr.slice(0, chars);
           } else if (animType === "word-pop") {
-            const wds = titleStr.trim().split(/\s+/);
+            const wds = expandMarkersPerWord(titleStr).trim().split(/\s+/);
             const showCnt = Math.max(1, Math.ceil(wds.length * Math.min(1, elapsed / 0.45)));
             titleStr = wds.slice(0, showCnt).join(" ");
           }
@@ -9207,33 +9265,40 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
           }
           const drawRichLine = (line, yc, fStr, fSize, baseClr, isTitle = false) => {
-            const toks = getLineTokens(line, isTitle);
-            const widths = toks.map((tk) => {
+            const toks = getLineTokens(line, isTitle).map((tk) => ({ ...tk, text: String(tk.text || "").replace(/\*|==/g, "") }));
+            const meta = toks.map((tk) => {
               const isHl = tk.mode === "mark" || tk.mode === "color";
+              const tkSize = (isTitle && isHl) ? hlPSize : fSize;
               ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
-              return ctx2d.measureText(tk.text).width;
+              const tw = ctx2d.measureText(tk.text).width;
+              const isMarkerPill = isTitle && isHl && styleType === "marker" && tk.text.trim().length > 0;
+              const padX = isMarkerPill ? Math.max(6, Math.round(tkSize * 0.18)) : 0;
+              const gapX = isMarkerPill ? Math.max(4, Math.round(tkSize * 0.12)) : 0;
+              return { tw, isMarkerPill, padX, gapX, slotW: tw + padX * 2 + gapX * 2 };
             });
-            const totalW = widths.reduce((a, b) => a + b, 0);
+            const totalW = meta.reduce((a, m) => a + m.slotW, 0);
             let xCur = alignMode === "left" ? innerLeft : alignMode === "right" ? (innerRight - totalW) : (textCx - totalW * 0.5);
             ctx2d.textAlign = "left";
             toks.forEach((tk, ti) => {
               const isHl = tk.mode === "mark" || tk.mode === "color";
               const tkSize = (isTitle && isHl) ? hlPSize : fSize;
               ctx2d.font = (isTitle && isHl) ? hlTitleFont : fStr;
-              const tw = widths[ti];
-              if (isTitle && isHl && styleType === "marker" && tk.text.trim()) {
+              const { tw, isMarkerPill, padX, gapX, slotW } = meta[ti];
+              const textX = xCur + gapX + padX;
+              const textY = isMarkerPill ? (yc + tkSize * 0.05) : yc;
+              if (isMarkerPill) {
                 ctx2d.save();
                 ctx2d.fillStyle = hlClr;
-                const padX = 5, mh = tkSize * 1.12;
+                const boxX = xCur + gapX, boxW = tw + padX * 2, mh = tkSize * 1.16;
                 if (typeof ctx2d.roundRect === "function") {
-                  ctx2d.beginPath(); ctx2d.roundRect(xCur - padX, yc - mh * 0.5, tw + padX * 2, mh, 7); ctx2d.fill();
+                  ctx2d.beginPath(); ctx2d.roundRect(boxX, yc - mh * 0.5, boxW, mh, 7); ctx2d.fill();
                   ctx2d.clip();
                   const mSheen = ctx2d.createLinearGradient(0, yc - mh * 0.5, 0, yc);
                   mSheen.addColorStop(0, "rgba(255,255,255,0.42)");
                   mSheen.addColorStop(1, "rgba(255,255,255,0)");
                   ctx2d.fillStyle = mSheen;
-                  ctx2d.fillRect(xCur - padX, yc - mh * 0.5, tw + padX * 2, mh * 0.5);
-                } else ctx2d.fillRect(xCur - padX, yc - mh * 0.5, tw + padX * 2, mh);
+                  ctx2d.fillRect(boxX, yc - mh * 0.5, boxW, mh * 0.5);
+                } else ctx2d.fillRect(boxX, yc - mh * 0.5, boxW, mh);
                 ctx2d.restore();
               }
               ctx2d.save();
@@ -9244,38 +9309,38 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               } else if (isTitle && styleType === "shadow-3d") {
                 ctx2d.fillStyle = "#000000";
                 ctx2d.shadowBlur = 0;
-                ctx2d.fillText(tk.text, xCur + 3, yc + 3);
+                ctx2d.fillText(tk.text, textX + 3, textY + 3);
               }
               if (isTitle && !isHl && styleType === "outline-mix") {
                 ctx2d.lineWidth = Math.max(1.5, tkSize * 0.08);
                 ctx2d.strokeStyle = baseClr;
-                ctx2d.strokeText(tk.text, xCur, yc);
+                ctx2d.strokeText(tk.text, textX, textY);
               } else {
-                if (useStroke && !(isTitle && isHl && styleType === "marker")) {
+                if (useStroke && !isMarkerPill) {
                   const prevShB = ctx2d.shadowBlur;
                   ctx2d.shadowBlur = 0;
-                  ctx2d.strokeText(tk.text, xCur, yc);
+                  ctx2d.strokeText(tk.text, textX, textY);
                   ctx2d.shadowBlur = prevShB;
                 }
                 if (isTitle && isHl && styleType === "gradient") {
-                  const gr = ctx2d.createLinearGradient(xCur, yc - tkSize * 0.5, xCur, yc + tkSize * 0.5);
+                  const gr = ctx2d.createLinearGradient(textX, textY - tkSize * 0.5, textX, textY + tkSize * 0.5);
                   gr.addColorStop(0, "#ffffff");
                   gr.addColorStop(0.55, hlClr);
                   gr.addColorStop(1, accentClr);
                   ctx2d.fillStyle = gr;
-                } else if (isTitle && isHl && styleType === "marker") {
+                } else if (isMarkerPill) {
                   ctx2d.fillStyle = "#0b0c10";
                 } else {
                   ctx2d.fillStyle = isHl ? hlClr : baseClr;
                 }
-                ctx2d.fillText(tk.text, xCur, yc);
+                ctx2d.fillText(tk.text, textX, textY);
               }
               if (isTitle && isHl && styleType === "underline-fx" && tk.text.trim()) {
                 ctx2d.fillStyle = hlClr;
-                ctx2d.fillRect(xCur, yc + tkSize * 0.52, tw, Math.max(3, tkSize * 0.1));
+                ctx2d.fillRect(textX, textY + tkSize * 0.52, tw, Math.max(3, tkSize * 0.1));
               }
               ctx2d.restore();
-              xCur += tw;
+              xCur += slotW;
             });
           };
 
