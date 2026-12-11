@@ -171,6 +171,102 @@ public class GpuExportPlugin extends Plugin {
         "  gl_FragColor = vec4(c.rgb, c.a * uAlpha);\n" +
         "}";
 
+    private static final String VS_GL_TRANS =
+        "attribute vec2 aPos;\n" +
+        "attribute vec2 aTex;\n" +
+        "varying vec2 vTex;\n" +
+        "void main() {\n" +
+        "  gl_Position = vec4(aPos, 0.0, 1.0);\n" +
+        "  vTex = aTex;\n" +
+        "}";
+
+    private static final String FS_GL_TRANS =
+        "precision mediump float;\n" +
+        "varying vec2 vTex;\n" +
+        "uniform sampler2D uTexA;\n" +
+        "uniform sampler2D uTexB;\n" +
+        "uniform float uProg;\n" +
+        "uniform float uDir;\n" +
+        "uniform int uMode;\n" +
+        "vec4 getA(vec2 uv) {\n" +
+        "  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);\n" +
+        "  return texture2D(uTexA, uv);\n" +
+        "}\n" +
+        "vec4 getB(vec2 uv) {\n" +
+        "  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);\n" +
+        "  return texture2D(uTexB, uv);\n" +
+        "}\n" +
+        "vec2 zoomUv(vec2 uv, float sc) { return (uv - 0.5) / max(0.01, sc) + 0.5; }\n" +
+        "vec2 rotZoomUv(vec2 uv, float sc, float ang) {\n" +
+        "  vec2 d = uv - 0.5; float cs = cos(ang); float sn = sin(ang);\n" +
+        "  return vec2(d.x * cs - d.y * sn, d.x * sn + d.y * cs) / max(0.01, sc) + 0.5;\n" +
+        "}\n" +
+        "void main() {\n" +
+        "  float p = clamp(uProg, 0.0, 1.0);\n" +
+        "  vec4 col = vec4(0.0, 0.0, 0.0, 1.0);\n" +
+        "  if (uMode == 1) {\n" +
+        "    col = (vTex.x + p < 1.0) ? getA(vTex + vec2(p, 0.0)) : getB(vTex - vec2(1.0 - p, 0.0));\n" +
+        "  } else if (uMode == 2) {\n" +
+        "    float b = sin(p * 3.14159) * 0.016;\n" +
+        "    vec4 acc = vec4(0.0);\n" +
+        "    for (int i = -2; i <= 2; i++) {\n" +
+        "      float ox = float(i) * b;\n" +
+        "      vec2 uv = vTex + vec2(ox, 0.0);\n" +
+        "      acc += (uv.x + p < 1.0) ? getA(uv + vec2(p, 0.0)) : getB(uv - vec2(1.0 - p, 0.0));\n" +
+        "    }\n" +
+        "    col = acc * 0.2;\n" +
+        "  } else if (uMode == 3) {\n" +
+        "    col = (vTex.x - p > 0.0) ? getA(vTex - vec2(p, 0.0)) : getB(vTex + vec2(1.0 - p, 0.0));\n" +
+        "  } else if (uMode == 4) {\n" +
+        "    col = (vTex.y - p > 0.0) ? getA(vTex - vec2(0.0, p)) : getB(vTex + vec2(0.0, 1.0 - p));\n" +
+        "  } else if (uMode == 5) {\n" +
+        "    col = (vTex.y + p < 1.0) ? getA(vTex + vec2(0.0, p)) : getB(vTex - vec2(0.0, 1.0 - p));\n" +
+        "  } else if (uMode == 6) {\n" +
+        "    col = mix(getA(zoomUv(vTex, 1.0 + 0.16 * p)), getB(zoomUv(vTex, 0.84 + 0.16 * p)), p);\n" +
+        "  } else if (uMode == 7) {\n" +
+        "    col = mix(getA(zoomUv(vTex, 1.0 + 0.16 * p)), getB(rotZoomUv(vTex, 0.84 + 0.16 * p, (1.0 - p) * 0.22 * uDir)), p);\n" +
+        "  } else if (uMode == 8) {\n" +
+        "    float dist = length(vTex - 0.5) / 0.72;\n" +
+        "    float m = 1.0 - smoothstep(p - 0.025, p + 0.025, dist);\n" +
+        "    col = mix(getA(vTex), getB(vTex), m);\n" +
+        "  } else if (uMode == 9) {\n" +
+        "    float m = 1.0 - smoothstep(p * 0.5 - 0.015, p * 0.5 + 0.015, abs(vTex.x - 0.5));\n" +
+        "    col = mix(getA(vTex), getB(vTex), m);\n" +
+        "  } else if (uMode == 10) {\n" +
+        "    float m = 1.0 - smoothstep(p - 0.02, p + 0.02, 1.0 - vTex.y);\n" +
+        "    col = mix(getA(vTex), getB(vTex), m);\n" +
+        "  } else if (uMode == 11) {\n" +
+        "    float m = 1.0 - smoothstep(p - 0.02, p + 0.02, vTex.x);\n" +
+        "    col = mix(getA(vTex), getB(vTex), m);\n" +
+        "  } else if (uMode == 12) {\n" +
+        "    float d = (vTex.x + (1.0 - vTex.y) * 0.14) / 1.14;\n" +
+        "    float m = 1.0 - smoothstep(p - 0.015, p + 0.015, d);\n" +
+        "    col = mix(getA(vTex), getB(vTex), m);\n" +
+        "  } else if (uMode == 13) {\n" +
+        "    float amt = sin(p * 3.14159) * 0.026;\n" +
+        "    float sl = step(0.5, fract(sin(floor(vTex.y * 18.0) * 12.9898 + p * 40.0) * 43758.5453)) * 2.0 - 1.0;\n" +
+        "    vec2 gUv = vTex + vec2(sl * amt, 0.0);\n" +
+        "    vec4 cA = vec4(getA(gUv + vec2(amt, 0.0)).r, getA(gUv).g, getA(gUv - vec2(amt, 0.0)).b, 1.0);\n" +
+        "    vec4 cB = vec4(getB(gUv - vec2(amt, 0.0)).r, getB(gUv).g, getB(gUv + vec2(amt, 0.0)).b, 1.0);\n" +
+        "    col = mix(cA, cB, p);\n" +
+        "  } else if (uMode == 14) {\n" +
+        "    float bA = p * 0.007; float bB = (1.0 - p) * 0.009;\n" +
+        "    vec4 cA = (getA(vTex) + getA(vTex + vec2(bA, 0.0)) + getA(vTex - vec2(bA, 0.0)) + getA(vTex + vec2(0.0, bA)) + getA(vTex - vec2(0.0, bA))) * 0.2;\n" +
+        "    vec4 cB = (getB(vTex) + getB(vTex + vec2(bB, 0.0)) + getB(vTex - vec2(bB, 0.0)) + getB(vTex + vec2(0.0, bB)) + getB(vTex - vec2(0.0, bB))) * 0.2;\n" +
+        "    col = mix(cA, cB, p);\n" +
+        "  } else if (uMode == 15) {\n" +
+        "    float pk = sin(p * 3.14159) * 0.58;\n" +
+        "    col = mix(getA(vTex), getB(vTex), p) + vec4(pk, pk * 0.90, pk * 0.75, 0.0);\n" +
+        "  } else if (uMode == 16) {\n" +
+        "    vec4 cA = getA(vTex); float lm = dot(cA.rgb, vec3(0.299, 0.587, 0.114));\n" +
+        "    cA.rgb = mix(cA.rgb, vec3(lm), min(1.0, p * 1.4));\n" +
+        "    col = mix(cA, getB(vTex), p);\n" +
+        "  } else {\n" +
+        "    col = mix(getA(vTex), getB(vTex), p);\n" +
+        "  }\n" +
+        "  gl_FragColor = vec4(clamp(col.rgb, 0.0, 1.0), 1.0);\n" +
+        "}";
+
     private static final String VS_IMG =
         "attribute vec2 aPos;\n" +
         "attribute vec2 aTex;\n" +
@@ -470,6 +566,7 @@ public class GpuExportPlugin extends Plugin {
                 int prog2d = buildProgram(VS_2D, FS_2D);
                 int progImg = buildProgram(VS_IMG, FS_IMG);
                 int progTrans = buildProgram(VS_TRANS, FS_TRANS);
+                int progGlTrans = buildProgram(VS_GL_TRANS, FS_GL_TRANS);
                 GLES20.glGenFramebuffers(2, fboIds, 0);
                 GLES20.glGenTextures(2, fboTexIds, 0);
                 for (int fi = 0; fi < 2; fi++) {
@@ -816,7 +913,7 @@ public class GpuExportPlugin extends Plugin {
                         float uRaw = (activeBr != null) ? brVidRawU : brImgRawU;
                         String uTr = (activeBr != null) ? brVidTransName : brImgTransName;
                         float steadyBrAlpha = (activeBr != null) ? (float) activeBr.opacity : (float) activeBrImg.opacity;
-                        boolean isBlendTr = "fade".equals(uTr) || "dissolve".equals(uTr) || "zoom".equals(uTr) || "zoom-in".equals(uTr) || "flash".equals(uTr) || "blur-in".equals(uTr);
+                        boolean isBlendTr = "fade".equals(uTr) || "dissolve".equals(uTr) || "zoom".equals(uTr) || "zoom-in".equals(uTr) || "spin-zoom".equals(uTr) || "flash".equals(uTr) || "light-leak".equals(uTr) || "blur-in".equals(uTr) || "glitch".equals(uTr) || "bw-fade".equals(uTr);
                         boolean isPipLay = "fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay);
                         boolean seqPipHandoff = isBlendTr && isPipLay;
 
@@ -942,22 +1039,14 @@ public class GpuExportPlugin extends Plugin {
                         int texA = isEntering ? fboTexIds[0] : fboTexIds[1];
                         int texB = isEntering ? fboTexIds[1] : fboTexIds[0];
                         float multU = "whip-pan".equals(uTr) ? 2.3f : 2.0f;
+                        int glMode = mapGlTransMode(uTr);
+                        float uDir = isEntering ? 1f : -1f;
                         if (seqPipHandoff) {
                             float bgU = Math.max(0f, Math.min(1f, isEntering ? (uRaw / 0.72f) : ((uRaw - 0.28f) / 0.72f)));
                             float pipU = Math.max(0f, Math.min(1f, isEntering ? ((uRaw - 0.65f) / 0.35f) : (1f - uRaw / 0.35f)));
                             float bgEase = bgU * bgU * bgU * (bgU * (bgU * 6f - 15f) + 10f);
                             float pipEase = pipU * pipU * pipU * (pipU * (pipU * 6f - 15f) + 10f);
-                            boolean isZm = "zoom".equals(uTr) || "zoom-in".equals(uTr);
-                            if (isEntering) {
-                                float scA = isZm ? (1f + 0.10f * bgEase) : 1f;
-                                float scB = isZm ? (0.88f + 0.12f * bgEase) : 1f;
-                                drawTransQuad(progTrans, fb, fboTexIds[0], new float[]{-scA, -scA, scA, scA}, 1f);
-                                drawTransQuad(progTrans, fb, fboTexIds[1], new float[]{-scB, -scB, scB, scB}, bgEase);
-                            } else {
-                                float scB = isZm ? (1f + 0.12f * bgEase) : 1f;
-                                drawTransQuad(progTrans, fb, fboTexIds[0], new float[]{-1f, -1f, 1f, 1f}, 1f);
-                                drawTransQuad(progTrans, fb, fboTexIds[1], new float[]{-scB, -scB, scB, scB}, 1f - bgEase);
-                            }
+                            drawGlTransQuad(progGlTrans, fb, texA, texB, bgEase, uDir, glMode);
                             if (pipEase >= 0.02f) {
                                 double pipRefS = activeBr != null ? activeBr.start : (activeBrImg != null ? activeBrImg.start : -1);
                                 double pipRefE = activeBr != null ? activeBr.end : (activeBrImg != null ? activeBrImg.end : -1);
@@ -1020,26 +1109,8 @@ public class GpuExportPlugin extends Plugin {
                                 }
                                 drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, pipClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, pipEase);
                             }
-                        } else if ("slide".equals(uTr) || "whip-pan".equals(uTr)) {
-                            drawTransQuad(progTrans, fb, texA, new float[]{-1f - uEase * multU, -1f, 1f - uEase * multU, 1f}, 1f);
-                            drawTransQuad(progTrans, fb, texB, new float[]{-1f + (1f - uEase) * multU, -1f, 1f + (1f - uEase) * multU, 1f}, 1f);
-                        } else if ("slide-left".equals(uTr)) {
-                            drawTransQuad(progTrans, fb, texA, new float[]{-1f + uEase * 2f, -1f, 1f + uEase * 2f, 1f}, 1f);
-                            drawTransQuad(progTrans, fb, texB, new float[]{-1f - (1f - uEase) * 2f, -1f, 1f - (1f - uEase) * 2f, 1f}, 1f);
-                        } else if ("slide-up".equals(uTr)) {
-                            drawTransQuad(progTrans, fb, texA, new float[]{-1f, -1f + uEase * 2f, 1f, 1f + uEase * 2f}, 1f);
-                            drawTransQuad(progTrans, fb, texB, new float[]{-1f, -1f - (1f - uEase) * 2f, 1f, 1f - (1f - uEase) * 2f}, 1f);
-                        } else if ("slide-down".equals(uTr)) {
-                            drawTransQuad(progTrans, fb, texA, new float[]{-1f, -1f - uEase * 2f, 1f, 1f - uEase * 2f}, 1f);
-                            drawTransQuad(progTrans, fb, texB, new float[]{-1f, -1f + (1f - uEase) * 2f, 1f, 1f + (1f - uEase) * 2f}, 1f);
-                        } else if ("zoom".equals(uTr) || "zoom-in".equals(uTr)) {
-                            float scA = 1f + 0.14f * uEase;
-                            float scB = 0.86f + 0.14f * uEase;
-                            drawTransQuad(progTrans, fb, texA, new float[]{-scA, -scA, scA, scA}, 1f);
-                            drawTransQuad(progTrans, fb, texB, new float[]{-scB, -scB, scB, scB}, uEase);
                         } else {
-                            drawTransQuad(progTrans, fb, texA, new float[]{-1f, -1f, 1f, 1f}, 1f);
-                            drawTransQuad(progTrans, fb, texB, new float[]{-1f, -1f, 1f, 1f}, uEase);
+                            drawGlTransQuad(progGlTrans, fb, texA, texB, uEase, uDir, glMode);
                         }
                         if (activeOv != null && !loadedOvPath.isEmpty()) {
                             draw2dOverlay(prog2d, fb, ovTexId);
@@ -1491,6 +1562,54 @@ public class GpuExportPlugin extends Plugin {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
         GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTex"), 0);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+    }
+
+    private int mapGlTransMode(String tr) {
+        if (tr == null) return 0;
+        switch (tr) {
+            case "slide": return 1;
+            case "whip-pan": return 2;
+            case "slide-left": return 3;
+            case "slide-up": return 4;
+            case "slide-down": return 5;
+            case "zoom":
+            case "zoom-in": return 6;
+            case "spin-zoom": return 7;
+            case "iris-circle": return 8;
+            case "curtain": return 9;
+            case "paper-roll": return 10;
+            case "film-roll": return 11;
+            case "paper-cut": return 12;
+            case "glitch": return 13;
+            case "blur-in": return 14;
+            case "flash":
+            case "light-leak": return 15;
+            case "bw-fade": return 16;
+            default: return 0;
+        }
+    }
+
+    private void drawGlTransQuad(int prog, FloatBuffer fb, int texA, int texB, float progress, float dir, int mode) {
+        GLES20.glUseProgram(prog);
+        fb.position(0);
+        int aPos = GLES20.glGetAttribLocation(prog, "aPos");
+        int aTex = GLES20.glGetAttribLocation(prog, "aTex");
+        GLES20.glEnableVertexAttribArray(aPos);
+        GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, fb);
+        fb.position(2);
+        GLES20.glEnableVertexAttribArray(aTex);
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, fb);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texA);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTexA"), 0);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texB);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uTexB"), 1);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uProg"), progress);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uDir"), dir);
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uMode"), mode);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
     }
 
     private int buildProgram(String vsSrc, String fsSrc) {
