@@ -2445,6 +2445,7 @@ ${styleCnt > 1 ? `{
       "colorGrade": "${thGrade2}",
       "styleLock": { "font": "Playfair Display", "textColor": "#f8fafc", "bgColor": "#0f1016", "highlightColor": "#e5c17b", "shadowBlur": 10 },
       "musicMood": "minimal documentary underscore",
+      "musicTracks": [{ "name": "Minimal Documentary Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/minimal%20documentary/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.09 }],
       "musicVolume": 0.09,
       "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
       "broll": [],
@@ -2457,6 +2458,7 @@ ${styleCnt > 1 ? `{
       "colorGrade": "${thGrade3}",
       "styleLock": { "font": "Space Grotesk", "textColor": "#ffffff", "highlightColor": "#38bdf8", "shadowBlur": 8 },
       "musicMood": "chill lo-fi acoustic",
+      "musicTracks": [{ "name": "Chill Lo-Fi Acoustic", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/chill%20lofi%20acoustic/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.10 }],
       "musicVolume": 0.10,
       "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.08 }],
       "broll": [],
@@ -2856,8 +2858,12 @@ ${styleCnt > 1 ? `{
                   start: Number(mt.start || 0),
                   end: Number(mt.end || state.duration || 30),
                   offset: Number(mt.clipStart || 0),
+                  clipStart: mt.clipStart != null ? Number(mt.clipStart) : 0,
+                  clipEnd: mt.clipEnd != null ? Number(mt.clipEnd) : Number(mt.end || state.duration || 30),
                   volume: mt.volume != null ? Number(mt.volume) : 0.10,
-                  name: mt.name,
+                  trackName: mt.name,
+                  source: mt.source || "Pixabay Music / YouTube Audio Library",
+                  sourceUrl: mt.sourceUrl || "",
                   decodedAudio: dec || null,
                 });
               }
@@ -3145,6 +3151,38 @@ ${styleCnt > 1 ? `{
                 if (cg) { state.colorGrade = cg; if (colorGradeSelect) colorGradeSelect.value = cg; }
               }
               if (typeof data.musicVolume === "number") musicVolSlider.value = String(data.musicVolume);
+              const rawMTracks = (Array.isArray(data.musicTracks) && data.musicTracks.length)
+                ? data.musicTracks
+                : ((data.musicTrack || data.musicMood) ? [{
+                    name: data.musicTrack || data.musicMood || "Background Underscore",
+                    source: data.musicSource || "Pixabay Music / YouTube Audio Library",
+                    sourceUrl: data.musicSourceUrl || "",
+                    start: 0,
+                    end: Math.max(1, state.duration || 30),
+                    clipStart: Number(data.musicClipStart || 0),
+                    clipEnd: Number(data.musicClipEnd || state.duration || 30),
+                    volume: typeof data.musicVolume === "number" ? data.musicVolume : 0.10,
+                  }] : []);
+              if (rawMTracks.length && !isAppendPart) {
+                state.musicClips = rawMTracks.map((mt, mi) => {
+                  const st = Math.max(0, Number(mt.start || 0));
+                  const en = Math.max(st + 0.5, Number(mt.end || state.duration || (st + 10)));
+                  const cs = Math.max(0, Number(mt.clipStart != null ? mt.clipStart : (mt.offset || 0)));
+                  const ce = Math.max(cs + 0.5, Number(mt.clipEnd != null ? mt.clipEnd : (cs + (en - st))));
+                  return {
+                    start: Number(st.toFixed(2)),
+                    end: Number(en.toFixed(2)),
+                    offset: Number(cs.toFixed(2)),
+                    clipStart: Number(cs.toFixed(2)),
+                    clipEnd: Number(ce.toFixed(2)),
+                    trackName: String(mt.name || mt.trackName || data.musicMood || `Track #${mi + 1}`),
+                    source: String(mt.source || "Pixabay Music / YouTube Audio Library"),
+                    sourceUrl: String(mt.sourceUrl || ""),
+                    volume: Number.isFinite(Number(mt.volume)) ? Number(mt.volume) : (typeof data.musicVolume === "number" ? data.musicVolume : 0.10),
+                    decodedAudio: null,
+                  };
+                });
+              }
               bindKitAssetsForRecipe(data);
               if (!state.decodedMusic) autoAttachSavedMusicForRecipe(data);
               validateCues();
@@ -3160,7 +3198,7 @@ ${styleCnt > 1 ? `{
               } else {
                 showToast(`${isAppendPart ? "Merged Part " + partNum + ": " : "Applied "} ${newBrolls.length} Media, ${newPopups.length} Text, ${newSfx.length} SFX`);
               }
-              if (state.brollCues.some((b) => !resolveMediaForCue(b))) {
+              if (state.brollCues.some((b) => !resolveMediaForCue(b)) || (state.musicClips || []).some((m) => !m.decodedAudio && !state.decodedMusic)) {
                 setTimeout(() => openMaterialUploadCard(), 150);
               }
             };
@@ -3348,7 +3386,7 @@ ${styleCnt > 1 ? `{
           }
           merged.push(Number(dur.toFixed(2)));
           const prevClips = Array.isArray(state.arollClips) ? state.arollClips : [];
-          const copyKeys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "xPct", "yPct", "manualPos", "pipX", "pipY", "mask", "maskFeather", "cropT", "cropB", "cropL", "cropR"];
+          const copyKeys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "xPct", "yPct", "manualPos", "manualPip", "manualPipAt", "pipX", "pipY", "transition", "keyframes", "removed", "mask", "maskFeather", "cropT", "cropB", "cropL", "cropR"];
           const segs = [];
           for (let i = 0; i < merged.length - 1; i++) {
             if (merged[i + 1] > merged[i] + 0.1) {
@@ -6564,7 +6602,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   <span class="plan-badge ${hasAudio ? "confirmed" : "missing"}">${hasAudio ? "Uploaded ✓" : "Upload Needed"}</span>
                 </div>
                 <div class="row-title">🎵 ${escapeHtml(mc.trackName || state.musicName || `Background Track #${mi + 1}`)}</div>
-                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
+                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.sourceUrl ? ` · <a href="${escapeHtml(mc.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent-2);text-decoration:underline;">Free Link ↗</a>` : ""}${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
                 <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
                   <button class="btn mat-m-copy" type="button" style="height:26px;">Copy Name</button>
                   <button class="btn mat-m-play" type="button" style="height:26px;${hasAudio ? "" : "display:none;"}">▶ Preview</button>
@@ -6984,7 +7022,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <div class="cc-set-pane" id="arP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edArFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edArRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
                 <div class="cc-set-pane" id="arP_pos"><div style="display:flex;gap:6px;margin-bottom:6px;"><button class="btn btn-accent" id="arPosModeSplitBtn" type="button" style="flex:1;height:28px;font-size:11px;">Split / Full</button><button class="btn" id="arPosModePipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button></div><div class="form-field full" style="margin-bottom:4px;"><label>A-Roll Layout</label><select class="form-sel" id="edArLay"><option value="auto" ${!item.layout||item.layout==="auto"?"selected":""}>Auto (Follow B-Roll)</option><option value="fullscreen" ${item.layout==="fullscreen"?"selected":""}>Fullscreen</option><option value="pip" ${item.layout==="pip"?"selected":""}>PIP (Rect)</option><option value="pip-circle" ${item.layout==="pip-circle"?"selected":""}>PIP (Circle)</option><option value="overlay" ${item.layout==="overlay"?"selected":""}>Overlay (Floating / Pill)</option><option value="split-top" ${item.layout==="split-top"?"selected":""}>Split Top</option><option value="split-bottom" ${item.layout==="split-bottom"?"selected":""}>Split Bottom</option><option value="split-left" ${item.layout==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.layout==="split-right"?"selected":""}>Split Right</option></select></div><div id="arPipOpts" style="display:none;margin:4px 0 6px;padding:6px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);"><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;">Outer Box</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>PIP Box Size (<span id="edArPipSzLbl">${Number(item.pipBoxScale || 1).toFixed(2)}</span>x)</label><input id="edArPipSz" type="range" data-def="1" min="0.55" max="1.75" step="0.05" value="${Number(item.pipBoxScale || 1)}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Inner Camera (Face Crop)</div><div class="form-grid" style="margin-bottom:6px;"><div class="form-field full"><label>Inner Zoom (<span id="edArPipZmLbl">${Number(item.pipInnerZoom != null ? item.pipInnerZoom : defPipZm0).toFixed(2)}</span>x)</label><input id="edArPipZm" type="range" data-def="${defPipZm0}" min="1.0" max="2.5" step="0.05" value="${Number(item.pipInnerZoom != null ? item.pipInnerZoom : defPipZm0)}" /></div><div class="form-field"><label>Inner X (<span id="edArPipInXLbl">${Math.round((1-(typeof item.pipInnerX==="number"?item.pipInnerX:0.5))*100)}</span>%)</label><input id="edArPipInX" type="range" min="0" max="1" step="0.02" data-def="0.5" value="${Number((1-(typeof item.pipInnerX==="number"?item.pipInnerX:0.5)).toFixed(2))}" /></div><div class="form-field"><label>Inner Y (<span id="edArPipInYLbl">${Math.round((typeof item.pipInnerY==="number"?item.pipInnerY:defPipInY0)*100)}</span>%)</label><input id="edArPipInY" type="range" min="0" max="1" step="0.02" data-def="${defPipInY0}" value="${typeof item.pipInnerY==="number"?item.pipInnerY:defPipInY0}" /></div></div><div style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:4px;padding-top:5px;border-top:1px solid rgba(255,255,255,.07);">Border Style</div><div class="form-grid"><div class="form-field"><label>Border Color</label><input class="form-inp" id="edArPipClr" type="color" value="${item.pipBorderColor || state.pipBorderColor || "#ffffff"}" /></div><div class="form-field"><label>Border Size (<span id="edArPipWLbl">${Number(item.pipBorderWidth != null ? item.pipBorderWidth : (state.pipBorderWidth ?? 2.5))}</span>px)</label><input id="edArPipW" type="range" data-def="2.5" min="0" max="10" step="0.5" value="${Number(item.pipBorderWidth != null ? item.pipBorderWidth : (state.pipBorderWidth ?? 2.5))}" /></div></div></div><div class="form-grid"><div class="form-field full"><label>X Position (<span id="edArPosXLbl">${Math.round(initArX*100)}</span>%)</label><input id="edArPosX" type="range" min="-50" max="150" step="1" data-def="${Math.round((isArPipMode?defPipX0:0.5)*100)}" value="${Math.round(initArX*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edArPosYLbl">${Math.round((1-initArY)*100)}</span>%)</label><input id="edArPosY" type="range" min="-50" max="150" step="1" data-def="${Math.round((1-(isArPipMode?defPipY0:0.5))*100)}" value="${Math.round((1-initArY)*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edArMoveL" type="button">←</button><button class="pos-nudge-btn" id="edArMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edArMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edArMoveR" type="button">→</button><button class="pos-nudge-btn" id="edArMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
                 <div class="cc-set-pane" id="arP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
-                <div class="cc-set-pane" id="arP_clr"><div class="form-grid"><div class="form-field full"><label>Clip LUT</label><select class="form-sel" id="edArLut"><option value="">Use A-Roll Default</option><option value="none" ${item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edArBrLbl">${Number(item.clrBright ?? state.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edArBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? state.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edArCtLbl">${Number(item.clrContrast ?? state.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edArCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? state.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edArSatLbl">${Number(item.clrSat ?? state.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edArSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? state.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edArWrmLbl">${Number(item.clrWarm ?? state.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edArWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? state.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Vignette (<span id="edArVigLbl">${Number(state.vignette || 0).toFixed(2)}</span>)</label><input id="edArVig" type="range" data-def="0" min="0" max="0.7" step="0.05" value="${Number(state.vignette || 0)}" /></div><div class="form-field full"><label>Custom Color Presets <button class="btn" id="edArSaveGradeBtn" type="button" style="float:right;font-size:10px;padding:2px 8px;">💾 Save Preset</button></label><div class="cc-preset-row" id="edArGradePresets"></div></div><div class="form-field full"><button class="btn btn-accent" id="edArClrApplyTrackBtn" type="button" style="width:100%;">🎨 Apply Color Grade to All A-Roll Clips</button></div></div></div>
+                <div class="cc-set-pane" id="arP_clr"><div class="form-grid"><div class="form-field full"><label>Clip LUT</label><select class="form-sel" id="edArLut"><option value="">Use A-Roll Default</option><option value="none" ${item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edArBrLbl">${Number(item.clrBright ?? state.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edArBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? state.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edArCtLbl">${Number(item.clrContrast ?? state.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edArCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? state.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edArSatLbl">${Number(item.clrSat ?? state.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edArSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? state.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edArWrmLbl">${Number(item.clrWarm ?? state.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edArWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? state.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Vignette (<span id="edArVigLbl">${Number(state.vignette || 0).toFixed(2)}</span>)</label><input id="edArVig" type="range" data-def="0" min="0" max="0.7" step="0.05" value="${Number(state.vignette || 0)}" /></div><div class="form-field full"><label>Custom Color Presets</label><div style="display:flex;gap:6px;margin-bottom:6px;"><input class="form-inp" id="edArGradeName" type="text" placeholder="Preset name (e.g. Warm Studio)" style="flex:1;min-width:90px;height:26px;font-size:11px;" /><button class="btn btn-accent" id="edArSaveGradeBtn" type="button" style="height:26px;font-size:10.5px;padding:2px 9px;white-space:nowrap;">💾 Save Preset</button></div><div class="cc-preset-row" id="edArGradePresets"></div></div><div class="form-field full"><button class="btn btn-accent" id="edArClrApplyTrackBtn" type="button" style="width:100%;">🎨 Apply Color Grade to All A-Roll Clips</button></div></div></div>
               </div>
               <div class="cue-editor-row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
                 <button class="btn" id="edArMute" type="button">${aVol === 0 ? "🔊 Unmute" : "🔇 Mute"}</button>
@@ -7059,7 +7097,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               let ny = Math.max(-0.5, Math.min(1.5, baseY + dy));
               if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
               if (Math.abs(ny - 0.5) < 0.025) ny = 0.5;
-              if (isArPipMode) { item.pipX = nx; item.pipY = ny; } else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
+              if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); } else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
               syncArPosSliders();
               flashCenterGuide(item);
               refreshAll();
@@ -7118,8 +7156,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             };
             renderArGradePresets();
             if ($("edArSaveGradeBtn")) $("edArSaveGradeBtn").onclick = () => {
-              const nm = prompt("Color preset ka naam likho:", "My Grade " + (loadCustomColorGrades().length + 1));
-              if (!nm || !nm.trim()) return;
+              const rawNm = $("edArGradeName") ? $("edArGradeName").value.trim() : "";
+              const nm = rawNm || ("My Grade " + (loadCustomColorGrades().length + 1));
               const list = loadCustomColorGrades().filter((x) => x.name.toLowerCase() !== nm.trim().toLowerCase());
               list.unshift({
                 name: nm.trim(),
@@ -7130,8 +7168,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 clrWarm: Number(item.clrWarm ?? state.clrWarm ?? 0),
               });
               saveCustomColorGrades(list);
+              if ($("edArGradeName")) $("edArGradeName").value = "";
               renderArGradePresets();
-              showToast(`Preset "${nm.trim()}" saved ✓`);
+              showToast(`Preset "${nm}" saved ✓`);
             };
             if ($("edArClrApplyTrackBtn")) $("edArClrApplyTrackBtn").onclick = () => {
               pushHistory();
@@ -7381,7 +7420,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
                 <div class="cc-set-pane" id="brP_pos"><div style="display:flex;gap:6px;margin-bottom:8px;"><button class="btn btn-accent" id="brSubPosBtn" type="button" style="flex:1;height:28px;font-size:11px;">Position</button><button class="btn" id="brSubPipBtn" type="button" style="flex:1;height:28px;font-size:11px;">PiP</button><button class="btn" id="brSubHlBtn" type="button" style="flex:1;height:28px;font-size:11px;">Highlight</button></div><div id="brSubPosPane"><div class="form-grid"><div class="form-field full"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field full"><label>X Position (<span id="edPosXLbl">${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>%)</label><input id="edPosX" type="range" min="-50" max="150" step="1" data-def="50" value="${Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>Y Position (<span id="edPosYLbl">${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>%)</label><input id="edPosY" type="range" min="-50" max="150" step="1" data-def="${String(Math.round((1-(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100))}" value="${Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div><div id="edHlWrap" style="display:none;margin-top:4px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;"><span style="font-size:11px;font-weight:700;color:var(--txt-2);">Item Highlights</span><div style="display:flex;gap:4px;"><button class="cue-ed-btn" id="edHlAddBtn" type="button">+ Add</button><button class="cue-ed-btn" id="edHlDelBtn" type="button" style="color:#f87171;">Del</button><button class="cue-ed-btn" id="edHlClrBtn" type="button" style="color:#fca5a5;">Clear</button></div></div><div id="edHlEmpty" style="display:none;padding:10px;border:1px dashed rgba(255,255,255,.16);border-radius:8px;text-align:center;"><div style="font-size:11px;color:var(--txt-3);margin-bottom:6px;">Is B-Roll par abhi koi highlight nahi hai.</div><button class="btn btn-accent" id="edHlEmptyAddBtn" type="button" style="width:100%;height:30px;font-size:11.5px;">+ Add Highlight (Spotlight / Box / Circle)</button></div><div id="edHlControls" style="display:none;"><div class="form-grid"><div class="form-field"><label>Item</label><select class="form-sel" id="edHlIdx"></select></div><div class="form-field"><label>Shape</label><select class="form-sel" id="edHlStyle"><option value="spotlight">Spotlight (Box)</option><option value="spotlight-circle">Spotlight (Circle)</option><option value="box">Box (Normal)</option><option value="circle">Circle (Normal)</option><option value="pop">Pop</option></select></div><div class="form-field full"><label>Shadow Dim (<span id="edHlDimLbl">55</span>%)</label><input id="edHlDim" type="range" min="0" max="85" step="5" value="55" /></div><div class="form-field"><label>X (<span id="edHlXLbl">25</span>%)</label><input id="edHlX" type="range" min="0" max="90" step="1" value="25" /></div><div class="form-field"><label>Y (<span id="edHlYLbl">75</span>%)</label><input id="edHlY" type="range" min="10" max="100" step="1" value="75" /></div><div class="form-field"><label>Width (<span id="edHlWLbl">25</span>%)</label><input id="edHlW" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Height (<span id="edHlHLbl">25</span>%)</label><input id="edHlH" type="range" min="8" max="95" step="1" value="25" /></div><div class="form-field"><label>Border (<span id="edHlBwLbl">3</span>px)</label><input id="edHlBw" type="range" min="0" max="8" step="0.5" value="3" /></div><div class="form-field"><label>Border Color</label><input id="edHlClr" type="color" value="#fde047" style="width:100%;height:30px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--bg-2);" /></div></div></div></div></div>
                 <div class="cc-set-pane" id="brP_kf"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><span class="row-sub">Keyframes at playhead:</span><button class="btn btn-accent" id="edKfAddBtn" type="button" style="height:26px;font-size:10.5px;">+ Keyframe</button></div><div id="edKfList" style="display:flex;flex-direction:column;gap:4px;max-height:90px;overflow-y:auto;"></div></div>
-                <div class="cc-set-pane" id="brP_clr"><div class="form-grid"><div class="form-field full"><label>Media LUT (This Clip Only)</label><select class="form-sel" id="edBrLut"><option value="none" ${!item.colorGrade||item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edBrBrLbl">${Number(item.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edBrBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edBrCtLbl">${Number(item.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edBrCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edBrSatLbl">${Number(item.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edBrSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edBrWrmLbl">${Number(item.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edBrWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Custom Color Presets <button class="btn" id="edBrSaveGradeBtn" type="button" style="float:right;font-size:10px;padding:2px 8px;">💾 Save Preset</button></label><div class="cc-preset-row" id="edBrGradePresets"></div></div></div></div>
+                <div class="cc-set-pane" id="brP_clr"><div class="form-grid"><div class="form-field full"><label>Media LUT (This Clip Only)</label><select class="form-sel" id="edBrLut"><option value="none" ${!item.colorGrade||item.colorGrade==="none"?"selected":""}>Natural</option><option value="cinematic" ${item.colorGrade==="cinematic"?"selected":""}>Cinematic</option><option value="warm" ${item.colorGrade==="warm"?"selected":""}>Warm Golden</option><option value="punchy" ${item.colorGrade==="punchy"?"selected":""}>Punchy</option><option value="bw" ${item.colorGrade==="bw"?"selected":""}>B&amp;W</option></select></div><div class="form-field"><label>Brightness (<span id="edBrBrLbl">${Number(item.clrBright ?? 1).toFixed(2)}</span>)</label><input id="edBrBr" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrBright ?? 1)}" /></div><div class="form-field"><label>Contrast (<span id="edBrCtLbl">${Number(item.clrContrast ?? 1).toFixed(2)}</span>)</label><input id="edBrCt" type="range" data-def="1" min="0.5" max="1.5" step="0.02" value="${Number(item.clrContrast ?? 1)}" /></div><div class="form-field"><label>Saturation (<span id="edBrSatLbl">${Number(item.clrSat ?? 1).toFixed(2)}</span>)</label><input id="edBrSat" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${Number(item.clrSat ?? 1)}" /></div><div class="form-field"><label>Warmth (<span id="edBrWrmLbl">${Number(item.clrWarm ?? 0).toFixed(2)}</span>)</label><input id="edBrWrm" type="range" data-def="0" min="0" max="0.6" step="0.02" value="${Number(item.clrWarm ?? 0)}" /></div><div class="form-field full"><label>Custom Color Presets</label><div style="display:flex;gap:6px;margin-bottom:6px;"><input class="form-inp" id="edBrGradeName" type="text" placeholder="Preset name (e.g. Warm Studio)" style="flex:1;min-width:90px;height:26px;font-size:11px;" /><button class="btn btn-accent" id="edBrSaveGradeBtn" type="button" style="height:26px;font-size:10.5px;padding:2px 9px;white-space:nowrap;">💾 Save Preset</button></div><div class="cc-preset-row" id="edBrGradePresets"></div></div></div></div>
               </div>
               <div class="cue-editor-row" style="justify-content:flex-end;">
                 <button class="btn" id="edAddTextOnBrollBtn" type="button">+ Text Here</button>
@@ -7439,6 +7478,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             $("edLay").onchange = (e) => {
               pushHistory();
               item.layout = e.target.value;
+              if (item.layout === "pip-circle") { item.pipShape = "circle"; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (item.layout === "pip") { item.pipShape = "rect"; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (item.layout === "fullscreen") { delete item.pipShape; }
               if (kind === "broll") autoSegmentArollAtCues();
               item.manualLayout = true;
               if ($("brPipOpts")) $("brPipOpts").style.display = (!item.layout || item.layout === "fullscreen" || item.layout === "pip" || item.layout === "pip-circle") ? "block" : "none";
@@ -7514,8 +7556,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             };
             renderBrGradePresets();
             if ($("edBrSaveGradeBtn")) $("edBrSaveGradeBtn").onclick = () => {
-              const nm = prompt("Color preset ka naam likho:", "My Grade " + (loadCustomColorGrades().length + 1));
-              if (!nm || !nm.trim()) return;
+              const rawNm = $("edBrGradeName") ? $("edBrGradeName").value.trim() : "";
+              const nm = rawNm || ("My Grade " + (loadCustomColorGrades().length + 1));
               const list = loadCustomColorGrades().filter((x) => x.name.toLowerCase() !== nm.trim().toLowerCase());
               list.unshift({
                 name: nm.trim(),
@@ -7526,8 +7568,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 clrWarm: Number(item.clrWarm ?? 0),
               });
               saveCustomColorGrades(list);
+              if ($("edBrGradeName")) $("edBrGradeName").value = "";
               renderBrGradePresets();
-              showToast(`Preset "${nm.trim()}" saved ✓`);
+              showToast(`Preset "${nm}" saved ✓`);
             };
             if ($("edPipBox")) $("edPipBox").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edPipBoxLbl")) $("edPipBoxLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edPipInZ")) $("edPipInZ").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edPipInZLbl")) $("edPipInZLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
@@ -10474,8 +10517,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         
         function drawPipSpeaker(ctx2d, vidEl, vx, vy, vw, vh, pipCue = null, activeAr = null, t = null) {
           if (!vidEl || vidEl.readyState < 2) return null;
+          const brWinsShape = Boolean(pipCue && (pipCue.manualPip || pipCue.manualPipPos || pipCue.manualLayout) && (!(activeAr && activeAr.manualPip) || (Number(pipCue.manualPipAt || 0) >= Number(activeAr.manualPipAt || 0))));
           const arShape = activeAr ? (activeAr.layout === "pip-circle" || activeAr.pipShape === "circle" ? "circle" : (activeAr.layout === "pip" || activeAr.pipShape === "rect" ? "rect" : "")) : "";
-          const isCircle = arShape ? (arShape === "circle") : Boolean(pipCue && (pipCue.layout === "pip-circle" || pipCue.pipShape === "circle"));
+          const brShape = pipCue ? (pipCue.layout === "pip-circle" || pipCue.pipShape === "circle" ? "circle" : (pipCue.layout === "pip" || pipCue.pipShape === "rect" ? "rect" : "")) : "";
+          const isCircle = brWinsShape && brShape ? (brShape === "circle") : (arShape ? (arShape === "circle") : (brShape === "circle"));
           let pipAlpha = 1, pipAnimSc = 1;
           if (pipCue && t != null) {
             const uTrPip = getUnifiedBrollTransition(pipCue, t, vw, vh);
@@ -10728,9 +10773,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (!isBgSceneCue(bc)) return false;
             const h = getBrollTransHalf(bc);
             if (h <= 0.01) return false;
-            return (t >= bc.start - h && t <= bc.start + h) || (t >= bc.end - h && t <= bc.end + h);
+            const hasAdjNext = state.brollCues.some((ob) => ob !== bc && Math.abs((ob.start || 0) - (bc.end || 0)) < 0.14 && resolveMediaForCue(ob));
+            const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bc && Math.abs((ob.end || 0) - (bc.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
+            const inW = !hasAdjShortPrev && t >= bc.start - h && t <= bc.start + h;
+            const outW = !hasAdjNext && t >= bc.end - h && t <= bc.end + h;
+            return inW || outW;
           });
-          const renderSceneSnapshot = (targetCtx, tSample, liveTime) => {
+          const renderSceneSnapshot = (targetCtx, tSample, liveTime, skipPip = false) => {
             const prevSuppress = window._suppressSceneTrans;
             window._suppressSceneTrans = true;
             try {
@@ -10767,7 +10816,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 }
                 if (fo) drawMediaElement(targetCtx, fo, bc, box.x, box.y, box.w, box.h, liveTime);
               });
-              if (sPip || sArDirectPip) {
+              if (!skipPip && (sPip || sArDirectPip)) {
                 drawPipSpeaker(targetCtx, mainVideo, box.x, box.y, box.w, box.h, sPip, sAr, liveTime);
               }
             } finally {
@@ -10790,15 +10839,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (cA.width !== tw || cA.height !== th) { cA.width = tw; cA.height = th; }
             if (cB.width !== tw || cB.height !== th) { cB.width = tw; cB.height = th; }
             const xA = cA.getContext("2d"), xB = cB.getContext("2d");
-            const sceneKeyA = `${joinT.toFixed(2)}_${tw}x${th}_${(state.brollCues||[]).length}`;
-            const hasVidInA = state.brollCues.some((bx) => tA >= bx.start && tA <= bx.end && resolveMediaForCue(bx) && !resolveMediaForCue(bx).isImage);
-            if (hasVidInA || window._sceneCacheKeyA !== sceneKeyA) {
-              xA.setTransform(dpr, 0, 0, dpr, 0, 0); xA.clearRect(0, 0, cw, ch);
-              renderSceneSnapshot(xA, tA, t);
-              window._sceneCacheKeyA = sceneKeyA;
-            }
+            const bLayTr = transSceneCue.layout || "fullscreen";
+            const foTr = resolveMediaForCue(transSceneCue);
+            const hasPipSwap = Boolean(foTr && ((bLayTr === "pip" || bLayTr === "pip-circle") || (bLayTr === "fullscreen" && transSceneCue.mediaType !== "png" && !foTr.hasAlpha)));
+            const isBlendTr = ["fade", "dissolve", "zoom", "zoom-in", "spin-zoom", "blur-in", "glitch", "flash", "light-leak"].includes(tr);
+            const seqPipHandoff = hasPipSwap && isBlendTr;
+            xA.setTransform(dpr, 0, 0, dpr, 0, 0); xA.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xA, tA, t, seqPipHandoff && !inJoin);
             xB.setTransform(dpr, 0, 0, dpr, 0, 0); xB.clearRect(0, 0, cw, ch);
-            renderSceneSnapshot(xB, tB, t);
+            renderSceneSnapshot(xB, tB, t, seqPipHandoff && inJoin);
 
             const drawSceneLayer = (cvs, dx, dy, sc, alpha, rotDeg, blurPx, clipFn) => {
               oCtx.save();
@@ -10831,6 +10880,37 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             } else if (tr === "slide-down") {
               drawSceneLayer(cA, 0, ease * box.h, 1, 1, 0, 0, null);
               drawSceneLayer(cB, 0, -(1 - ease) * box.h, 1, 1, 0, 0, null);
+            } else if (seqPipHandoff) {
+              const q5 = (v) => { const c = Math.max(0, Math.min(1, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
+              const bgEase = inJoin ? q5(u / 0.72) : q5((u - 0.28) / 0.72);
+              const pipEase = inJoin ? q5((u - 0.65) / 0.35) : q5(1 - u / 0.35);
+              const isZm = tr === "zoom" || tr === "zoom-in" || tr === "spin-zoom";
+              const isBl = tr === "blur-in";
+              if (inJoin) {
+                drawSceneLayer(cA, 0, 0, isZm ? (1 + 0.10 * bgEase) : 1, 1, 0, isBl ? bgEase * 6 : 0, null);
+                drawSceneLayer(cB, 0, 0, isZm ? (0.88 + 0.12 * bgEase) : 1, bgEase, tr === "spin-zoom" ? ((1 - bgEase) * 10) : 0, isBl ? (1 - bgEase) * 8 : 0, null);
+              } else {
+                drawSceneLayer(cB, 0, 0, 1, 1, 0, 0, null);
+                drawSceneLayer(cA, 0, 0, isZm ? (1 + 0.12 * bgEase) : 1, 1 - bgEase, 0, isBl ? bgEase * 8 : 0, null);
+              }
+              if (tr === "flash" || tr === "light-leak") {
+                const peak = Math.sin(u * Math.PI);
+                oCtx.save();
+                oCtx.fillStyle = tr === "light-leak" ? `rgba(255,196,96,${(peak * 0.55).toFixed(2)})` : `rgba(255,255,255,${(peak * 0.65).toFixed(2)})`;
+                oCtx.fillRect(box.x, box.y, box.w, box.h);
+                oCtx.restore();
+              }
+              if (pipEase >= 0.02) {
+                oCtx.save();
+                oCtx.globalAlpha = pipEase;
+                const prevSupPip = window._suppressSceneTrans;
+                window._suppressSceneTrans = true;
+                try {
+                  const sArPip = getActiveArollClipAt(inJoin ? tB : tA) || activeAr;
+                  drawPipSpeaker(oCtx, mainVideo, box.x, box.y, box.w, box.h, transSceneCue, sArPip, t);
+                } finally { window._suppressSceneTrans = prevSupPip; }
+                oCtx.restore();
+              }
             } else if (tr === "zoom" || tr === "zoom-in" || tr === "spin-zoom") {
               const rot = tr === "spin-zoom" ? ((1 - ease) * 12 * dir) : 0;
               drawSceneLayer(cA, 0, 0, 1 + 0.14 * ease, 1 - ease, 0, 0, null);
