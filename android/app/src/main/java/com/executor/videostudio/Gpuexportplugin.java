@@ -626,24 +626,32 @@ public class GpuExportPlugin extends Plugin {
                         else if ("zoom-out".equals(mot)) brImgZoom = (float)(1.10 - 0.10 * cueProg);
                         else if ("pan-left".equals(mot)) { brImgZoom = 1.08f; brImgPanX = (float)((0.5 - cueProg) * 0.06); }
                         else if ("pan-right".equals(mot)) { brImgZoom = 1.08f; brImgPanX = (float)((cueProg - 0.5) * 0.06); }
-                        double hTr = "cut".equals(activeBrImg.transition) ? 0.0 : Math.min(0.22, Math.max(0.4, durImg) * 0.28);
+                        double hTr = "cut".equals(activeBrImg.transition) ? 0.0 : Math.min(0.30, Math.max(0.4, durImg) * 0.30);
                         if (hTr > 0.01) {
                             String bTr = activeBrImg.transition != null ? activeBrImg.transition : "fade";
+                            boolean isSpImg = "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
+                            double multImg = "whip-pan".equals(bTr) ? 2.3 : 2.0;
                             if (outT < activeBrImg.start + hTr) {
-                                double p = Math.max(0.0, Math.min(1.0, (outT - activeBrImg.start + hTr) / (2.0 * hTr)));
-                                float ease = (float)(1.0 - Math.pow(1.0 - p, 4));
+                                double u = Math.max(0.0, Math.min(1.0, (outT - (activeBrImg.start - hTr)) / (2.0 * hTr)));
+                                float ease = (float)(u * u * u * (u * (u * 6.0 - 15.0) + 10.0));
                                 if ("fade".equals(bTr) || "dissolve".equals(bTr)) brImgAlpha = ease;
-                                else if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) { brImgAlpha = ease; brImgZoom *= (float)(1.22 - 0.22 * ease); }
-                                else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) { brImgDx = (1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
-                                else if ("slide-left".equals(bTr)) { brImgDx = -(1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
-                                else if ("slide-up".equals(bTr)) { brImgDy = -(1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
-                                else if ("slide-down".equals(bTr)) { brImgDy = (1f - ease) * 2f; brImgAlpha = Math.min(1f, ease * 1.4f); }
+                                else if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) { brImgAlpha = ease; brImgZoom *= (float)(0.86 + 0.14 * ease); arTransZoom = isSpImg ? (float)(0.86 + 0.14 * ease) : (float)(1.0 + 0.14 * ease); }
+                                else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) { brImgDx = (float)((1.0 - ease) * multImg); arTransDx = (float)(-ease * multImg); }
+                                else if ("slide-left".equals(bTr)) { brImgDx = -(1f - ease) * 2f; arTransDx = ease * 2f; }
+                                else if ("slide-up".equals(bTr)) { brImgDy = (1f - ease) * 2f; arTransDy = -ease * 2f; }
+                                else if ("slide-down".equals(bTr)) { brImgDy = -(1f - ease) * 2f; arTransDy = ease * 2f; }
                                 else brImgAlpha = ease;
                             } else if (outT > activeBrImg.end - hTr) {
-                                double p = Math.max(0.0, Math.min(1.0, (outT - (activeBrImg.end - hTr)) / (2.0 * hTr)));
-                                float outA = (float)(1.0 - p * p * (3.0 - 2.0 * p));
-                                brImgAlpha = outA;
-                                if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) brImgZoom *= (float)(1.0 + 0.14 * (1f - outA));
+                                double u = Math.max(0.0, Math.min(1.0, (outT - (activeBrImg.end - hTr)) / (2.0 * hTr)));
+                                float outS = (float)(u * u * u * (u * (u * 6.0 - 15.0) + 10.0));
+                                float outA = 1f - outS;
+                                if ("fade".equals(bTr) || "dissolve".equals(bTr)) brImgAlpha = outA;
+                                else if ("zoom".equals(bTr) || "zoom-in".equals(bTr)) { brImgAlpha = outA; brImgZoom *= (float)(1.0 + 0.14 * outS); arTransZoom = isSpImg ? (float)(1.0 + 0.14 * outS) : (float)(0.86 + 0.14 * outS); }
+                                else if ("slide".equals(bTr) || "whip-pan".equals(bTr)) { brImgDx = (float)(-outS * multImg); arTransDx = (float)((1.0 - outS) * multImg); }
+                                else if ("slide-left".equals(bTr)) { brImgDx = outS * 2f; arTransDx = -(1f - outS) * 2f; }
+                                else if ("slide-up".equals(bTr)) { brImgDy = -outS * 2f; arTransDy = (1f - outS) * 2f; }
+                                else if ("slide-down".equals(bTr)) { brImgDy = outS * 2f; arTransDy = -(1f - outS) * 2f; }
+                                else brImgAlpha = outA;
                             }
                         }
                     }
@@ -656,7 +664,7 @@ public class GpuExportPlugin extends Plugin {
                     if (activeBr != null) {
                         double brDur = Math.max(0.4, activeBr.end - activeBr.start);
                         String bTr = activeBr.transition != null ? activeBr.transition : "fade";
-                        double half = "cut".equals(bTr) ? 0.0 : Math.min(0.22, brDur * 0.28);
+                        double half = "cut".equals(bTr) ? 0.0 : Math.min(0.30, brDur * 0.30);
                         boolean hasAdjNext = false;
                         boolean hasAdjPrev = false;
                         for (BrollVidSeg ob : brollVids) {
@@ -671,7 +679,7 @@ public class GpuExportPlugin extends Plugin {
                         double outS = uOut * uOut * uOut * (uOut * (uOut * 6.0 - 15.0) + 10.0);
                         double easeOut = hasAdjNext ? 1.0 : (1.0 - outS);
                         if (inWin) pipAlpha = hasAdjPrev ? 1f : (float) easeIn;
-                        else if (outWin) pipAlpha = ("fade".equals(bTr) || "dissolve".equals(bTr)) ? 0f : (float) Math.max(0.0, (easeOut - 0.35) / 0.65);
+                        else if (outWin) pipAlpha = (float) easeOut;
                         brAlpha = (float) (activeBr.opacity * easeOut * ("fade".equals(bTr) || "dissolve".equals(bTr) ? easeIn : Math.min(1.0, easeIn * 1.45)));
                         boolean isSp = "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
                         double mult = "whip-pan".equals(bTr) ? 2.3 : 2.0;
@@ -821,10 +829,12 @@ public class GpuExportPlugin extends Plugin {
                             : ((pipAr != null && pipAr.pipY >= 0) ? pipAr.pipY : (brC != null && brC.pipY >= 0 ? brC.pipY : (brC != null && brC.manualPos ? brC.yPct : -1.0)));
                         float px = effPipX >= 0 ? (float)(effPipX * w - pipW * 0.5f) : defPx;
                         float pyTop = effPipY >= 0 ? (float)(effPipY * h - pipH * 0.5f) : defPy;
-                        float glL = (px / w) * 2f - 1f;
-                        float glR = ((px + pipW) / w) * 2f - 1f;
-                        float glT = 1f - (pyTop / h) * 2f;
-                        float glB = 1f - ((pyTop + pipH) / h) * 2f;
+                        float pipSlideDx = (activeBr != null) ? brDx : ((activeBrImg != null) ? brImgDx : 0f);
+                        float pipSlideDy = (activeBr != null) ? brDy : ((activeBrImg != null) ? brImgDy : 0f);
+                        float glL = (px / w) * 2f - 1f + pipSlideDx;
+                        float glR = ((px + pipW) / w) * 2f - 1f + pipSlideDx;
+                        float glT = 1f - (pyTop / h) * 2f + pipSlideDy;
+                        float glB = 1f - ((pyTop + pipH) / h) * 2f + pipSlideDy;
                         float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
                         float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f);
                         float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
@@ -910,11 +920,12 @@ public class GpuExportPlugin extends Plugin {
                     }
                 }
 
-                // Signal EOS to video encoder
+                // Signal EOS to video encoder (skip drain if cancelled)
+                if (!cancelled) {
                 stage[0] = "muxer-finalize";
                 vEnc.signalEndOfInputStream();
                 boolean vDone = false;
-                while (!vDone) {
+                while (!vDone && !cancelled) {
                     int outIdx = vEnc.dequeueOutputBuffer(vInfo, 10000);
                     if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         if (!muxerStarted) {
@@ -938,14 +949,16 @@ public class GpuExportPlugin extends Plugin {
                     }
                 }
 
-                if (muxerStarted) {
-                    while (aTrack >= 0 && aPktIdx < aacPackets.size()) {
+                if (muxerStarted && !cancelled) {
+                    while (aTrack >= 0 && aPktIdx < aacPackets.size() && !cancelled) {
                         muxer.writeSampleData(aTrack, ByteBuffer.wrap(aacPackets.get(aPktIdx)), aacInfos.get(aPktIdx));
                         aPktIdx++;
                     }
                 }
+                }
 
                 if (cancelled) {
+                    try { if (outFile.exists()) outFile.delete(); } catch (Exception ignored) {}
                     call.reject("Export cancelled");
                 } else {
                     JSObject ret = new JSObject();
@@ -1354,7 +1367,10 @@ public class GpuExportPlugin extends Plugin {
 
     private BrollImgSeg findBrollImgAt(List<BrollImgSeg> list, double t) {
         for (BrollImgSeg b : list) {
-            double h = "cut".equals(b.transition) ? 0.0 : Math.min(0.22, Math.max(0.4, b.end - b.start) * 0.28);
+            if (t >= b.start && t <= b.end) return b;
+        }
+        for (BrollImgSeg b : list) {
+            double h = "cut".equals(b.transition) ? 0.0 : Math.min(0.30, Math.max(0.4, b.end - b.start) * 0.30);
             if (t >= b.start - h && t <= b.end + h) return b;
         }
         return null;
@@ -1367,7 +1383,10 @@ public class GpuExportPlugin extends Plugin {
 
     private BrollVidSeg findBrollVidAt(List<BrollVidSeg> list, double t) {
         for (BrollVidSeg b : list) {
-            double h = "cut".equals(b.transition) ? 0.0 : Math.min(0.22, Math.max(0.4, b.end - b.start) * 0.28);
+            if (t >= b.start && t <= b.end) return b;
+        }
+        for (BrollVidSeg b : list) {
+            double h = "cut".equals(b.transition) ? 0.0 : Math.min(0.30, Math.max(0.4, b.end - b.start) * 0.30);
             if (t >= b.start - h && t <= b.end + h) return b;
         }
         return null;
