@@ -8539,7 +8539,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (!bCue || (bCue.transition || "fade") === "cut") return 0;
           const cueDur = Math.max(0, (bCue.end != null ? bCue.end : (bCue.start + 3)) - (bCue.start || 0));
           if (cueDur < 1.0) return 0;
-          return Math.min(0.30, cueDur * 0.30);
+          return Math.min(0.42, cueDur * 0.30);
         }
         function getUnifiedBrollTransition(bCue, t, vw, vh) {
           if (!bCue) return null;
@@ -8551,10 +8551,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const quint = (u) => { const c = Math.max(0, Math.min(1, u)); return c * c * c * (c * (c * 6 - 15) + 10); };
           const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.14 && resolveMediaForCue(ob));
           const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
-          const inWin = !hasAdjShortPrev && half > 0.01 && t >= bCue.start - half && t <= bCue.start + half;
-          const outWin = !hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end + half;
-          const ease = inWin ? quint((t - (bCue.start - half)) / (2 * half)) : (t < bCue.start - half ? 0 : 1);
-          const outS = outWin ? quint((t - (bCue.end - half)) / (2 * half)) : (t > bCue.end + half ? 1 : 0);
+          const foUbt = resolveMediaForCue(bCue);
+          const layUbt = bCue.layout || "fullscreen";
+          const isOvUbt = layUbt === "overlay" || Boolean(foUbt && foUbt.isImage && (bCue.mediaType === "png" || (!bCue.manualLayout && foUbt.hasAlpha)) && !layUbt.startsWith("split-") && layUbt !== "pip" && layUbt !== "pip-circle" && layUbt !== "card-square");
+          const inWin = isOvUbt
+            ? (!hasAdjShortPrev && half > 0.01 && t >= bCue.start && t <= bCue.start + half)
+            : (!hasAdjShortPrev && half > 0.01 && t >= bCue.start - half && t <= bCue.start + half);
+          const outWin = isOvUbt
+            ? (!hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end)
+            : (!hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end + half);
+          const ease = isOvUbt
+            ? (inWin ? quint((t - bCue.start) / Math.max(0.05, half)) : (t < bCue.start ? 0 : 1))
+            : (inWin ? quint((t - (bCue.start - half)) / (2 * half)) : (t < bCue.start - half ? 0 : 1));
+          const outS = isOvUbt
+            ? (outWin ? quint((t - (bCue.end - half)) / Math.max(0.05, half)) : (t > bCue.end ? 1 : 0))
+            : (outWin ? quint((t - (bCue.end - half)) / (2 * half)) : (t > bCue.end + half ? 1 : 0));
           const outAlpha = hasAdjNext ? 1 : (1 - outS);
           const lay = bCue.layout || "fullscreen";
           const isSplit = lay === "split-top" || lay === "split-bottom" || lay === "split-left" || lay === "split-right";
@@ -9216,7 +9227,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const hasOvShape = useCardMask === "circle" || useCardMask === "rounded" || typeof bCue.cardRadius === "number" || ovBdrW > 0;
             if (ovBdrW > 0 && hasOvShape) {
               ctx2d.save();
-              ctx2d.filter = "none";
+              ctx2d.globalAlpha = ctx2d.globalAlpha * (tr === "cut" ? 1 : ease);
               ctx2d.imageSmoothingEnabled = true;
               ctx2d.imageSmoothingQuality = "high";
               ctx2d.lineJoin = "round";
@@ -10650,13 +10661,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               uniform float uProg;
               uniform float uDir;
               uniform int uMode;
+              vec2 safeUv(vec2 uv) {
+                vec2 m = mod(uv, 2.0);
+                return vec2(m.x > 1.0 ? 2.0 - m.x : m.x, m.y > 1.0 ? 2.0 - m.y : m.y);
+              }
               vec4 getA(vec2 uv) {
-                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
-                return texture2D(uTexA, uv);
+                return texture2D(uTexA, safeUv(uv));
               }
               vec4 getB(vec2 uv) {
-                if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 1.0);
-                return texture2D(uTexB, uv);
+                return texture2D(uTexB, safeUv(uv));
               }
               vec2 zoomUv(vec2 uv, float sc) { return (uv - 0.5) / max(0.01, sc) + 0.5; }
               vec2 rotZoomUv(vec2 uv, float sc, float ang) {
@@ -10684,7 +10697,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 } else if (uMode == 5) {
                   col = (vTex.y + p < 1.0) ? getA(vTex + vec2(0.0, p)) : getB(vTex - vec2(0.0, 1.0 - p));
                 } else if (uMode == 6) {
-                  col = mix(getA(zoomUv(vTex, 1.0 + 0.16 * p)), getB(zoomUv(vTex, 0.84 + 0.16 * p)), p);
+                  col = mix(getA(zoomUv(vTex, 1.0 + 0.22 * p)), getB(zoomUv(vTex, 1.16 - 0.16 * p)), p);
                 } else if (uMode == 7) {
                   col = mix(getA(zoomUv(vTex, 1.0 + 0.16 * p)), getB(rotZoomUv(vTex, 0.84 + 0.16 * p, (1.0 - p) * 0.22 * uDir)), p);
                 } else if (uMode == 8) {
@@ -10750,11 +10763,25 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             return window._glTrComp;
           } catch { window._glTrComp = null; return null; }
         }
-        function renderGlTransition(targetCtx, cA, cB, trName, prog, dir, cw, ch) {
+        function renderGlTransition(targetCtx, cA, cB, trName, prog, dir, cw, ch, boxRect = null) {
           const comp = getGlTransitionComposer();
           if (!comp) return false;
           const { cvs, gl, prog: prg, buf, texA, texB } = comp;
-          if (cvs.width !== cA.width || cvs.height !== cA.height) { cvs.width = cA.width; cvs.height = cA.height; }
+          let srcA = cA, srcB = cB, dx = 0, dy = 0, dw = cw, dh = ch;
+          if (boxRect && (boxRect.x > 1 || boxRect.y > 1 || Math.abs(boxRect.w - cw) > 2 || Math.abs(boxRect.h - ch) > 2)) {
+            const dpr = cA.width / Math.max(1, cw);
+            const bwPx = Math.max(2, Math.round(boxRect.w * dpr)), bhPx = Math.max(2, Math.round(boxRect.h * dpr));
+            const bxPx = Math.max(0, Math.round(boxRect.x * dpr)), byPx = Math.max(0, Math.round(boxRect.y * dpr));
+            if (!window._glCropA) window._glCropA = document.createElement("canvas");
+            if (!window._glCropB) window._glCropB = document.createElement("canvas");
+            if (window._glCropA.width !== bwPx || window._glCropA.height !== bhPx) { window._glCropA.width = bwPx; window._glCropA.height = bhPx; }
+            if (window._glCropB.width !== bwPx || window._glCropB.height !== bhPx) { window._glCropB.width = bwPx; window._glCropB.height = bhPx; }
+            window._glCropA.getContext("2d").drawImage(cA, bxPx, byPx, bwPx, bhPx, 0, 0, bwPx, bhPx);
+            window._glCropB.getContext("2d").drawImage(cB, bxPx, byPx, bwPx, bhPx, 0, 0, bwPx, bhPx);
+            srcA = window._glCropA; srcB = window._glCropB;
+            dx = boxRect.x; dy = boxRect.y; dw = boxRect.w; dh = boxRect.h;
+          }
+          if (cvs.width !== srcA.width || cvs.height !== srcA.height) { cvs.width = srcA.width; cvs.height = srcA.height; }
           gl.viewport(0, 0, cvs.width, cvs.height);
           gl.useProgram(prg);
           gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -10763,16 +10790,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           gl.enableVertexAttribArray(aTex); gl.vertexAttribPointer(aTex, 2, gl.FLOAT, false, 16, 8);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texA);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cA);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcA);
           gl.uniform1i(gl.getUniformLocation(prg, "uTexA"), 0);
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texB);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cB);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, srcB);
           gl.uniform1i(gl.getUniformLocation(prg, "uTexB"), 1);
           gl.uniform1f(gl.getUniformLocation(prg, "uProg"), prog);
           gl.uniform1f(gl.getUniformLocation(prg, "uDir"), dir);
           gl.uniform1i(gl.getUniformLocation(prg, "uMode"), GL_TRANS_MODE_MAP[trName] ?? 0);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          targetCtx.drawImage(cvs, 0, 0, cw, ch);
+          targetCtx.drawImage(cvs, dx, dy, dw, dh);
           return true;
         }
         function drawCompositeFrame(ctx2d, vidEl, w, h, t) {
@@ -10863,7 +10890,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           mainVideo.style.transformOrigin = "center center";
           let effArOp = arOp;
           let arTrDx = 0, arTrDy = 0, arTrSc = 1;
-          if (activeAr && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0) {
+          const arHasBrollJoin = Boolean(activeAr && state.brollCues.some((bc) => resolveMediaForCue(bc) && (Math.abs((bc.end || 0) - (activeAr.start || 0)) < 0.45 || Math.abs((bc.start || 0) - (activeAr.start || 0)) < 0.45)));
+          if (activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0) {
             const arInDur = 0.28;
             if (t >= activeAr.start && t <= activeAr.start + arInDur) {
               const u = Math.max(0, Math.min(1, (t - activeAr.start) / arInDur));
@@ -11036,9 +11064,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const mult = tr === "whip-pan" ? 1.15 : 1.0;
             if (seqPipHandoff) {
               const q5 = (v) => { const c = Math.max(0, Math.min(1, v)); return c * c * c * (c * (c * 6 - 15) + 10); };
-              const bgEase = inJoin ? q5(u / 0.72) : q5((u - 0.28) / 0.72);
+              const bgEase = inJoin ? q5(u / 0.65) : q5((u - 0.35) / 0.65);
               const pipEase = inJoin ? q5((u - 0.65) / 0.35) : q5(1 - u / 0.35);
-              if (!renderGlTransition(oCtx, cA, cB, tr, bgEase, dir, cw, ch)) {
+              if (!renderGlTransition(oCtx, cA, cB, tr, bgEase, dir, cw, ch, box)) {
                 drawSceneLayer(cA, 0, 0, 1, 1 - bgEase, 0, 0, null);
                 drawSceneLayer(cB, 0, 0, 1, bgEase, 0, 0, null);
               }
@@ -11053,7 +11081,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 } finally { window._suppressSceneTrans = prevSupPip; }
                 oCtx.restore();
               }
-            } else if (renderGlTransition(oCtx, cA, cB, tr, ease, dir, cw, ch)) {
+            } else if (renderGlTransition(oCtx, cA, cB, tr, ease, dir, cw, ch, box)) {
               // Rendered cleanly via unified WebGL GL-Transition shader
             } else if (tr === "slide" || tr === "whip-pan") {
               drawSceneLayer(cA, -ease * box.w * mult, 0, 1, 1, 0, 0, null);
