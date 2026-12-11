@@ -10127,9 +10127,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           activeBrolls.forEach((bc) => renderItems.push({ kind: "broll", bc, z: getClipZ(bc, "broll", bc._idx || 0) }));
           renderItems.sort((a, b) => a.z - b.z);
           const arDirectPipPrev = Boolean(activeAr && (activeAr.layout === "pip" || activeAr.layout === "pip-circle"));
+          const transArCue = activeBrolls.find((bc) => {
+            const fo = resolveMediaForCue(bc);
+            if (!fo) return false;
+            const bLay = bc.layout || "fullscreen";
+            const isOvGfx = bLay === "overlay" || (!bc.manualLayout && fo.isImage && (bc.mediaType === "png" || fo.hasAlpha) && !bLay.startsWith("split-") && bLay !== "pip" && bLay !== "pip-circle");
+            if (isOvGfx) return false;
+            return t < bc.start || t > bc.end;
+          });
+          const arLockedForTrans = transArCue
+            ? (t < transArCue.start
+                ? (getActiveArollClipAt(Math.min(transArCue.end, transArCue.start + 0.01)) || activeAr)
+                : (getActiveArollClipAt(Math.max(transArCue.start, transArCue.end - 0.01)) || activeAr))
+            : activeAr;
           renderItems.forEach((ri) => {
             if (ri.kind === "aroll") {
-              if (!arDirectPipPrev) drawArollOnCanvas(oCtx, mainVideo, activeAr, box.x, box.y, box.w, box.h, getCameraScaleAt(t), fCssPrev, prevSplit, t);
+              const fCssAr = arLockedForTrans === activeAr ? fCssPrev : getColorFilterCss(state.colorGrade, arLockedForTrans, true);
+              if (!arDirectPipPrev) drawArollOnCanvas(oCtx, mainVideo, arLockedForTrans, box.x, box.y, box.w, box.h, getCameraScaleAt(t), fCssAr, prevSplit, t);
               return;
             }
             const bc = ri.bc;
