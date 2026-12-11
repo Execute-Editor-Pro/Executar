@@ -179,7 +179,7 @@ public class GpuExportPlugin extends Plugin {
 
     static class ClipSeg {
         double start, end, speed, scale, opacity, bright, contrast, sat, warm, gray;
-        String layout, mask, pipBorderColor;
+        String layout, mask, pipBorderColor, transition;
         double xPct, yPct, pipX, pipY, pipBoxScale, pipInnerZoom, pipInnerX, pipInnerY, pipBorderWidth;
         double cropT, cropB, cropL, cropR, rotate;
         boolean flipH, manualPos, manualPip, isCircle;
@@ -796,7 +796,24 @@ public class GpuExportPlugin extends Plugin {
                         drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                         drawArPipAfterOv = true;
                     } else {
-                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                        float arInDx = 0f, arInDy = 0f, arInSc = 1f, arInAl = 1f;
+                        if (activeClip != null && activeClip.transition != null && !"cut".equals(activeClip.transition) && (activeClip.end - activeClip.start) >= 1.0) {
+                            double arInDur = 0.28;
+                            if (outT >= activeClip.start && outT <= activeClip.start + arInDur) {
+                                double u = Math.max(0.0, Math.min(1.0, (outT - activeClip.start) / arInDur));
+                                float e = (float)(u * u * u * (u * (u * 6.0 - 15.0) + 10.0));
+                                String atr = activeClip.transition;
+                                if ("fade".equals(atr) || "dissolve".equals(atr) || "flash".equals(atr)) arInAl = e;
+                                else if ("slide".equals(atr) || "whip-pan".equals(atr)) arInDx = (1f - e) * 2f;
+                                else if ("slide-left".equals(atr)) arInDx = -(1f - e) * 2f;
+                                else if ("slide-up".equals(atr)) arInDy = -(1f - e) * 2f;
+                                else if ("slide-down".equals(atr)) arInDy = (1f - e) * 2f;
+                                else if ("zoom".equals(atr)) { arInAl = e; arInSc = 0.85f + 0.15f * e; }
+                            }
+                        }
+                        float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
+                        float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
+                        drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
                     }
 
                     if (activeOv != null && !loadedOvPath.isEmpty()) {
@@ -1174,6 +1191,7 @@ public class GpuExportPlugin extends Plugin {
             c.warm = o.optDouble("warm", 0); c.gray = o.optDouble("gray", 0);
             c.layout = o.optString("layout", "auto");
             c.mask = o.optString("mask", "none");
+            c.transition = o.optString("transition", "cut");
             c.xPct = o.optDouble("xPct", 0.5); c.yPct = o.optDouble("yPct", 0.5);
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
