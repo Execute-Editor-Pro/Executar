@@ -9,6 +9,7 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.ContentValues;
 import android.media.MediaMuxer;
 import android.media.MediaScannerConnection;
@@ -40,6 +41,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.BufferedOutputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -297,7 +299,7 @@ public class GpuExportPlugin extends Plugin {
         .replace("samplerExternalOES", "sampler2D");
 
     static class ClipSeg {
-        double start, end, speed, scale, opacity, bright, contrast, sat, warm, gray;
+        double start, end, speed, volume = 1.0, scale, opacity, bright, contrast, sat, warm, gray;
         String layout, mask, pipBorderColor, transition;
         double xPct, yPct, splitInnerX = -1, splitInnerY = -1, splitInnerZoom = 1.0, pipX, pipY, pipBoxScale, pipInnerZoom, pipInnerX, pipInnerY, pipBorderWidth;
         double cropT, cropB, cropL, cropR, rotate;
@@ -491,6 +493,8 @@ public class GpuExportPlugin extends Plugin {
         String brollImgsJson = call.getString("brollImgsJson", "[]");
         String camJson = call.getString("camJson", "[]");
         boolean topProgBar = call.getBoolean("topProgBar", false);
+        boolean mixArollAudio = call.getBoolean("mixArollAudio", false);
+        double voiceVol = call.getDouble("voiceVol", 1.0);
 
         if (arollPath == null || outPath == null) {
             call.reject("Missing arollPath or outPath");
@@ -509,6 +513,7 @@ public class GpuExportPlugin extends Plugin {
             int ovTexId = 0;
             int brImgTexId = 0, brImgW = 1, brImgH = 1;
             String loadedBrImgPath = "";
+            File arPcmTmp = null;
             int[] fboIds = new int[2];
             int[] fboTexIds = new int[2];
 
@@ -522,7 +527,7 @@ public class GpuExportPlugin extends Plugin {
                 File outFile = new File(outPath);
                 if (outFile.getParentFile() != null) outFile.getParentFile().mkdirs();
 
-                boolean hasAudio = audioWavPath != null && new File(audioWavPath).exists();
+                boolean hasWavAudio = audioWavPath != null && new File(audioWavPath).exists();
                 muxer = new MediaMuxer(outPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
 
                 // Configure Hardware Video Encoder
@@ -614,7 +619,7 @@ public class GpuExportPlugin extends Plugin {
                 arDec.open(getContext(), arollPath);
 
                 int wavSr = 48000;
-                if (hasAudio) {
+                if (hasWavAudio) {
                     try (FileInputStream hdrFis = new FileInputStream(audioWavPath)) {
                         byte[] hdr = new byte[44];
                         if (hdrFis.read(hdr) >= 28) {
@@ -623,7 +628,13 @@ public class GpuExportPlugin extends Plugin {
                         }
                     } catch (Exception ignored) {}
                 }
-                // Configure Audio Encoder if WAV exists
+                if (mixArollAudio && voiceVol > 0.001) {
+                    stage[0] = "aroll-audio-extract";
+                    arPcmTmp = extractArollPcm(getContext(), arollPath, clips, voiceVol, wavSr);
+                }
+                boolean hasArPcm = arPcmTmp != null && arPcmTmp.exists() && arPcmTmp.length() > 0;
+                boolean hasAudio = hasWavAudio || hasArPcm;
+                // Configure Audio Encoder if WAV or native A-Roll audio exists
                 int aTrack = -1, vTrack = -1;
                 boolean muxerStarted = false;
                 if (hasAudio) {
@@ -648,9 +659,15 @@ public class GpuExportPlugin extends Plugin {
                 List<MediaCodec.BufferInfo> aacInfos = new ArrayList<>();
                 stage[0] = "audio-encode";
                 if (hasAudio && aEnc != null) {
-                    try (FileInputStream fis = new FileInputStream(audioWavPath)) {
-                        fis.skip(44); // WAV header
-                        byte[] pcmBuf = new byte[4096];
+                    FileInputStream wavFis = hasWavAudio ? new FileInputStream(audioWavPath) : null;
+                    FileInputStream arFis = hasArPcm ? new FileInputStream(arPcmTmp) : null;
+                    try {
+                        if (wavFis != null) wavFis.skip(44); // WAV header
+                        byte[] wavBuf = new byte[4096];
+                        byte[] arBuf = new byte[4096];
+                        byte[] mixBuf = new byte[4096];
+                        boolean wavDone = (wavFis == null);
+                        boolean arDone = (arFis == null);
                         boolean aInDone = false, aOutDone = false;
                         long samplesRead = 0;
                         MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
@@ -659,13 +676,38 @@ public class GpuExportPlugin extends Plugin {
                                 int inIdx = aEnc.dequeueInputBuffer(5000);
                                 if (inIdx >= 0) {
                                     ByteBuffer ib = aEnc.getInputBuffer(inIdx);
-                                    int r = fis.read(pcmBuf, 0, Math.min(pcmBuf.length, ib.capacity()));
+                                    int chunkMax = Math.min(mixBuf.length, ib.capacity()) & ~3;
+                                    int rw = 0, ra = 0;
+                                    if (!wavDone) {
+                                        rw = wavFis.read(wavBuf, 0, chunkMax);
+                                        if (rw <= 0) { rw = 0; wavDone = true; }
+                                    }
+                                    if (!arDone) {
+                                        ra = arFis.read(arBuf, 0, chunkMax);
+                                        if (ra <= 0) { ra = 0; arDone = true; }
+                                    }
+                                    int r = Math.max(rw, ra) & ~3;
                                     if (r <= 0) {
                                         aEnc.queueInputBuffer(inIdx, 0, 0, (samplesRead * 1_000_000L) / wavSr, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
                                         aInDone = true;
                                     } else {
+                                        if (rw > 0 && ra > 0) {
+                                            for (int bi = 0; bi < r; bi += 2) {
+                                                int s1 = (bi + 1 < rw) ? (short) ((wavBuf[bi] & 0xFF) | (wavBuf[bi + 1] << 8)) : 0;
+                                                int s2 = (bi + 1 < ra) ? (short) ((arBuf[bi] & 0xFF) | (arBuf[bi + 1] << 8)) : 0;
+                                                int sum = s1 + s2;
+                                                if (sum > 32767) sum = 32767;
+                                                else if (sum < -32768) sum = -32768;
+                                                mixBuf[bi] = (byte) (sum & 0xFF);
+                                                mixBuf[bi + 1] = (byte) ((sum >> 8) & 0xFF);
+                                            }
+                                        } else if (rw > 0) {
+                                            System.arraycopy(wavBuf, 0, mixBuf, 0, r);
+                                        } else {
+                                            System.arraycopy(arBuf, 0, mixBuf, 0, r);
+                                        }
                                         ib.clear();
-                                        ib.put(pcmBuf, 0, r);
+                                        ib.put(mixBuf, 0, r);
                                         long pts = (samplesRead * 1_000_000L) / wavSr;
                                         samplesRead += r / 4; // 16-bit stereo = 4 bytes/sample
                                         aEnc.queueInputBuffer(inIdx, 0, r, pts, 0);
@@ -690,6 +732,9 @@ public class GpuExportPlugin extends Plugin {
                                 aEnc.releaseOutputBuffer(outIdx, false);
                             }
                         }
+                    } finally {
+                        if (wavFis != null) { try { wavFis.close(); } catch (Exception ignored) {} }
+                        if (arFis != null) { try { arFis.close(); } catch (Exception ignored) {} }
                     }
                     aEnc.stop(); aEnc.release(); aEnc = null;
                 }
@@ -778,12 +823,12 @@ public class GpuExportPlugin extends Plugin {
                         double hTr = ("cut".equals(activeBrImg.transition) || durImg < 1.0) ? 0.0 : Math.min(0.34, durImg * 0.28);
                         boolean hasAdjNextImg = false, hasAdjShortPrevImg = false;
                         for (BrollImgSeg ob : brollImgs) {
-                            if (ob != activeBrImg && Math.abs(ob.start - activeBrImg.end) < 0.04) hasAdjNextImg = true;
-                            if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.04 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
+                            if (ob != activeBrImg && Math.abs(ob.start - activeBrImg.end) < 0.12) hasAdjNextImg = true;
+                            if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.12 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
                         }
                         for (BrollVidSeg ob : brollVids) {
-                            if (Math.abs(ob.start - activeBrImg.end) < 0.04) hasAdjNextImg = true;
-                            if (Math.abs(ob.end - activeBrImg.start) < 0.04 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
+                            if (Math.abs(ob.start - activeBrImg.end) < 0.12) hasAdjNextImg = true;
+                            if (Math.abs(ob.end - activeBrImg.start) < 0.12 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
                         }
                         if (hTr > 0.01) {
                             String bTr = activeBrImg.transition != null ? activeBrImg.transition : "fade";
@@ -839,15 +884,15 @@ public class GpuExportPlugin extends Plugin {
                         boolean hasAdjPrev = false;
                         boolean hasAdjShortPrev = false;
                         for (BrollVidSeg ob : brollVids) {
-                            if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.04) hasAdjNext = true;
-                            if (ob != activeBr && Math.abs(ob.end - activeBr.start) < 0.04) {
+                            if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.12) hasAdjNext = true;
+                            if (ob != activeBr && Math.abs(ob.end - activeBr.start) < 0.12) {
                                 hasAdjPrev = true;
                                 if ((ob.end - ob.start) < 1.0) hasAdjShortPrev = true;
                             }
                         }
                         for (BrollImgSeg ob : brollImgs) {
-                            if (Math.abs(ob.start - activeBr.end) < 0.04) hasAdjNext = true;
-                            if (Math.abs(ob.end - activeBr.start) < 0.04) {
+                            if (Math.abs(ob.start - activeBr.end) < 0.12) hasAdjNext = true;
+                            if (Math.abs(ob.end - activeBr.start) < 0.12) {
                                 hasAdjPrev = true;
                                 if ((ob.end - ob.start) < 1.0) hasAdjShortPrev = true;
                             }
@@ -907,7 +952,7 @@ public class GpuExportPlugin extends Plugin {
                     ClipSeg arDrawClip = activeClip;
                     if (arRefS >= 0 && arRefE >= arRefS) {
                         if (outT < arRefS) arDrawClip = findClipAt(clips, Math.min(arRefE, arRefS + 0.01));
-                        else if (outT > arRefE) arDrawClip = activeClip;
+                        else if (outT > arRefE) arDrawClip = findClipAt(clips, Math.max(arRefS, arRefE - 0.01));
                     }
                     if (arDrawClip == null) arDrawClip = activeClip;
                     boolean isLandAr = arDec != null && arDec.vidW > arDec.vidH;
@@ -934,7 +979,7 @@ public class GpuExportPlugin extends Plugin {
                         BrollImgSeg adjPrevBrImg = null;
                         if (isEntering && activeBrImg != null) {
                             for (BrollImgSeg ob : brollImgs) {
-                                if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.04 && (ob.end - ob.start) >= 1.0 && ob.path != null && !ob.path.isEmpty()) {
+                                if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.12 && (ob.end - ob.start) >= 1.0 && ob.path != null && !ob.path.isEmpty()) {
                                     adjPrevBrImg = ob;
                                     break;
                                 }
@@ -1449,6 +1494,7 @@ public class GpuExportPlugin extends Plugin {
             } catch (Exception e) {
                 call.reject("GpuExport [" + stage[0] + "] failed: " + e.getClass().getSimpleName() + ": " + e.getMessage(), e);
             } finally {
+                if (arPcmTmp != null && arPcmTmp.exists()) { try { arPcmTmp.delete(); } catch (Exception ignored) {} }
                 arDec.release();
                 if (brDec != null) brDec.release();
                 if (ovTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{ovTexId}, 0); } catch (Exception ignored) {} }
@@ -1713,7 +1759,7 @@ public class GpuExportPlugin extends Plugin {
             JSONObject o = arr.getJSONObject(i);
             ClipSeg c = new ClipSeg();
             c.start = o.optDouble("start", 0); c.end = o.optDouble("end", 1);
-            c.speed = o.optDouble("speed", 1); c.scale = o.optDouble("scale", 1);
+            c.speed = o.optDouble("speed", 1); c.volume = o.optDouble("volume", 1.0); c.scale = o.optDouble("scale", 1);
             c.opacity = o.optDouble("opacity", 1); c.bright = o.optDouble("bright", 1);
             c.contrast = o.optDouble("contrast", 1); c.sat = o.optDouble("sat", 1);
             c.warm = o.optDouble("warm", 0); c.gray = o.optDouble("gray", 0);
@@ -1926,7 +1972,7 @@ public class GpuExportPlugin extends Plugin {
             for (BrollImgSeg next : list) {
                 if (next == inside) continue;
                 double hNext = ("cut".equals(next.transition) || (next.end - next.start) < 1.0) ? 0.0 : Math.min(0.34, (next.end - next.start) * 0.28);
-                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.04 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
+                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.12 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
                     return next;
                 }
             }
@@ -1953,7 +1999,7 @@ public class GpuExportPlugin extends Plugin {
             for (BrollVidSeg next : list) {
                 if (next == inside) continue;
                 double hNext = ("cut".equals(next.transition) || (next.end - next.start) < 1.0) ? 0.0 : Math.min(0.34, (next.end - next.start) * 0.28);
-                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.04 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
+                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.12 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
                     return next;
                 }
             }
@@ -2038,6 +2084,135 @@ public class GpuExportPlugin extends Plugin {
                 call.reject("saveToGallery failed: " + e.getMessage());
             }
         });
+    }
+
+
+    private File extractArollPcm(Context ctx, String arollPath, List<ClipSeg> clips, double voiceVol, int targetSr) {
+        MediaExtractor ex = null;
+        MediaCodec dec = null;
+        File tmpFile = null;
+        BufferedOutputStream bos = null;
+        try {
+            ex = new MediaExtractor();
+            if (arollPath.startsWith("content://") || arollPath.startsWith("file://")) {
+                ex.setDataSource(ctx, Uri.parse(arollPath), null);
+            } else {
+                ex.setDataSource(arollPath);
+            }
+            int aIdx = -1;
+            MediaFormat aFmt = null;
+            for (int i = 0; i < ex.getTrackCount(); i++) {
+                MediaFormat fmt = ex.getTrackFormat(i);
+                String mime = fmt.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("audio/")) {
+                    aIdx = i;
+                    aFmt = fmt;
+                    break;
+                }
+            }
+            if (aIdx < 0 || aFmt == null) return null;
+            ex.selectTrack(aIdx);
+            String mime = aFmt.getString(MediaFormat.KEY_MIME);
+            int srcSr = aFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE) ? aFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) : targetSr;
+            int srcCh = aFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT) ? aFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 2;
+            dec = MediaCodec.createDecoderByType(mime);
+            dec.configure(aFmt, null, null, 0);
+            dec.start();
+
+            tmpFile = File.createTempFile("gpu_aroll_pcm_", ".tmp", ctx.getCacheDir());
+            bos = new BufferedOutputStream(new FileOutputStream(tmpFile), 65536);
+            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+            byte[] outPair = new byte[4];
+
+            for (ClipSeg c : clips) {
+                if (cancelled) break;
+                double cStart = Math.max(0, c.start);
+                double cEnd = Math.max(cStart, c.end);
+                if (cEnd - cStart <= 0.02) continue;
+                double spd = Math.max(0.25, Math.min(3.0, c.speed > 0 ? c.speed : 1.0));
+                double gain = Math.max(0.0, Math.min(3.0, c.volume * voiceVol));
+
+                ex.seekTo((long) (cStart * 1_000_000.0), MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                dec.flush();
+                boolean inDone = false, outDone = false;
+                double srcPos = 0.0;
+                double stride = spd * (double) srcSr / (double) targetSr;
+
+                while (!outDone && !cancelled) {
+                    if (!inDone) {
+                        int inIdx = dec.dequeueInputBuffer(5000);
+                        if (inIdx >= 0) {
+                            ByteBuffer ib = dec.getInputBuffer(inIdx);
+                            int sz = ex.readSampleData(ib, 0);
+                            long ptsUs = ex.getSampleTime();
+                            if (sz < 0 || ptsUs > (long) ((cEnd + 0.15) * 1_000_000.0)) {
+                                dec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inDone = true;
+                            } else {
+                                dec.queueInputBuffer(inIdx, 0, sz, ptsUs, 0);
+                                ex.advance();
+                            }
+                        }
+                    }
+                    int outIdx = dec.dequeueOutputBuffer(info, 5000);
+                    if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        MediaFormat of = dec.getOutputFormat();
+                        if (of.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            srcSr = of.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                            stride = spd * (double) srcSr / (double) targetSr;
+                        }
+                        if (of.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            srcCh = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                        }
+                    } else if (outIdx >= 0) {
+                        if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true;
+                        if (info.size > 0) {
+                            double bufStartSec = info.presentationTimeUs / 1_000_000.0;
+                            int frameBytes = Math.max(2, srcCh * 2);
+                            int nFrames = info.size / frameBytes;
+                            double bufEndSec = bufStartSec + (nFrames / (double) Math.max(1, srcSr));
+                            if (bufEndSec >= cStart && bufStartSec <= cEnd) {
+                                ByteBuffer ob = dec.getOutputBuffer(outIdx);
+                                ob.position(info.offset);
+                                ob.order(ByteOrder.LITTLE_ENDIAN);
+                                int firstF = bufStartSec < cStart ? Math.max(0, (int) Math.floor((cStart - bufStartSec) * srcSr)) : 0;
+                                int lastF = bufEndSec > cEnd ? Math.min(nFrames, (int) Math.ceil((cEnd - bufStartSec) * srcSr)) : nFrames;
+                                if (srcPos < firstF) srcPos = firstF;
+                                while (srcPos < lastF && !cancelled) {
+                                    int fIdx = (int) srcPos;
+                                    int byteOff = info.offset + fIdx * frameBytes;
+                                    short l = ob.getShort(byteOff);
+                                    short r = (srcCh >= 2) ? ob.getShort(byteOff + 2) : l;
+                                    int lv = (int) Math.round(l * gain);
+                                    int rv = (int) Math.round(r * gain);
+                                    if (lv > 32767) lv = 32767; else if (lv < -32768) lv = -32768;
+                                    if (rv > 32767) rv = 32767; else if (rv < -32768) rv = -32768;
+                                    outPair[0] = (byte) (lv & 0xFF);
+                                    outPair[1] = (byte) ((lv >> 8) & 0xFF);
+                                    outPair[2] = (byte) (rv & 0xFF);
+                                    outPair[3] = (byte) ((rv >> 8) & 0xFF);
+                                    bos.write(outPair);
+                                    srcPos += stride;
+                                }
+                                srcPos -= nFrames;
+                                if (srcPos < 0) srcPos = 0;
+                            }
+                            if (bufStartSec > cEnd + 0.05) outDone = true;
+                        }
+                        dec.releaseOutputBuffer(outIdx, false);
+                    }
+                }
+            }
+            bos.flush();
+            return tmpFile;
+        } catch (Exception e) {
+            if (tmpFile != null && tmpFile.exists()) { try { tmpFile.delete(); } catch (Exception ignored) {} }
+            return null;
+        } finally {
+            if (bos != null) { try { bos.close(); } catch (Exception ignored) {} }
+            if (dec != null) { try { dec.stop(); dec.release(); } catch (Exception ignored) {} }
+            if (ex != null) { try { ex.release(); } catch (Exception ignored) {} }
+        }
     }
 
 }
