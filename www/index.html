@@ -3389,8 +3389,9 @@ ${styleCnt > 1 ? `{
           }
           merged.push(Number(dur.toFixed(2)));
           const prevClips = Array.isArray(state.arollClips) ? state.arollClips : [];
-          const copyKeys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "xPct", "yPct", "manualPos", "manualPip", "manualPipAt", "pipX", "pipY", "transition", "keyframes", "removed", "mask", "maskFeather", "cropT", "cropB", "cropL", "cropR"];
+          const copyKeys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "splitInnerX", "splitInnerY", "splitInnerZoom", "xPct", "yPct", "manualPos", "manualPip", "manualPipAt", "pipX", "pipY", "keyframes", "removed", "mask", "maskFeather", "cropT", "cropB", "cropL", "cropR"];
           const segs = [];
+          const usedSrcTrans = new Set();
           for (let i = 0; i < merged.length - 1; i++) {
             if (merged[i + 1] > merged[i] + 0.1) {
               const mid = (merged[i] + merged[i + 1]) * 0.5;
@@ -3398,6 +3399,11 @@ ${styleCnt > 1 ? `{
               const seg = { start: merged[i], end: merged[i + 1] };
               if (srcClip) {
                 copyKeys.forEach((k) => { if (srcClip[k] !== undefined) seg[k] = srcClip[k]; });
+                if (srcClip.transition !== undefined && !usedSrcTrans.has(srcClip)) {
+                  seg.transition = srcClip.transition;
+                  if (srcClip.manualTrans) seg.manualTrans = true;
+                  usedSrcTrans.add(srcClip);
+                }
               }
               segs.push(seg);
             }
@@ -7069,12 +7075,19 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edArPipW")) $("edArPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edArPipWLbl")) $("edArPipWLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edArPipInX")) $("edArPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); if ($("edArPipInXLbl")) $("edArPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edArPipInY")) $("edArPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); if ($("edArPipInYLbl")) $("edArPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArTrans")) $("edArTrans").onchange = (e) => { pushHistory(); item.transition = e.target.value; refreshAll(); };
+            if ($("edArTrans")) $("edArTrans").onchange = (e) => { pushHistory(); item.transition = e.target.value; item.manualTrans = true; refreshAll(); };
             if ($("edArMask")) $("edArMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
+            const isArSplitMode = () => {
+              const lay = item.layout || "auto";
+              if (lay.startsWith("split-")) return true;
+              return state.brollCues.some((b) => (b.layout || "").startsWith("split-") && Number(b.end || 0) > Number(item.start || 0) + 0.02 && Number(b.start || 0) < Number(item.end || 0) - 0.02);
+            };
+            const defSplitY0 = (mainVideo && mainVideo.videoWidth > mainVideo.videoHeight) ? 0.45 : 0.14;
             const syncArPosSliders = () => {
-              const curX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (typeof item.xPct === "number" ? item.xPct : 0.5);
-              const curY = isArPipMode ? (typeof item.pipY === "number" ? item.pipY : defPipY0) : (typeof item.yPct === "number" ? item.yPct : 0.5);
-              const xp = Math.round(curX * 100), yp = Math.round((1 - curY) * 100);
+              const spMode = !isArPipMode && isArSplitMode();
+              const curX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (spMode ? (typeof item.splitInnerX === "number" ? item.splitInnerX : 0.5) : (typeof item.xPct === "number" ? item.xPct : 0.5));
+              const curY = isArPipMode ? (typeof item.pipY === "number" ? item.pipY : defPipY0) : (spMode ? (typeof item.splitInnerY === "number" ? item.splitInnerY : defSplitY0) : (typeof item.yPct === "number" ? item.yPct : 0.5));
+              const xp = Math.round(curX * 100), yp = Math.round((spMode ? curY : (1 - curY)) * 100);
               if ($("edArPosX")) $("edArPosX").value = String(xp);
               if ($("edArPosY")) $("edArPosY").value = String(yp);
               if ($("edArPosXLbl")) $("edArPosXLbl").textContent = String(xp);
@@ -7082,25 +7095,32 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             };
             if ($("edArPosX")) $("edArPosX").oninput = (e) => {
               const val = (parseFloat(e.target.value) || 0) / 100;
-              if (isArPipMode) { item.pipX = val; item.manualPip = true; item.manualPipAt = Date.now(); } else { item.xPct = val; item.manualPos = true; }
+              if (isArPipMode) { item.pipX = val; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (isArSplitMode()) { item.splitInnerX = Math.max(0, Math.min(1, val)); if (item.splitInnerZoom == null) item.splitInnerZoom = 1.15; }
+              else { item.xPct = val; item.manualPos = true; }
               if ($("edArPosXLbl")) $("edArPosXLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edArPosY")) $("edArPosY").oninput = (e) => {
-              const val = 1 - (parseFloat(e.target.value) || 0) / 100;
-              if (isArPipMode) { item.pipY = val; item.manualPip = true; item.manualPipAt = Date.now(); } else { item.yPct = val; item.manualPos = true; }
+              const rawPct = (parseFloat(e.target.value) || 0) / 100;
+              if (isArPipMode) { item.pipY = 1 - rawPct; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (isArSplitMode()) { item.splitInnerY = Math.max(0, Math.min(1, rawPct)); if (item.splitInnerZoom == null) item.splitInnerZoom = 1.15; }
+              else { item.yPct = 1 - rawPct; item.manualPos = true; }
               if ($("edArPosYLbl")) $("edArPosYLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             const nudgeArPos = (dx, dy) => {
               pushHistory();
-              const baseX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (typeof item.xPct === "number" ? item.xPct : 0.5);
-              const baseY = isArPipMode ? (typeof item.pipY === "number" ? item.pipY : defPipY0) : (typeof item.yPct === "number" ? item.yPct : 0.5);
-              let nx = Math.max(-0.5, Math.min(1.5, baseX + dx));
-              let ny = Math.max(-0.5, Math.min(1.5, baseY + dy));
+              const spMode = !isArPipMode && isArSplitMode();
+              const baseX = isArPipMode ? (typeof item.pipX === "number" ? item.pipX : defPipX0) : (spMode ? (typeof item.splitInnerX === "number" ? item.splitInnerX : 0.5) : (typeof item.xPct === "number" ? item.xPct : 0.5));
+              const baseY = isArPipMode ? (typeof item.pipY === "number" ? item.pipY : defPipY0) : (spMode ? (typeof item.splitInnerY === "number" ? item.splitInnerY : defSplitY0) : (typeof item.yPct === "number" ? item.yPct : 0.5));
+              let nx = spMode ? Math.max(0, Math.min(1, baseX + dx)) : Math.max(-0.5, Math.min(1.5, baseX + dx));
+              let ny = spMode ? Math.max(0, Math.min(1, baseY + dy)) : Math.max(-0.5, Math.min(1.5, baseY + dy));
               if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
-              if (Math.abs(ny - 0.5) < 0.025) ny = 0.5;
-              if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); } else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
+              if (!spMode && Math.abs(ny - 0.5) < 0.025) ny = 0.5;
+              if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); }
+              else if (spMode) { item.splitInnerX = nx; item.splitInnerY = ny; if (item.splitInnerZoom == null) item.splitInnerZoom = 1.15; }
+              else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
               syncArPosSliders();
               flashCenterGuide(item);
               refreshAll();
@@ -7111,7 +7131,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             $("edArMoveD").onclick = () => nudgeArPos(0, 0.06);
             $("edArMoveReset").onclick = () => {
               pushHistory();
-              if (isArPipMode) { item.pipX = 0.5; item.pipY = 0.5; } else { delete item.xPct; delete item.yPct; delete item.manualPos; }
+              if (isArPipMode) { item.pipX = 0.5; item.pipY = 0.5; }
+              else if (isArSplitMode()) { delete item.splitInnerX; delete item.splitInnerY; delete item.splitInnerZoom; }
+              else { delete item.xPct; delete item.yPct; delete item.manualPos; }
               syncArPosSliders(); flashCenterGuide(item, 1400); refreshAll();
             };
             if ($("edArLut")) $("edArLut").onchange = (e) => { pushHistory(); if (!e.target.value) delete item.colorGrade; else item.colorGrade = e.target.value; refreshAll(); };
@@ -8539,7 +8561,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (!bCue || (bCue.transition || "fade") === "cut") return 0;
           const cueDur = Math.max(0, (bCue.end != null ? bCue.end : (bCue.start + 3)) - (bCue.start || 0));
           if (cueDur < 1.0) return 0;
-          return Math.min(0.42, cueDur * 0.30);
+          return Math.min(0.34, cueDur * 0.28);
         }
         function getUnifiedBrollTransition(bCue, t, vw, vh) {
           if (!bCue) return null;
@@ -8549,8 +8571,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const tr = bCue.transition || "fade";
           const half = getBrollTransHalf(bCue);
           const quint = (u) => { const c = Math.max(0, Math.min(1, u)); return c * c * c * (c * (c * 6 - 15) + 10); };
-          const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.14 && resolveMediaForCue(ob));
-          const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
+          const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.04 && resolveMediaForCue(ob));
+          const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.04 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
           const foUbt = resolveMediaForCue(bCue);
           const layUbt = bCue.layout || "fullscreen";
           const isOvUbt = layUbt === "overlay" || Boolean(foUbt && foUbt.isImage && (bCue.mediaType === "png" || (!bCue.manualLayout && foUbt.hasAlpha)) && !layUbt.startsWith("split-") && layUbt !== "pip" && layUbt !== "pip-circle" && layUbt !== "card-square");
@@ -8635,11 +8657,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             return true;
           });
           const uTr = (!window._drawingSplitBg && activeTransBr) ? getUnifiedBrollTransition(activeTransBr, t, bw, bh) : null;
-          const arSc = (arKf ? Number(arKf.scale || 1) : (activeAr && activeAr.scale ? Number(activeAr.scale) : 1)) * camSc * (uTr ? uTr.arZoom : 1);
+          const baseArSc = (arKf ? Number(arKf.scale || 1) : (activeAr && activeAr.scale ? Number(activeAr.scale) : 1)) * camSc * (uTr ? uTr.arZoom : 1);
           const arRot = arKf ? Number(arKf.rotate || 0) : (activeAr && activeAr.rotate ? Number(activeAr.rotate) : 0);
           const arFlip = activeAr && activeAr.flipH ? -1 : 1;
           const arOp = arKf ? Number(arKf.opacity ?? 1) : (activeAr && activeAr.opacity != null ? Number(activeAr.opacity) : 1);
-          const tb = getArollTargetBox(activeAr, vidEl, bx, by, bw, bh, splitLay, arSc);
+          const tb = getArollTargetBox(activeAr, vidEl, bx, by, bw, bh, splitLay, baseArSc);
+          const arSc = tb.isSplit ? (baseArSc * Math.max(1.0, Number((activeAr && activeAr.splitInnerZoom) || ((activeAr && (typeof activeAr.splitInnerX === "number" || typeof activeAr.splitInnerY === "number")) ? 1.15 : 1.0)))) : baseArSc;
           if (!window._drawingSplitBg && uTr && uTr.isTransitioning && (tb.isSplit || Math.abs(uTr.arDx) > 1 || Math.abs(uTr.arDy) > 1)) {
             window._drawingSplitBg = true;
             try { drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, "", t); }
@@ -8649,11 +8672,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const arIdxBox = state.arollClips.indexOf(activeAr);
             if (arIdxBox >= 0) window._renderedBoxes["aroll_" + arIdxBox] = { x: tb.x, y: tb.y, w: tb.w, h: tb.h, isCircle: activeAr.mask === "circle" };
           }
-          const hasManualArPos = Boolean(activeAr && (activeAr.manualPos || typeof activeAr.xPct === "number" || typeof activeAr.yPct === "number"));
+          const hasManualArPos = Boolean(activeAr && activeAr.manualPos);
           const safeArX = (activeAr && typeof activeAr.xPct === "number") ? activeAr.xPct : 0.5;
           const safeArY = (activeAr && typeof activeAr.yPct === "number") ? activeAr.yPct : 0.5;
-          const arDx = ((!tb.isOverlay && !tb.isSplit && activeAr) ? (safeArX - 0.5) * bw : 0) + (uTr && uTr.isTransitioning ? uTr.arDx : 0);
-          const arDy = ((!tb.isOverlay && !tb.isSplit && activeAr) ? (safeArY - 0.5) * bh : 0) + (uTr && uTr.isTransitioning ? uTr.arDy : 0);
+          const allowFsPan = Boolean(hasManualArPos && activeAr && !activeAr.layout?.startsWith("split-") && (typeof activeAr.splitInnerX !== "number" && typeof activeAr.splitInnerY !== "number"));
+          const arDx = ((allowFsPan && !tb.isOverlay && !tb.isSplit && activeAr) ? (safeArX - 0.5) * bw : 0) + (uTr && uTr.isTransitioning ? uTr.arDx : 0);
+          const arDy = ((allowFsPan && !tb.isOverlay && !tb.isSplit && activeAr) ? (safeArY - 0.5) * bh : 0) + (uTr && uTr.isTransitioning ? uTr.arDy : 0);
 
           ctx2d.save();
           ctx2d.globalAlpha = arOp;
@@ -8675,8 +8699,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             let sx = 0, sy = 0, sw = vw0, sh = vh0;
             const isLandAr = vw0 > vh0;
             const defArBy = isLandAr ? 0.45 : 0.14;
-            const arBx = tb.isSplit ? Math.max(0, Math.min(1, 1.0 - safeArX)) : 0.5;
-            const arBy = tb.isSplit ? Math.max(0, Math.min(1, hasManualArPos ? (defArBy - (safeArY - 0.5)) : defArBy)) : 0.5;
+            const spX = (activeAr && typeof activeAr.splitInnerX === "number") ? activeAr.splitInnerX : safeArX;
+            const spY = (activeAr && typeof activeAr.splitInnerY === "number") ? activeAr.splitInnerY : ((activeAr && typeof activeAr.yPct === "number" && hasManualArPos) ? activeAr.yPct : defArBy);
+            const arBx = tb.isSplit ? Math.max(0, Math.min(1, spX)) : 0.5;
+            const arBy = tb.isSplit ? Math.max(0, Math.min(1, spY)) : 0.5;
             if (vRatio > dRatio) { sw = vh0 * dRatio; sx = (vw0 - sw) * Math.max(0, Math.min(1, arBx)); }
             else if (vRatio < dRatio) { sh = vw0 / dRatio; sy = (vh0 - sh) * Math.max(0, Math.min(1, arBy)); }
             if (!tb.isOverlay && arSc > 1.001) {
@@ -10548,7 +10574,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (pipCue && t != null) {
             const uTrPip = getUnifiedBrollTransition(pipCue, t, vw, vh);
             if (uTrPip && uTrPip.isTransitioning) {
-              const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+              const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.04 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
               const k = uTrPip.inWin ? (hasAdjPrev ? 1 : uTrPip.ease) : uTrPip.outAlpha;
               pipAlpha = Math.max(0, Math.min(1, k));
               pipAnimSc = 0.86 + 0.14 * pipAlpha;
@@ -10833,7 +10859,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
           });
           if (hasPip || arDirectPip) {
-            const pipArLock = (hasPip && t > hasPip.end) ? (getActiveArollClipAt(Math.max(hasPip.start, hasPip.end - 0.01)) || activeAr) : activeAr;
+            const pipArLock = hasPip ? (getActiveArollClipAt(Math.min(hasPip.end, Math.max(hasPip.start, t))) || activeAr) : activeAr;
             if (fCss !== "none") ctx2d.filter = fCss;
             drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, pipArLock, t);
             if (fCss !== "none") ctx2d.filter = "none";
@@ -10886,15 +10912,19 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const ut = getUnifiedBrollTransition(bc, t, 100, 100);
             return Boolean(ut && ut.isTransitioning);
           });
-          const needCanvasAroll = Boolean(hasUnifiedTransPrev || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
+          const needCanvasAroll = Boolean(hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
           mainVideo.style.transformOrigin = "center center";
           let effArOp = arOp;
           let arTrDx = 0, arTrDy = 0, arTrSc = 1;
           const arHasBrollJoin = Boolean(activeAr && state.brollCues.some((bc) => resolveMediaForCue(bc) && (Math.abs((bc.end || 0) - (activeAr.start || 0)) < 0.45 || Math.abs((bc.start || 0) - (activeAr.start || 0)) < 0.45)));
-          if (activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0) {
-            const arInDur = 0.28;
-            if (t >= activeAr.start && t <= activeAr.start + arInDur) {
-              const u = Math.max(0, Math.min(1, (t - activeAr.start) / arInDur));
+          const arTransDur = 0.34;
+          const prevArForCut = (activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0 && activeAr.start > 0.05)
+            ? getActiveArollClipAt(Math.max(0, activeAr.start - 0.04))
+            : null;
+          const hasArCutTrans = Boolean(prevArForCut && prevArForCut !== activeAr && t >= activeAr.start && t <= activeAr.start + arTransDur);
+          if (!hasArCutTrans && activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0) {
+            if (t >= activeAr.start && t <= activeAr.start + arTransDur) {
+              const u = Math.max(0, Math.min(1, (t - activeAr.start) / arTransDur));
               const e = u * u * u * (u * (u * 6 - 15) + 10);
               const atr = activeAr.transition;
               if (atr === "fade" || atr === "dissolve" || atr === "flash") effArOp *= e;
@@ -11018,7 +11048,24 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
           };
 
-          if (transSceneCue && needCanvasAroll) {
+          if (!transSceneCue && hasArCutTrans && needCanvasAroll) {
+            const uAr = Math.max(0, Math.min(1, (t - activeAr.start) / arTransDur));
+            const easeAr = uAr * uAr * uAr * (uAr * (uAr * 6 - 15) + 10);
+            if (!window._sceneCvsA) window._sceneCvsA = document.createElement("canvas");
+            if (!window._sceneCvsB) window._sceneCvsB = document.createElement("canvas");
+            const cA = window._sceneCvsA, cB = window._sceneCvsB;
+            if (cA.width !== tw || cA.height !== th) { cA.width = tw; cA.height = th; }
+            if (cB.width !== tw || cB.height !== th) { cB.width = tw; cB.height = th; }
+            const xA = cA.getContext("2d"), xB = cB.getContext("2d");
+            xA.setTransform(dpr, 0, 0, dpr, 0, 0); xA.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xA, Math.max(0, activeAr.start - 0.04), t, false);
+            xB.setTransform(dpr, 0, 0, dpr, 0, 0); xB.clearRect(0, 0, cw, ch);
+            renderSceneSnapshot(xB, Math.min(state.duration || activeAr.end, activeAr.start + 0.04), t, false);
+            if (!renderGlTransition(oCtx, cA, cB, activeAr.transition, easeAr, 1, cw, ch, box)) {
+              oCtx.drawImage(cA, 0, 0, cw, ch);
+              oCtx.save(); oCtx.globalAlpha = easeAr; oCtx.drawImage(cB, 0, 0, cw, ch); oCtx.restore();
+            }
+          } else if (transSceneCue && needCanvasAroll) {
             const h = getBrollTransHalf(transSceneCue);
             const inJoin = t >= transSceneCue.start - h && t <= transSceneCue.start + h;
             const joinT = inJoin ? transSceneCue.start : transSceneCue.end;
@@ -12862,6 +12909,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   transition: c.transition || "cut",
                   xPct: typeof c.xPct === "number" ? c.xPct : 0.5,
                   yPct: typeof c.yPct === "number" ? c.yPct : 0.5,
+                  splitInnerX: typeof c.splitInnerX === "number" ? c.splitInnerX : -1,
+                  splitInnerY: typeof c.splitInnerY === "number" ? c.splitInnerY : -1,
+                  splitInnerZoom: typeof c.splitInnerZoom === "number" ? c.splitInnerZoom : 1.0,
                   manualPos: Boolean(c.manualPos),
                   manualPip: Boolean(c.manualPip),
                   manualPipAt: Number(c.manualPipAt || 0),
