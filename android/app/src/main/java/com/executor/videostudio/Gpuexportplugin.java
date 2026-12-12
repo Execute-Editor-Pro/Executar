@@ -953,13 +953,21 @@ public class GpuExportPlugin extends Plugin {
                     if (arRefS >= 0 && arRefE >= arRefS) {
                         if (outT < arRefS) arDrawClip = findClipAt(clips, Math.min(arRefE, arRefS + 0.01));
                         else if (outT > arRefE) arDrawClip = findClipAt(clips, Math.max(arRefS, arRefE - 0.01));
+                        if (arDrawClip == null || arDrawClip.splitInnerX < 0) {
+                            ClipSeg midAr = findClipAt(clips, (arRefS + arRefE) * 0.5);
+                            if (midAr != null && midAr.splitInnerX >= 0) arDrawClip = midAr;
+                        }
                     }
                     if (arDrawClip == null) arDrawClip = activeClip;
+                    ClipSeg brSplitClip = (activeBr != null && activeBr.clip != null) ? activeBr.clip : (activeBrImg != null ? activeBrImg.clip : null);
+                    double effSplitX = (arDrawClip != null && arDrawClip.splitInnerX >= 0) ? arDrawClip.splitInnerX : (brSplitClip != null && brSplitClip.splitInnerX >= 0 ? brSplitClip.splitInnerX : (arDrawClip != null ? arDrawClip.xPct : 0.5));
                     boolean isLandAr = arDec != null && arDec.vidW > arDec.vidH;
                     float defSplitY = isLandAr ? 0.45f : 0.14f;
-                    float splitXBias = arDrawClip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - (arDrawClip.splitInnerX >= 0 ? arDrawClip.splitInnerX : arDrawClip.xPct))) : 0.5f;
-                    float splitYBias = arDrawClip != null ? (float) Math.max(0.0, Math.min(1.0, arDrawClip.splitInnerY >= 0 ? arDrawClip.splitInnerY : (arDrawClip.manualPos ? arDrawClip.yPct : defSplitY))) : defSplitY;
-                    float splitCamSc = camSc * (arDrawClip != null ? (float) Math.max(1.0, arDrawClip.splitInnerZoom > 1.001 ? arDrawClip.splitInnerZoom : 1.0) : 1.0f);
+                    double effSplitY = (arDrawClip != null && arDrawClip.splitInnerY >= 0) ? arDrawClip.splitInnerY : (brSplitClip != null && brSplitClip.splitInnerY >= 0 ? brSplitClip.splitInnerY : (arDrawClip != null && arDrawClip.manualPos ? arDrawClip.yPct : defSplitY));
+                    double effSplitZoom = (arDrawClip != null && arDrawClip.splitInnerZoom > 1.001) ? arDrawClip.splitInnerZoom : (brSplitClip != null && brSplitClip.splitInnerZoom > 1.001 ? brSplitClip.splitInnerZoom : 1.0);
+                    float splitXBias = (float) Math.max(0.0, Math.min(1.0, 1.0 - effSplitX));
+                    float splitYBias = (float) Math.max(0.0, Math.min(1.0, effSplitY));
+                    float splitCamSc = camSc * (float) Math.max(1.0, effSplitZoom);
                     boolean isUnifiedLayout = "fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay)
                         || "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
                     boolean useUnifiedFbo = isUnifiedLayout && ((activeBr != null && brDec != null && (brVidInWin || brVidOutWin))
@@ -1774,6 +1782,8 @@ public class GpuExportPlugin extends Plugin {
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
             c.manualPipAt = o.optLong("manualPipAt", 0L);
+            c.splitInnerX = o.optDouble("splitInnerX", -1.0); c.splitInnerY = o.optDouble("splitInnerY", -1.0);
+            c.splitInnerZoom = o.optDouble("splitInnerZoom", 1.0);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
             c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
@@ -1892,6 +1902,8 @@ public class GpuExportPlugin extends Plugin {
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
             c.manualPipAt = o.optLong("manualPipAt", 0L);
+            c.splitInnerX = o.optDouble("splitInnerX", -1.0); c.splitInnerY = o.optDouble("splitInnerY", -1.0);
+            c.splitInnerZoom = o.optDouble("splitInnerZoom", 1.0);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0); c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
             c.pipInnerX = o.optDouble("pipInnerX", 0.5); c.pipInnerY = o.optDouble("pipInnerY", -1.0);
@@ -1957,6 +1969,8 @@ public class GpuExportPlugin extends Plugin {
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
             c.manualPipAt = o.optLong("manualPipAt", 0L);
+            c.splitInnerX = o.optDouble("splitInnerX", -1.0); c.splitInnerY = o.optDouble("splitInnerY", -1.0);
+            c.splitInnerZoom = o.optDouble("splitInnerZoom", 1.0);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.isCircle = o.optBoolean("isCircle", false);
             b.clip = c;
@@ -2088,6 +2102,144 @@ public class GpuExportPlugin extends Plugin {
         });
     }
 
+
+    @PluginMethod
+    public void extractVoicePeaks(PluginCall call) {
+        final String arollPath = call.getString("arollPath");
+        if (arollPath == null || arollPath.isEmpty()) {
+            call.reject("Missing arollPath");
+            return;
+        }
+        new Thread(() -> {
+            MediaExtractor ex = null;
+            MediaCodec dec = null;
+            try {
+                ex = new MediaExtractor();
+                Context ctx = getContext();
+                if (arollPath.startsWith("content://") || arollPath.startsWith("file://")) {
+                    ex.setDataSource(ctx, Uri.parse(arollPath), null);
+                } else {
+                    ex.setDataSource(arollPath);
+                }
+                int aIdx = -1;
+                MediaFormat aFmt = null;
+                for (int i = 0; i < ex.getTrackCount(); i++) {
+                    MediaFormat fmt = ex.getTrackFormat(i);
+                    String mime = fmt.getString(MediaFormat.KEY_MIME);
+                    if (mime != null && mime.startsWith("audio/")) {
+                        aIdx = i;
+                        aFmt = fmt;
+                        break;
+                    }
+                }
+                if (aIdx < 0 || aFmt == null) {
+                    JSObject emptyRes = new JSObject();
+                    emptyRes.put("winSec", 0.05);
+                    emptyRes.put("rms", new JSArray());
+                    emptyRes.put("onThresh", 0.015);
+                    emptyRes.put("offThresh", 0.010);
+                    emptyRes.put("peakMax", 0.25);
+                    call.resolve(emptyRes);
+                    return;
+                }
+                ex.selectTrack(aIdx);
+                String mime = aFmt.getString(MediaFormat.KEY_MIME);
+                int srcSr = aFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE) ? aFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) : 44100;
+                int srcCh = aFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT) ? aFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 2;
+                dec = MediaCodec.createDecoderByType(mime);
+                dec.configure(aFmt, null, null, 0);
+                dec.start();
+
+                int winSamples = Math.max(128, (int) Math.round(srcSr * 0.05));
+                double winSum = 0.0;
+                int winCnt = 0;
+                List<Double> rmsList = new ArrayList<>();
+                List<Double> activeVals = new ArrayList<>();
+                double peakMax = 0.01;
+
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+                boolean inDone = false, outDone = false;
+                while (!outDone) {
+                    if (!inDone) {
+                        int inIdx = dec.dequeueInputBuffer(5000);
+                        if (inIdx >= 0) {
+                            ByteBuffer ib = dec.getInputBuffer(inIdx);
+                            int sz = ex.readSampleData(ib, 0);
+                            long ptsUs = ex.getSampleTime();
+                            if (sz < 0) {
+                                dec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                                inDone = true;
+                            } else {
+                                dec.queueInputBuffer(inIdx, 0, sz, ptsUs, 0);
+                                ex.advance();
+                            }
+                        }
+                    }
+                    int outIdx = dec.dequeueOutputBuffer(info, 5000);
+                    if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        MediaFormat of = dec.getOutputFormat();
+                        if (of.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                            srcSr = of.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+                            winSamples = Math.max(128, (int) Math.round(srcSr * 0.05));
+                        }
+                        if (of.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                            srcCh = of.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+                        }
+                    } else if (outIdx >= 0) {
+                        if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true;
+                        if (info.size > 0) {
+                            ByteBuffer ob = dec.getOutputBuffer(outIdx);
+                            ob.order(ByteOrder.LITTLE_ENDIAN);
+                            int frameBytes = Math.max(2, srcCh * 2);
+                            int nFrames = info.size / frameBytes;
+                            for (int fi = 0; fi < nFrames; fi += 8) {
+                                short s = ob.getShort(info.offset + fi * frameBytes);
+                                double v = s / 32768.0;
+                                winSum += v * v;
+                                winCnt += 8;
+                                if (winCnt >= winSamples) {
+                                    double rms = Math.sqrt(winSum / Math.max(1, winCnt / 8));
+                                    rmsList.add(rms);
+                                    if (rms > 0.005) activeVals.add(rms);
+                                    if (rms > peakMax) peakMax = rms;
+                                    winSum = 0.0;
+                                    winCnt = 0;
+                                }
+                            }
+                        }
+                        dec.releaseOutputBuffer(outIdx, false);
+                    }
+                }
+                if (winCnt > 0) {
+                    double rms = Math.sqrt(winSum / Math.max(1, winCnt / 8));
+                    rmsList.add(rms);
+                    if (rms > 0.005) activeVals.add(rms);
+                    if (rms > peakMax) peakMax = rms;
+                }
+                double speechRef = 0.08;
+                if (!activeVals.isEmpty()) {
+                    java.util.Collections.sort(activeVals);
+                    speechRef = activeVals.get(Math.min(activeVals.size() - 1, (int) Math.floor(activeVals.size() * 0.70)));
+                }
+                double onThresh = Math.max(0.008, Math.min(0.025, speechRef * 0.24));
+                double offThresh = onThresh * 0.65;
+                JSArray arr = new JSArray();
+                for (double r : rmsList) arr.put(Math.round(r * 10000.0) / 10000.0);
+                JSObject res = new JSObject();
+                res.put("winSec", 0.05);
+                res.put("rms", arr);
+                res.put("onThresh", onThresh);
+                res.put("offThresh", offThresh);
+                res.put("peakMax", peakMax);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("extractVoicePeaks failed: " + e.getMessage(), e);
+            } finally {
+                if (dec != null) { try { dec.stop(); dec.release(); } catch (Exception ignored) {} }
+                if (ex != null) { try { ex.release(); } catch (Exception ignored) {} }
+            }
+        }).start();
+    }
 
     private File extractArollPcm(Context ctx, String arollPath, List<ClipSeg> clips, double voiceVol, int targetSr) {
         MediaExtractor ex = null;
