@@ -1020,7 +1020,7 @@
         border-color:rgba(110,231,183,.55) !important;
       }
       .tl-block.music{
-        background-image:linear-gradient(180deg,rgba(14,165,233,.44),rgba(3,105,161,.56)) !important;
+        background-color:rgba(8,66,99,.72) !important;
         border-color:rgba(125,211,252,.58) !important;
       }
       .tl-block.sfx{
@@ -2650,6 +2650,7 @@ ${styleCnt > 1 ? `{
           state.arollFile = file;
           state.duration = 0;
           state.decodedVoice = null;
+          state._nativeDuckEnv = null;
           state.waveformPeaks = null;
           state.arollThumbUrl = null;
           window._generatingArThumb = false;
@@ -2685,7 +2686,34 @@ ${styleCnt > 1 ? `{
               if (!AC) return;
               const maxBytes = 180 * 1024 * 1024;
               if (file.size > maxBytes) {
-                showToast("Large file (>180MB): video & GPU export active (skipping waveform RAM decode)");
+                showToast("Large file (>180MB): GPU export & streaming voice peaks active");
+                try {
+                  if (state._arollSavingPromise) await state._arollSavingPromise;
+                  const gp = getGpuExportPlugin();
+                  if (gp && typeof gp.extractVoicePeaks === "function" && isCapNative()) {
+                    const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+                    let arFsPath = "";
+                    if (state.arollRelPath && fs) {
+                      const u = await fs.getUri({ path: state.arollRelPath, directory: "DOCUMENTS" });
+                      arFsPath = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+                    }
+                    if (arFsPath) {
+                      const pkRes = await gp.extractVoicePeaks({ arollPath: arFsPath });
+                      if (pkRes && Array.isArray(pkRes.rms) && pkRes.rms.length) {
+                        const rmsArr = new Float32Array(pkRes.rms);
+                        state._nativeDuckEnv = {
+                          winSec: Number(pkRes.winSec || 0.05),
+                          rmsArr,
+                          onThresh: Number(pkRes.onThresh || 0.015),
+                          offThresh: Number(pkRes.offThresh || 0.010),
+                        };
+                        state.waveformPeaks = rmsArr;
+                        state.waveformPeakMax = Number(pkRes.peakMax || 0.25);
+                        drawWaveform();
+                      }
+                    }
+                  }
+                } catch (pkErr) { console.warn("Native voice peaks:", pkErr); }
                 return;
               }
               let buf = await file.arrayBuffer();
@@ -3440,18 +3468,25 @@ ${styleCnt > 1 ? `{
             } else if (srcKind === "broll") {
               (state.arollClips || []).forEach((ac) => { if (overlaps(srcItem, ac)) copyPip(ac); });
             }
-          } else if (mode === "split" && srcKind === "aroll") {
+          } else if (mode === "split") {
             const sKeys = ["splitInnerX", "splitInnerY", "splitInnerZoom"];
             const near = (a, b) => Number(b.end || 0) >= Number(a.start || 0) - 0.45 && Number(b.start || 0) <= Number(a.end || 0) + 0.45;
-            (state.brollCues || []).forEach((bc) => {
-              if (!near(srcItem, bc) || !(bc.layout || "").startsWith("split-")) return;
-              sKeys.forEach((k) => { if (srcItem[k] !== undefined) bc[k] = srcItem[k]; });
-              (state.arollClips || []).forEach((ac) => {
-                if (ac !== srcItem && near(bc, ac)) {
-                  sKeys.forEach((k) => { if (srcItem[k] !== undefined) ac[k] = srcItem[k]; });
-                }
+            if (srcKind === "aroll") {
+              (state.brollCues || []).forEach((bc) => {
+                if (!near(srcItem, bc) || !(bc.layout || "").startsWith("split-")) return;
+                sKeys.forEach((k) => { if (srcItem[k] !== undefined) bc[k] = srcItem[k]; });
+                (state.arollClips || []).forEach((ac) => {
+                  if (ac !== srcItem && near(bc, ac)) {
+                    sKeys.forEach((k) => { if (srcItem[k] !== undefined) ac[k] = srcItem[k]; });
+                  }
+                });
               });
-            });
+            } else if (srcKind === "broll" && (srcItem.layout || "").startsWith("split-")) {
+              (state.arollClips || []).forEach((ac) => {
+                if (!near(srcItem, ac)) return;
+                sKeys.forEach((k) => { if (srcItem[k] !== undefined) ac[k] = srcItem[k]; });
+              });
+            }
           }
         }
 
@@ -3600,7 +3635,7 @@ ${styleCnt > 1 ? `{
           if (state.exportUrl) { try { URL.revokeObjectURL(state.exportUrl); } catch {} }
           (state.brollFiles || []).forEach((bf) => { if (bf && bf.url && bf.url.startsWith("blob:")) { try { URL.revokeObjectURL(bf.url); } catch {} } });
           state.videoUrl = ""; state.arollName = "A-Roll"; state.arollFile = null; state.arollRelPath = ""; state.arollNativeUri = ""; state.duration = 0;
-          state.decodedVoice = null; state.decodedMusic = null; state.musicRelPath = ""; state.musicName = ""; state.musicClips = []; state.musicBeats = []; state.waveformPeaks = null; state.audioExtracted = false; state.arollThumbUrl = null;
+          state.decodedVoice = null; state._nativeDuckEnv = null; state.decodedMusic = null; state.musicRelPath = ""; state.musicName = ""; state.musicClips = []; state.musicBeats = []; state.waveformPeaks = null; state.audioExtracted = false; state.arollThumbUrl = null;
           state.arollClips = []; state.brollCues = []; state.popupCues = [];
           state.cameraCues = []; state.sfxCues = []; state.captionCues = []; state.editPlan = null;
           state.brollFiles = [];
@@ -4227,8 +4262,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         function drawWaveform() {
-          if (!state.audioExtracted || !tlWaveform || !state.decodedVoice) return;
-          if (!state.waveformPeaks) computeWaveformPeaks();
+          if (!state.audioExtracted || !tlWaveform || (!state.decodedVoice && !state.waveformPeaks)) return;
+          if (!state.waveformPeaks && state.decodedVoice) computeWaveformPeaks();
           const peaks = state.waveformPeaks;
           if (!peaks) return;
           const rect = tlWaveform.getBoundingClientRect();
@@ -4239,7 +4274,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const ctx = tlWaveform.getContext("2d");
           ctx.clearRect(0, 0, w, h);
           const tlDur = getTimelineDuration();
-          const vDur = state.decodedVoice.duration || state.duration || 1;
+          const vDur = (state.decodedVoice && state.decodedVoice.duration) || state.duration || 1;
           const norm = Math.max(0.08, state.waveformPeakMax || 1);
           const clips = (state.arollClips && state.arollClips.length) ? state.arollClips : [{ start: 0, end: state.duration || vDur }];
           ctx.fillStyle = "#38bdf8";
@@ -5507,10 +5542,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     } catch {}
                   }
                   if (item._waveUrl) {
-                    div.style.backgroundImage = `url("${item._waveUrl}")`;
+                    div.style.setProperty("background-image", `url("${item._waveUrl}")`, "important");
                     div.style.backgroundSize = "100% 100%";
                     div.style.backgroundRepeat = "no-repeat";
+                  } else {
+                    div.style.backgroundImage = "linear-gradient(180deg,rgba(14,165,233,.44),rgba(3,105,161,.56))";
                   }
+                } else {
+                  div.style.backgroundImage = "linear-gradient(180deg,rgba(14,165,233,.44),rgba(3,105,161,.56))";
                 }
               }
 
@@ -6112,6 +6151,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 tools.push(["Delete", ic.del, () => tlDelBtn.click(), "color:var(--danger)"]);
               } else if (kind === "music") {
                 tools.push(["Split", ic.split, () => tlCutBtn.click(), "color:var(--accent)"]);
+                tools.push(["Keyframe", ic.kf, () => openInspAndPill(null, "Music Clip"), "color:var(--accent)"]);
                 tools.push(["Volume", ic.vol, () => openInspAndPill(null, "Music Clip")]);
                 tools.push(["Audio Panel", ic.edit, () => openMediaAtTab("ccTabAudio", "Audio")]);
                 tools.push(["Duplicate", ic.dup, () => ctxDupBtn.click()]);
@@ -11684,7 +11724,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         function getVoiceDuckEnvelope(decodedVoice) {
-          if (!decodedVoice || typeof decodedVoice.getChannelData !== "function") return null;
+          if (!decodedVoice || typeof decodedVoice.getChannelData !== "function") return state._nativeDuckEnv || null;
           if (decodedVoice._duckEnv) return decodedVoice._duckEnv;
           const vData = decodedVoice.getChannelData(0);
           const sr = decodedVoice.sampleRate || 44100;
@@ -12557,6 +12597,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               }
               return outDur;
             };
+            const mapOutToSrc = (ot) => {
+              let acc = 0;
+              for (const c of keptClips) {
+                const segOut = (c.end - c.start) / c.speed;
+                if (ot <= acc + segOut) return c.start + Math.max(0, ot - acc) * c.speed;
+                acc += segOut;
+              }
+              return keptClips.length ? keptClips[keptClips.length - 1].end : ot;
+            };
 
             const bgmTrackMuted = Boolean(state.trackFlags["BGM"] && state.trackFlags["BGM"].muted);
             const sfxTrackMuted = Boolean(state.trackFlags["SFX"] && state.trackFlags["SFX"].muted);
@@ -12967,6 +13016,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     manualPos: Boolean(bc.manualPos || bc.manualPipPos),
                     manualPip: Boolean(bc.manualPip || bc.manualPipPos),
                     manualPipAt: Number(bc.manualPipAt || 0),
+                    splitInnerX: typeof bc.splitInnerX === "number" ? bc.splitInnerX : -1,
+                    splitInnerY: typeof bc.splitInnerY === "number" ? bc.splitInnerY : -1,
+                    splitInnerZoom: typeof bc.splitInnerZoom === "number" ? bc.splitInnerZoom : 1.0,
                     pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
                     pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
                     pipBoxScale: Number(bc.pipBoxScale || 1),
@@ -13154,6 +13206,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       manualPos: Boolean(bc.manualPos || bc.manualPipPos),
                       manualPip: Boolean(bc.manualPip || bc.manualPipPos),
                       manualPipAt: Number(bc.manualPipAt || 0),
+                      splitInnerX: typeof bc.splitInnerX === "number" ? bc.splitInnerX : -1,
+                      splitInnerY: typeof bc.splitInnerY === "number" ? bc.splitInnerY : -1,
+                      splitInnerZoom: typeof bc.splitInnerZoom === "number" ? bc.splitInnerZoom : 1.0,
                       pipX: typeof bc.pipX === "number" ? bc.pipX : -1,
                       pipY: typeof bc.pipY === "number" ? bc.pipY : -1,
                       pipBoxScale: Number(bc.pipBoxScale || 1),
