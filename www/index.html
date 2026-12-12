@@ -10912,16 +10912,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const ut = getUnifiedBrollTransition(bc, t, 100, 100);
             return Boolean(ut && ut.isTransitioning);
           });
-          const needCanvasAroll = Boolean(hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
-          mainVideo.style.transformOrigin = "center center";
-          let effArOp = arOp;
-          let arTrDx = 0, arTrDy = 0, arTrSc = 1;
           const arHasBrollJoin = Boolean(activeAr && state.brollCues.some((bc) => resolveMediaForCue(bc) && (Math.abs((bc.end || 0) - (activeAr.start || 0)) < 0.45 || Math.abs((bc.start || 0) - (activeAr.start || 0)) < 0.45)));
           const arTransDur = 0.34;
           const prevArForCut = (activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0 && activeAr.start > 0.05)
             ? getActiveArollClipAt(Math.max(0, activeAr.start - 0.04))
             : null;
           const hasArCutTrans = Boolean(prevArForCut && prevArForCut !== activeAr && t >= activeAr.start && t <= activeAr.start + arTransDur);
+          const needCanvasAroll = Boolean(hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
+          mainVideo.style.transformOrigin = "center center";
+          let effArOp = arOp;
+          let arTrDx = 0, arTrDy = 0, arTrSc = 1;
           if (!hasArCutTrans && activeAr && !arHasBrollJoin && activeAr.transition && activeAr.transition !== "cut" && ((activeAr.end || 0) - (activeAr.start || 0)) >= 1.0) {
             if (t >= activeAr.start && t <= activeAr.start + arTransDur) {
               const u = Math.max(0, Math.min(1, (t - activeAr.start) / arTransDur));
