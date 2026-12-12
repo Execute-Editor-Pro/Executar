@@ -805,11 +805,11 @@
 .cc-preset-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:99px;border:1px solid var(--border);background:var(--bg-2);color:var(--text);font-size:11px;cursor:pointer}
 .cc-preset-chip:hover,.cc-preset-chip.active{border-color:var(--accent);color:var(--accent)}
 .cc-preset-del{border:none;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;padding:0 2px;line-height:1}
-#customColorPickerModal .modal-card{max-width:340px !important;padding:14px !important}
-.ccp-sv-box{position:relative;width:100%;height:150px;border-radius:10px;overflow:hidden;border:1px solid var(--border);touch-action:none;cursor:crosshair}
+#customColorPickerModal .modal-card{max-width:340px !important;max-height:78dvh !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;padding:14px !important}
+.ccp-sv-box{position:relative;width:100%;height:120px;border-radius:10px;overflow:hidden;border:1px solid var(--border);touch-action:none;cursor:crosshair}
 .ccp-sv-cursor{position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.6);transform:translate(-50%,-50%);pointer-events:none}
 .ccp-hue-bar{width:100%;height:16px;border-radius:99px;margin-top:10px;background:linear-gradient(90deg,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%);-webkit-appearance:none;appearance:none;outline:none;border:1px solid var(--border)}
-.ccp-swatch-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;max-height:96px;overflow-y:auto}
+.ccp-swatch-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px;max-height:112px;overflow-y:auto;scrollbar-width:thin}
 .ccp-swatch{position:relative;width:28px;height:28px;border-radius:8px;border:2px solid rgba(255,255,255,.22);cursor:pointer;flex-shrink:0}
 .ccp-swatch-x{position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:#111;color:#fff;border:1px solid rgba(255,255,255,.35);font-size:9px;line-height:12px;text-align:center;cursor:pointer;display:none}
 .ccp-swatch:hover .ccp-swatch-x,.ccp-swatch.editing .ccp-swatch-x{display:block}
@@ -2810,7 +2810,13 @@ ${styleCnt > 1 ? `{
           const idx = loadMusicLibIndex();
           let entry = idx[qKey];
           if (!entry) {
-            const matchKey = Object.keys(idx).find((k) => k.includes(qKey) || qKey.includes(k));
+            const keys = Object.keys(idx);
+            let matchKey = keys.find((k) => k.includes(qKey) || qKey.includes(k));
+            if (!matchKey) {
+              const words = qKey.split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+              matchKey = keys.find((k) => words.some((w) => k.includes(w)));
+            }
+            if (!matchKey && keys.length) matchKey = keys[keys.length - 1];
             if (matchKey) entry = idx[matchKey];
           }
           if (!entry) return null;
@@ -3011,13 +3017,13 @@ ${styleCnt > 1 ? `{
           }, null, 2);
         });
 
-        applyRecipeBtn.addEventListener("click", () => {
+        applyRecipeBtn.addEventListener("click", async () => {
           try {
             const match = recipeInput.value.trim().match(/\{[\s\S]*\}/);
             if (!match) throw new Error("No JSON object found");
             const rawData = JSON.parse(match[0]);
 
-            const applyStyleObj = (data) => {
+            const applyStyleObj = async (data) => {
               if (!data || typeof data !== "object") throw new Error("Recipe must be a JSON object");
               const hasAnyArray = Array.isArray(data.broll) || Array.isArray(data.popups) || Array.isArray(data.sfx) || Array.isArray(data.cameraZoom);
               if (!hasAnyArray) throw new Error("Recipe missing broll, popups, sfx, or cameraZoom arrays");
@@ -3187,7 +3193,7 @@ ${styleCnt > 1 ? `{
                 });
               }
               bindKitAssetsForRecipe(data);
-              if (!state.decodedMusic) autoAttachSavedMusicForRecipe(data);
+              if (!state.decodedMusic) await autoAttachSavedMusicForRecipe(data);
               validateCues();
               scheduleAutosave();
               renderCueList();
@@ -3217,8 +3223,8 @@ ${styleCnt > 1 ? `{
                 btn.style.width = "100%";
                 const bCnt = (st.broll || []).length, pCnt = (st.popups || []).length, zCnt = (st.cameraZoom || []).length;
                 btn.innerHTML = `<span class="menu-tile-title">${escapeHtml(st.styleName || ("Style " + (idx + 1)))}</span><span class="menu-tile-sub">${escapeHtml(st.vibe || "")} (${bCnt} Media · ${pCnt} Text · ${zCnt} Zoom)</span>`;
-                btn.onclick = () => {
-                  applyStyleObj(st);
+                btn.onclick = async () => {
+                  await applyStyleObj(st);
                   $("winStylePicker").classList.remove("open");
                 };
                 listEl.appendChild(btn);
@@ -3226,7 +3232,7 @@ ${styleCnt > 1 ? `{
               closeAllStudioWindows();
               $("winStylePicker").classList.add("open");
             } else {
-              applyStyleObj(rawData);
+              await applyStyleObj(rawData);
               goToStep(3);
             }
           } catch (e) {
@@ -6644,6 +6650,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   const ctx = new AC();
                   const buf = await ctx.decodeAudioData(await f.arrayBuffer());
                   if (ctx.close) await ctx.close().catch(() => {});
+                  if (mc.trackName) await saveMusicToGlobalLibrary(mc.trackName, f);
+                  await saveMusicToGlobalLibrary(f.name, f);
                   mc.decodedAudio = buf;
                   mc.musicFileName = f.name;
                   if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
@@ -7096,7 +7104,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edArPosX")) $("edArPosX").oninput = (e) => {
               const val = (parseFloat(e.target.value) || 0) / 100;
               if (isArPipMode) { item.pipX = val; item.manualPip = true; item.manualPipAt = Date.now(); }
-              else if (isArSplitMode()) { item.splitInnerX = Math.max(0, Math.min(1, val)); if (item.splitInnerZoom == null) item.splitInnerZoom = 1.15; }
+              else if (isArSplitMode()) { item.splitInnerX = Math.max(0, Math.min(1, val)); }
               else { item.xPct = val; item.manualPos = true; }
               if ($("edArPosXLbl")) $("edArPosXLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
@@ -7104,7 +7112,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edArPosY")) $("edArPosY").oninput = (e) => {
               const rawPct = (parseFloat(e.target.value) || 0) / 100;
               if (isArPipMode) { item.pipY = 1 - rawPct; item.manualPip = true; item.manualPipAt = Date.now(); }
-              else if (isArSplitMode()) { item.splitInnerY = Math.max(0, Math.min(1, rawPct)); if (item.splitInnerZoom == null) item.splitInnerZoom = 1.15; }
+              else if (isArSplitMode()) { item.splitInnerY = Math.max(0, Math.min(1, rawPct)); }
               else { item.yPct = 1 - rawPct; item.manualPos = true; }
               if ($("edArPosYLbl")) $("edArPosYLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
@@ -7119,7 +7127,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
               if (!spMode && Math.abs(ny - 0.5) < 0.025) ny = 0.5;
               if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); }
-              else if (spMode) { item.splitInnerX = nx; item.splitInnerY = ny; if (item.splitInnerZoom == null) item.splitInnerZoom = 1.15; }
+              else if (spMode) { item.splitInnerX = nx; item.splitInnerY = ny; }
               else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
               syncArPosSliders();
               flashCenterGuide(item);
@@ -8662,7 +8670,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const arFlip = activeAr && activeAr.flipH ? -1 : 1;
           const arOp = arKf ? Number(arKf.opacity ?? 1) : (activeAr && activeAr.opacity != null ? Number(activeAr.opacity) : 1);
           const tb = getArollTargetBox(activeAr, vidEl, bx, by, bw, bh, splitLay, baseArSc);
-          const arSc = tb.isSplit ? (baseArSc * Math.max(1.0, Number((activeAr && activeAr.splitInnerZoom) || ((activeAr && (typeof activeAr.splitInnerX === "number" || typeof activeAr.splitInnerY === "number")) ? 1.15 : 1.0)))) : baseArSc;
+          const arSc = tb.isSplit ? (baseArSc * Math.max(1.0, Number((activeAr && activeAr.splitInnerZoom) || 1.0))) : baseArSc;
           if (!window._drawingSplitBg && uTr && uTr.isTransitioning && (tb.isSplit || Math.abs(uTr.arDx) > 1 || Math.abs(uTr.arDy) > 1)) {
             window._drawingSplitBg = true;
             try { drawArollOnCanvas(ctx2d, vidEl, activeAr, bx, by, bw, bh, camSc, fCss, "", t); }
@@ -8701,7 +8709,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const defArBy = isLandAr ? 0.45 : 0.14;
             const spX = (activeAr && typeof activeAr.splitInnerX === "number") ? activeAr.splitInnerX : safeArX;
             const spY = (activeAr && typeof activeAr.splitInnerY === "number") ? activeAr.splitInnerY : ((activeAr && typeof activeAr.yPct === "number" && hasManualArPos) ? activeAr.yPct : defArBy);
-            const arBx = tb.isSplit ? Math.max(0, Math.min(1, spX)) : 0.5;
+            const arBx = tb.isSplit ? Math.max(0, Math.min(1, 1.0 - spX)) : 0.5;
             const arBy = tb.isSplit ? Math.max(0, Math.min(1, spY)) : 0.5;
             if (vRatio > dRatio) { sw = vh0 * dRatio; sx = (vw0 - sw) * Math.max(0, Math.min(1, arBx)); }
             else if (vRatio < dRatio) { sh = vw0 / dRatio; sy = (vh0 - sh) * Math.max(0, Math.min(1, arBy)); }
@@ -10908,7 +10916,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const isOvGfx = bLay === "overlay" || (!bc.manualLayout && fo.isImage && (bc.mediaType === "png" || fo.hasAlpha) && !bLay.startsWith("split-") && bLay !== "pip" && bLay !== "pip-circle");
             if (isOvGfx || bLay === "pip" || bLay === "pip-circle") return false;
             const h = getBrollTransHalf(bc);
-            if (h > 0.01 && ((t >= bc.start - h - 0.15 && t <= bc.start + h + 0.05) || (t >= bc.end - h - 0.05 && t <= bc.end + h + 0.15))) return true;
+            if (h > 0.01 && ((t >= bc.start - h && t <= bc.start + h) || (t >= bc.end - h && t <= bc.end + h))) return true;
             const ut = getUnifiedBrollTransition(bc, t, 100, 100);
             return Boolean(ut && ut.isTransitioning);
           });
@@ -10918,7 +10926,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             ? getActiveArollClipAt(Math.max(0, activeAr.start - 0.04))
             : null;
           const hasArCutTrans = Boolean(prevArForCut && prevArForCut !== activeAr && t >= activeAr.start && t <= activeAr.start + arTransDur);
-          const needCanvasAroll = Boolean(hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
+          const needCanvasAroll = Boolean((mainVideo && mainVideo.readyState >= 2) || hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
           mainVideo.style.transformOrigin = "center center";
           let effArOp = arOp;
           let arTrDx = 0, arTrDy = 0, arTrSc = 1;
@@ -11689,7 +11697,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           triggerPreviewAudioAt(t);
           updatePreviewMusicDucking(t);
           const nowMs = performance.now();
-          if (nowMs - _lastPreviewDrawMs >= 32 || Math.abs(t - _lastPreviewDrawT) >= 0.033) {
+          if (nowMs - _lastPreviewDrawMs >= 15 || Math.abs(t - _lastPreviewDrawT) >= 0.016) {
             _lastPreviewDrawMs = nowMs;
             _lastPreviewDrawT = t;
             renderOverlayAt(t);
