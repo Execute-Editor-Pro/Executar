@@ -912,9 +912,9 @@ public class GpuExportPlugin extends Plugin {
                     if (arDrawClip == null) arDrawClip = activeClip;
                     boolean isLandAr = arDec != null && arDec.vidW > arDec.vidH;
                     float defSplitY = isLandAr ? 0.45f : 0.14f;
-                    float splitXBias = arDrawClip != null ? (float) Math.max(0.0, Math.min(1.0, arDrawClip.splitInnerX >= 0 ? arDrawClip.splitInnerX : arDrawClip.xPct)) : 0.5f;
+                    float splitXBias = arDrawClip != null ? (float) Math.max(0.0, Math.min(1.0, 1.0 - (arDrawClip.splitInnerX >= 0 ? arDrawClip.splitInnerX : arDrawClip.xPct))) : 0.5f;
                     float splitYBias = arDrawClip != null ? (float) Math.max(0.0, Math.min(1.0, arDrawClip.splitInnerY >= 0 ? arDrawClip.splitInnerY : (arDrawClip.manualPos ? arDrawClip.yPct : defSplitY))) : defSplitY;
-                    float splitCamSc = camSc * (arDrawClip != null ? (float) Math.max(1.0, arDrawClip.splitInnerZoom > 1.001 ? arDrawClip.splitInnerZoom : ((arDrawClip.splitInnerX >= 0 || arDrawClip.splitInnerY >= 0) ? 1.15 : 1.0)) : 1.0f);
+                    float splitCamSc = camSc * (arDrawClip != null ? (float) Math.max(1.0, arDrawClip.splitInnerZoom > 1.001 ? arDrawClip.splitInnerZoom : 1.0) : 1.0f);
                     boolean isUnifiedLayout = "fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay)
                         || "split-top".equals(lay) || "split-bottom".equals(lay) || "split-left".equals(lay) || "split-right".equals(lay);
                     boolean useUnifiedFbo = isUnifiedLayout && ((activeBr != null && brDec != null && (brVidInWin || brVidOutWin))
