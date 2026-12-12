@@ -1076,7 +1076,7 @@
         <label class="icon-btn" for="videoInput" title="Load A-Roll Video">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </label>
-        <input type="file" id="videoInput" accept="video/*,.mp4,.mov,.webm,.mkv,.3gp" hidden />
+        <input type="file" id="videoInput" accept="video/*" hidden />
         <input type="file" id="slotReplaceInput" accept="image/*,video/*,.png,.jpg,.jpeg,.webp,.mp4,.mov,.webm" hidden />
         <button class="cue-ed-btn desk-only" id="deskToggleLeftBtn" type="button" title="Toggle Media & Tools Panel">◧</button>
         <input class="proj-name-inp desk-only" id="projNameInp" type="text" value="Untitled Edit" title="Project Name" />
@@ -2598,7 +2598,9 @@ ${styleCnt > 1 ? `{
 
         videoInput.addEventListener("change", async () => {
           const file = videoInput.files && videoInput.files[0];
-          if (!file) return;
+          if (!file || window._arollPickBusy) return;
+          window._arollPickBusy = true;
+          try {
           if (state.videoUrl || state.brollCues.length || state.popupCues.length) {
             await flushAutosaveNow();
           }
@@ -2670,7 +2672,8 @@ ${styleCnt > 1 ? `{
           });
           if (window._reject4kVideo) return;
 
-          await saveArollPersistent(file);
+          showToast("Video loaded — saving to phone storage in background...");
+          state._arollSavingPromise = saveArollPersistent(file).catch((e) => { console.warn("Background A-Roll save:", e); }).finally(() => { state._arollSavingPromise = null; });
           scheduleAutosave();
 
           // Decode audio asynchronously from local storage/file with safe memory guard
@@ -2697,6 +2700,9 @@ ${styleCnt > 1 ? `{
               if (ctx && ctx.close) await ctx.close().catch(() => {});
             }
           }, 150);
+          } finally {
+            window._arollPickBusy = false;
+          }
         });
 
         // Load Media (#1, #2, #3...)
@@ -3417,6 +3423,41 @@ ${styleCnt > 1 ? `{
           if (segs.length) state.arollClips = segs;
         }
 
+
+        function syncManualFramingToOverlaps(srcKind, srcItem, mode = "pip") {
+          if (!srcItem) return;
+          const s0 = Number(srcItem.start || 0), e0 = Number(srcItem.end || 0);
+          const overlaps = (a, b) => Number(b.end || 0) > Number(a.start || 0) + 0.02 && Number(b.start || 0) < Number(a.end || 0) - 0.02;
+          if (mode === "pip") {
+            const pKeys = ["pipInnerX", "pipInnerY", "pipInnerZoom", "pipBoxScale", "pipX", "pipY", "pipBorderColor", "pipBorderWidth", "pipShape", "manualPip", "manualPipAt"];
+            const copyPip = (dst) => {
+              if (!dst || dst === srcItem) return;
+              pKeys.forEach((k) => { if (srcItem[k] !== undefined) dst[k] = srcItem[k]; });
+              dst.manualPip = true;
+              dst.manualPipAt = srcItem.manualPipAt || Date.now();
+            };
+            if (srcKind === "aroll") {
+              (state.brollCues || []).forEach((bc) => {
+                if (!overlaps(srcItem, bc)) return;
+                copyPip(bc);
+                (state.arollClips || []).forEach((ac) => { if (overlaps(bc, ac)) copyPip(ac); });
+              });
+            } else if (srcKind === "broll") {
+              (state.arollClips || []).forEach((ac) => { if (overlaps(srcItem, ac)) copyPip(ac); });
+            }
+          } else if (mode === "split" && srcKind === "aroll") {
+            const sKeys = ["splitInnerX", "splitInnerY", "splitInnerZoom"];
+            (state.brollCues || []).forEach((bc) => {
+              if (!overlaps(srcItem, bc) || !(bc.layout || "").startsWith("split-")) return;
+              (state.arollClips || []).forEach((ac) => {
+                if (ac !== srcItem && overlaps(bc, ac)) {
+                  sKeys.forEach((k) => { if (srcItem[k] !== undefined) ac[k] = srcItem[k]; });
+                }
+              });
+            });
+          }
+        }
+
         function validateCues() {
           const maxD = state.duration > 0 ? state.duration : 9999;
           const clampSpan = (c) => {
@@ -3479,7 +3520,7 @@ ${styleCnt > 1 ? `{
           if (isText) {
             await fs.writeFile({ path: relPath, data: String(blobOrText), directory: "DATA", encoding: "utf8", recursive: true });
           } else if (blobOrText && typeof blobOrText.size === "number" && blobOrText.size > 3 * 1024 * 1024 && typeof fs.appendFile === "function") {
-            const CHUNK = 2 * 1024 * 1024;
+            const CHUNK = 8 * 1024 * 1024;
             for (let off = 0; off < blobOrText.size; off += CHUNK) {
               const slice = blobOrText.slice(off, Math.min(blobOrText.size, off + CHUNK));
               const b64 = await blobToBase64(slice);
@@ -3541,27 +3582,12 @@ ${styleCnt > 1 ? `{
             if (res && res.uri) {
               state.arollRelPath = rel;
               state.arollNativeUri = res.uri;
-              if (window.Capacitor && window.Capacitor.convertFileSrc && mainVideo) {
+              if (window.Capacitor && window.Capacitor.convertFileSrc && mainVideo && mainVideo.readyState < 1) {
                 const diskUrl = window.Capacitor.convertFileSrc(res.uri);
                 if (diskUrl && state.videoUrl !== diskUrl) {
-                  const oldBlobUrl = state.videoUrl;
-                  const resumeTime = mainVideo.currentTime || 0;
-                  const wasPlaying = !mainVideo.paused && !mainVideo.ended;
                   state.videoUrl = diskUrl;
-                  mainVideo.addEventListener("loadedmetadata", function onSwapMeta() {
-                    mainVideo.removeEventListener("loadedmetadata", onSwapMeta);
-                    if (resumeTime > 0.05 && resumeTime < (mainVideo.duration || 1e9)) {
-                      try { mainVideo.currentTime = resumeTime; } catch {}
-                    }
-                    resizeOverlay();
-                    renderOverlayAt(mainVideo.currentTime || 0);
-                    if (wasPlaying) mainVideo.play().catch(() => {});
-                  }, { once: true });
                   mainVideo.src = diskUrl;
                   mainVideo.load();
-                  if (oldBlobUrl && oldBlobUrl.startsWith("blob:")) {
-                    setTimeout(() => { try { URL.revokeObjectURL(oldBlobUrl); } catch {} }, 1500);
-                  }
                 }
               }
               localStorage.setItem("executorActiveProjectId", state.projectId);
@@ -3827,8 +3853,27 @@ ${styleCnt > 1 ? `{
                 state.arollNativeUri = arRes.uri;
                 state.videoUrl = arRes.webUrl;
                 emptyState.classList.add("hidden");
+                let arBlobFallbackDone = false;
+                const tryArBlobFallback = async () => {
+                  if (arBlobFallbackDone || (mainVideo.readyState >= 1 && !mainVideo.error && mainVideo.duration > 0)) return;
+                  arBlobFallbackDone = true;
+                  try {
+                    const resp = await fetch(arRes.webUrl);
+                    if (!resp.ok) return;
+                    const blob = await resp.blob();
+                    if (!blob || blob.size < 1024) return;
+                    const bUrl = URL.createObjectURL(blob);
+                    state.videoUrl = bUrl;
+                    state.arollFile = blob;
+                    mainVideo.src = bUrl;
+                    mainVideo.load();
+                  } catch (e) { console.warn("A-Roll blob fallback:", e); }
+                };
+                mainVideo.addEventListener("error", () => { tryArBlobFallback(); }, { once: true });
+                setTimeout(() => { if (mainVideo.readyState < 1 || !mainVideo.duration) tryArBlobFallback(); }, 2500);
                 mainVideo.src = arRes.webUrl;
                 mainVideo.load();
+                if (mainVideo.readyState >= 1 && mainVideo.duration > 0) onMainVideoReady();
                 setTimeout(async () => {
                   try {
                     const AC = window.AudioContext || window.webkitAudioContext;
@@ -3844,7 +3889,7 @@ ${styleCnt > 1 ? `{
                       }
                     }
                   } catch (e) { console.warn("Native A-Roll audio decode:", e); }
-                }, 150);
+                }, 900);
               }
             }
             if (Array.isArray(d.expectedMedia)) {
@@ -3865,6 +3910,9 @@ ${styleCnt > 1 ? `{
               }
               brollCountLabel.textContent = `Media (#1, #2...): ${state.brollFiles.length} loaded`;
               renderMediaChipList();
+            }
+            if (!d.musicRelPath && Array.isArray(state.musicClips) && state.musicClips.length && !state.decodedMusic) {
+              await autoAttachSavedMusicForRecipe({ musicTracks: state.musicClips.map((mc) => ({ ...mc, name: mc.trackName || d.musicName || "" })) });
             }
             if (d.musicRelPath) {
               const mRes = await resolveNativeDocUrl(d.musicRelPath);
@@ -7077,12 +7125,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               setArPosMode(item.layout === "pip" || item.layout === "pip-circle");
               refreshAll();
             };
-            if ($("edArPipSz")) $("edArPipSz").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edArPipSzLbl")) $("edArPipSzLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipZm")) $("edArPipZm").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edArPipZmLbl")) $("edArPipZmLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipClr")) $("edArPipClr").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderColor = e.target.value; renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipW")) $("edArPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edArPipWLbl")) $("edArPipWLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipInX")) $("edArPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); if ($("edArPipInXLbl")) $("edArPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edArPipInY")) $("edArPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); if ($("edArPipInYLbl")) $("edArPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipSz")) $("edArPipSz").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipSzLbl")) $("edArPipSzLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipZm")) $("edArPipZm").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipZmLbl")) $("edArPipZmLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipClr")) $("edArPipClr").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderColor = e.target.value; syncManualFramingToOverlaps("aroll", item, "pip"); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipW")) $("edArPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipWLbl")) $("edArPipWLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipInX")) $("edArPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipInXLbl")) $("edArPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edArPipInY")) $("edArPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); syncManualFramingToOverlaps("aroll", item, "pip"); if ($("edArPipInYLbl")) $("edArPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edArTrans")) $("edArTrans").onchange = (e) => { pushHistory(); item.transition = e.target.value; item.manualTrans = true; refreshAll(); };
             if ($("edArMask")) $("edArMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
             const isArSplitMode = () => {
@@ -7103,16 +7151,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             };
             if ($("edArPosX")) $("edArPosX").oninput = (e) => {
               const val = (parseFloat(e.target.value) || 0) / 100;
-              if (isArPipMode) { item.pipX = val; item.manualPip = true; item.manualPipAt = Date.now(); }
-              else if (isArSplitMode()) { item.splitInnerX = Math.max(0, Math.min(1, val)); }
+              if (isArPipMode) { item.pipX = val; item.manualPip = true; item.manualPipAt = Date.now(); syncManualFramingToOverlaps("aroll", item, "pip"); }
+              else if (isArSplitMode()) { item.splitInnerX = Math.max(0, Math.min(1, val)); syncManualFramingToOverlaps("aroll", item, "split"); }
               else { item.xPct = val; item.manualPos = true; }
               if ($("edArPosXLbl")) $("edArPosXLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
             };
             if ($("edArPosY")) $("edArPosY").oninput = (e) => {
               const rawPct = (parseFloat(e.target.value) || 0) / 100;
-              if (isArPipMode) { item.pipY = 1 - rawPct; item.manualPip = true; item.manualPipAt = Date.now(); }
-              else if (isArSplitMode()) { item.splitInnerY = Math.max(0, Math.min(1, rawPct)); }
+              if (isArPipMode) { item.pipY = 1 - rawPct; item.manualPip = true; item.manualPipAt = Date.now(); syncManualFramingToOverlaps("aroll", item, "pip"); }
+              else if (isArSplitMode()) { item.splitInnerY = Math.max(0, Math.min(1, rawPct)); syncManualFramingToOverlaps("aroll", item, "split"); }
               else { item.yPct = 1 - rawPct; item.manualPos = true; }
               if ($("edArPosYLbl")) $("edArPosYLbl").textContent = e.target.value;
               flashCenterGuide(item, 900); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
@@ -7126,8 +7174,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               let ny = spMode ? Math.max(0, Math.min(1, baseY + dy)) : Math.max(-0.5, Math.min(1.5, baseY + dy));
               if (Math.abs(nx - 0.5) < 0.025) nx = 0.5;
               if (!spMode && Math.abs(ny - 0.5) < 0.025) ny = 0.5;
-              if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); }
-              else if (spMode) { item.splitInnerX = nx; item.splitInnerY = ny; }
+              if (isArPipMode) { item.pipX = nx; item.pipY = ny; item.manualPip = true; item.manualPipAt = Date.now(); syncManualFramingToOverlaps("aroll", item, "pip"); }
+              else if (spMode) { item.splitInnerX = nx; item.splitInnerY = ny; syncManualFramingToOverlaps("aroll", item, "split"); }
               else { item.xPct = nx; item.yPct = ny; item.manualPos = true; }
               syncArPosSliders();
               flashCenterGuide(item);
@@ -7605,10 +7653,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               renderBrGradePresets();
               showToast(`Preset "${nm}" saved ✓`);
             };
-            if ($("edPipBox")) $("edPipBox").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; if ($("edPipBoxLbl")) $("edPipBoxLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edPipInZ")) $("edPipInZ").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; if ($("edPipInZLbl")) $("edPipInZLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edPipInX")) $("edPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); if ($("edPipInXLbl")) $("edPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
-            if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipBox")) $("edPipBox").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBoxScale = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipBoxLbl")) $("edPipBoxLbl").textContent = item.pipBoxScale.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInZ")) $("edPipInZ").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerZoom = parseFloat(e.target.value) || 1; syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipInZLbl")) $("edPipInZLbl").textContent = item.pipInnerZoom.toFixed(2); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInX")) $("edPipInX").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); const uiV = parseFloat(e.target.value); item.pipInnerX = Math.max(0, Math.min(1, 1 - uiV)); syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipInXLbl")) $("edPipInXLbl").textContent = String(Math.round(uiV * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
+            if ($("edPipInY")) $("edPipInY").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipInnerY = parseFloat(e.target.value); syncManualFramingToOverlaps("broll", item, "pip"); if ($("edPipInYLbl")) $("edPipInYLbl").textContent = String(Math.round(item.pipInnerY * 100)); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edSplitBlend")) $("edSplitBlend").oninput = (e) => { item.splitBlend = parseFloat(e.target.value) || 0; if ($("edSplitBlendLbl")) $("edSplitBlendLbl").textContent = String(item.splitBlend); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edPipW")) $("edPipW").oninput = (e) => { item.manualPip = true; item.manualPipAt = Date.now(); item.pipBorderWidth = parseFloat(e.target.value) || 0; if ($("edPipWLbl")) $("edPipWLbl").textContent = String(item.pipBorderWidth); if ($("pipBorderWidthInp")) $("pipBorderWidthInp").value = String(item.pipBorderWidth); if ($("pipBorderWidthLbl")) $("pipBorderWidthLbl").textContent = String(item.pipBorderWidth); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
             if ($("edCardRad")) $("edCardRad").oninput = (e) => { item.cardRadius = parseFloat(e.target.value) || 0; if ($("edCardRadLbl")) $("edCardRadLbl").textContent = String(item.cardRadius); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave(); };
@@ -7957,7 +8005,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               pushHistory();
               let count = 0;
               if (kind === "aroll") {
-                const keys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "xPct", "yPct", "manualPos", "pipX", "pipY"];
+                const keys = ["speed", "volume", "scale", "opacity", "flipH", "rotate", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "layout", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipBorderColor", "pipBorderWidth", "manualPip", "manualPipAt", "splitInnerX", "splitInnerY", "splitInnerZoom", "xPct", "yPct", "manualPos", "pipX", "pipY"];
                 state.arollClips.forEach((c) => {
                   keys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; else delete c[k]; });
                   count++;
@@ -7965,7 +8013,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 showToast(`Applied settings to all ${count} clips on VID track!`);
               } else if (kind === "broll") {
                 const trk = Number(item.track) || 0;
-                const keys = ["layout", "position", "transition", "mask", "overlayScale", "opacity", "speed", "flipH", "rotate", "sfx", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "pipBorderColor", "pipBorderWidth"];
+                const keys = ["layout", "position", "transition", "mask", "overlayScale", "opacity", "speed", "flipH", "rotate", "sfx", "colorGrade", "clrBright", "clrContrast", "clrSat", "clrWarm", "pipShape", "pipBoxScale", "pipInnerZoom", "pipInnerX", "pipInnerY", "pipX", "pipY", "pipBorderColor", "pipBorderWidth", "manualPip", "manualPipAt"];
                 state.brollCues.forEach((c) => {
                   if ((Number(c.track) || 0) !== trk) return;
                   keys.forEach((k) => { if (item[k] !== undefined) c[k] = item[k]; });
@@ -8579,8 +8627,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const tr = bCue.transition || "fade";
           const half = getBrollTransHalf(bCue);
           const quint = (u) => { const c = Math.max(0, Math.min(1, u)); return c * c * c * (c * (c * 6 - 15) + 10); };
-          const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.04 && resolveMediaForCue(ob));
-          const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.04 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
+          const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.12 && resolveMediaForCue(ob));
+          const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.12 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
           const foUbt = resolveMediaForCue(bCue);
           const layUbt = bCue.layout || "fullscreen";
           const isOvUbt = layUbt === "overlay" || Boolean(foUbt && foUbt.isImage && (bCue.mediaType === "png" || (!bCue.manualLayout && foUbt.hasAlpha)) && !layUbt.startsWith("split-") && layUbt !== "pip" && layUbt !== "pip-circle" && layUbt !== "card-square");
@@ -10582,7 +10630,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (pipCue && t != null) {
             const uTrPip = getUnifiedBrollTransition(pipCue, t, vw, vh);
             if (uTrPip && uTrPip.isTransitioning) {
-              const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.04 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
+              const hasAdjPrev = state.brollCues.some((ob) => ob !== pipCue && Math.abs((ob.end || 0) - (pipCue.start || 0)) < 0.12 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
               const k = uTrPip.inWin ? (hasAdjPrev ? 1 : uTrPip.ease) : uTrPip.outAlpha;
               pipAlpha = Math.max(0, Math.min(1, k));
               pipAnimSc = 0.86 + 0.14 * pipAlpha;
@@ -11508,14 +11556,20 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         let previewMusicNodes = [];
-        function startPreviewMusic(atSec) {
+        let _previewMusicGen = 0;
+        async function startPreviewMusic(atSec) {
           stopPreviewMusic();
+          const gen = ++_previewMusicGen;
           const curT = Number(atSec || 0);
           const rawClips = (state.musicClips && state.musicClips.length) ? state.musicClips : (state.decodedMusic ? [{ start: 0, end: Math.max(1, state.duration || 999), offset: state.musicOffset || 0 }] : []);
           const clips = rawClips.filter((mc) => (mc.decodedAudio || state.decodedMusic) && Number(mc.end || 0) > curT + 0.02).sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
           if (!clips.length) return;
           const ctx = ensurePreviewAudio();
           if (!ctx) return;
+          if (ctx.state === "suspended") {
+            try { await ctx.resume(); } catch {}
+          }
+          if (gen !== _previewMusicGen || (mainVideo && mainVideo.paused)) return;
           const xfadeSec = 1.2;
           clips.forEach((mc, idx) => {
             const buf = mc.decodedAudio || state.decodedMusic;
@@ -11602,7 +11656,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               if (!n.isDucked) {
                 n.isDucked = true;
                 n.duckMult = duckRatio;
-                const tgt = Math.max(0.005, n.baseVol * (n.norm || 1) * duckRatio);
+                const tgt = n.baseVol > 0.005 ? Math.max(0.032, n.baseVol * (n.norm || 1) * duckRatio) : 0;
                 if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
                 else n.duckGain.gain.setTargetAtTime(tgt, nowT, 0.06);
               }
@@ -11617,6 +11671,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         function stopPreviewMusic() {
+          _previewMusicGen++;
           if (previewMusicNodes.length) {
             previewMusicNodes.forEach((n) => { try { n.src.stop(); } catch {} });
             previewMusicNodes = [];
@@ -11737,7 +11792,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         });
         
         musicVolSlider.addEventListener("input", () => { if ($("musicVolLbl")) $("musicVolLbl").textContent = `${Math.round((parseFloat(musicVolSlider.value) || 0.1) * 100)}%`;
-          const mv0 = parseFloat(musicVolSlider.value); const effMv = Number.isFinite(mv0) ? mv0 : 0.10; if (previewMusicNodes.length) previewMusicNodes.forEach((n) => { n.baseVol = effMv; if (n.mc) n.mc.volume = effMv; if (n.duckGain) n.duckGain.gain.value = effMv * (n.norm || 1) * (n.duckMult != null ? n.duckMult : 1); }); else if (previewMusicGain) previewMusicGain.gain.value = effMv;
+          const mv0 = parseFloat(musicVolSlider.value); const effMv = Number.isFinite(mv0) ? mv0 : 0.10; if (Array.isArray(state.musicClips)) state.musicClips.forEach((mc) => { mc.volume = effMv; }); if (previewMusicNodes.length) previewMusicNodes.forEach((n) => { n.baseVol = effMv; if (n.mc) n.mc.volume = effMv; if (n.duckGain) n.duckGain.gain.value = effMv * (n.norm || 1) * (n.duckMult != null ? n.duckMult : 1); }); else if (previewMusicGain) previewMusicGain.gain.value = effMv; scheduleAutosave();
         });
 
         closeExportBtn.addEventListener("click", () => {
@@ -12289,7 +12344,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               return outDur;
             };
 
-            const hasAnyAudio = Boolean(state.decodedVoice || state.decodedMusic || state.sfxCues.length || state.brollCues.some((b) => b.sfx && b.sfx !== "none") || state.popupCues.some((p) => p.sfx && p.sfx !== "none"));
+            const bgmTrackMuted = Boolean(state.trackFlags["BGM"] && state.trackFlags["BGM"].muted);
+            const sfxTrackMuted = Boolean(state.trackFlags["SFX"] && state.trackFlags["SFX"].muted);
+            const hasAnyAudio = Boolean(state.decodedVoice || (!bgmTrackMuted && (state.decodedMusic || (state.musicClips && state.musicClips.some((mc) => mc.decodedAudio)))) || (!sfxTrackMuted && (state.sfxCues.length || state.brollCues.some((b) => b.sfx && b.sfx !== "none") || state.popupCues.some((p) => p.sfx && p.sfx !== "none"))));
             let mixedAudioBuf = null;
             let mixSr = 48000;
             if (hasAnyAudio) {
@@ -12321,9 +12378,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   outCursor += segOutLen;
                 });
               }
-              const expMusicClips = (state.musicClips && state.musicClips.length)
-                ? state.musicClips.filter((mc) => mc.decodedAudio || state.decodedMusic)
-                : (state.decodedMusic ? [{ start: 0, end: outDur, offset: state.musicOffset || 0, volume: parseFloat(musicVolSlider.value) || 0.10, decodedAudio: state.decodedMusic }] : []);
+              const expMusicClips = bgmTrackMuted ? [] : ((state.musicClips && state.musicClips.length)
+                ? state.musicClips.filter((mc) => !mc.muted && (mc.decodedAudio || state.decodedMusic))
+                : (state.decodedMusic ? [{ start: 0, end: outDur, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10, decodedAudio: state.decodedMusic }] : []));
               const sortedExpMusic = [...expMusicClips].sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
               sortedExpMusic.forEach((mc, mIdx) => {
                 const mBuf = mc.decodedAudio || state.decodedMusic;
@@ -12347,7 +12404,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const mNorm = getMusicLoudnessNorm(mBuf);
                 const baseVol = rawBaseVol * mNorm;
                 const duckRatio = state.duckRatio != null ? Number(state.duckRatio) : 0.28;
-                const duckVol = Math.max(0.005, baseVol * duckRatio);
+                const duckVol = rawBaseVol > 0.005 ? Math.max(0.005, baseVol * duckRatio) : 0;
                 mGain.gain.setValueAtTime(baseVol, mcOutStart);
                 const vEnv = getVoiceDuckEnvelope(state.decodedVoice);
                 if (vEnv && duckRatio < 0.99) {
@@ -12383,7 +12440,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const mOff = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0))) % Math.max(0.1, mBuf.duration || 1);
                 mSrc.start(mcOutStart, mOff, mcOutDur);
               });
-              const sfxMaster = off.createGain(); sfxMaster.gain.value = state.sfxVol != null ? Number(state.sfxVol) : 1.0; sfxMaster.connect(off.destination);
+              const sfxMaster = off.createGain(); sfxMaster.gain.value = sfxTrackMuted ? 0 : (state.sfxVol != null ? Number(state.sfxVol) : 1.0); sfxMaster.connect(off.destination);
               const expScheduledTimes = [];
               state.sfxCues.forEach((s) => {
                 if (!s.type || s.type === "none" || !isTimeInAroll(s.time)) return;
@@ -12562,10 +12619,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               try { await gpuFs.requestPermissions(); } catch {}
               const toFsPath = (u) => String(u || "").replace(/^file:\/\//, "");
 
+              if (state._arollSavingPromise) {
+                exportStatus.textContent = "Finishing A-Roll storage save...";
+                try { await state._arollSavingPromise; } catch {}
+              }
               let arPath = state.arollNativeUri ? toFsPath(state.arollNativeUri) : "";
               if (!arPath) {
                 const srcBlob = state.arollFile || await (await fetch(state.videoUrl)).blob();
-                const CH = 2 * 1024 * 1024;
+                const CH = 8 * 1024 * 1024;
                 if (srcBlob.size > 3 * 1024 * 1024 && typeof gpuFs.appendFile === "function") {
                   for (let off = 0; off < srcBlob.size; off += CH) {
                     const b64 = await blobToBase64(srcBlob.slice(off, Math.min(srcBlob.size, off + CH)));
@@ -12909,6 +12970,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   start: Math.max(0, c.start),
                   end: Math.min(rawDur, c.end),
                   speed: Math.max(0.25, Math.min(3.0, Number(c.speed) || 1)),
+                  volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
                   scale: Number(c.scale || 1),
                   opacity: c.opacity != null ? Number(c.opacity) : 1,
                   bright: b, contrast: ct, sat: s, warm: wm, gray: gr,
@@ -12959,6 +13021,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
                 audioWavPath: audioWavPath,
+                mixArollAudio: !state.decodedVoice,
+                voiceVol: state.voiceVol != null ? Number(state.voiceVol) : 1.0,
                 outPath: outNativePath,
                 width: w,
                 height: h,
