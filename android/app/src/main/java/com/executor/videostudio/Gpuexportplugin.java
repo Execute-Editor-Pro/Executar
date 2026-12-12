@@ -823,12 +823,12 @@ public class GpuExportPlugin extends Plugin {
                         double hTr = ("cut".equals(activeBrImg.transition) || durImg < 1.0) ? 0.0 : Math.min(0.34, durImg * 0.28);
                         boolean hasAdjNextImg = false, hasAdjShortPrevImg = false;
                         for (BrollImgSeg ob : brollImgs) {
-                            if (ob != activeBrImg && Math.abs(ob.start - activeBrImg.end) < 0.12) hasAdjNextImg = true;
-                            if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.12 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
+                            if (ob != activeBrImg && Math.abs(ob.start - activeBrImg.end) < 0.14) hasAdjNextImg = true;
+                            if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.14 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
                         }
                         for (BrollVidSeg ob : brollVids) {
-                            if (Math.abs(ob.start - activeBrImg.end) < 0.12) hasAdjNextImg = true;
-                            if (Math.abs(ob.end - activeBrImg.start) < 0.12 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
+                            if (Math.abs(ob.start - activeBrImg.end) < 0.14) hasAdjNextImg = true;
+                            if (Math.abs(ob.end - activeBrImg.start) < 0.14 && (ob.end - ob.start) < 1.0) hasAdjShortPrevImg = true;
                         }
                         if (hTr > 0.01) {
                             String bTr = activeBrImg.transition != null ? activeBrImg.transition : "fade";
@@ -884,15 +884,15 @@ public class GpuExportPlugin extends Plugin {
                         boolean hasAdjPrev = false;
                         boolean hasAdjShortPrev = false;
                         for (BrollVidSeg ob : brollVids) {
-                            if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.12) hasAdjNext = true;
-                            if (ob != activeBr && Math.abs(ob.end - activeBr.start) < 0.12) {
+                            if (ob != activeBr && Math.abs(ob.start - activeBr.end) < 0.14) hasAdjNext = true;
+                            if (ob != activeBr && Math.abs(ob.end - activeBr.start) < 0.14) {
                                 hasAdjPrev = true;
                                 if ((ob.end - ob.start) < 1.0) hasAdjShortPrev = true;
                             }
                         }
                         for (BrollImgSeg ob : brollImgs) {
-                            if (Math.abs(ob.start - activeBr.end) < 0.12) hasAdjNext = true;
-                            if (Math.abs(ob.end - activeBr.start) < 0.12) {
+                            if (Math.abs(ob.start - activeBr.end) < 0.14) hasAdjNext = true;
+                            if (Math.abs(ob.end - activeBr.start) < 0.14) {
                                 hasAdjPrev = true;
                                 if ((ob.end - ob.start) < 1.0) hasAdjShortPrev = true;
                             }
@@ -977,9 +977,10 @@ public class GpuExportPlugin extends Plugin {
 
                         // Check if an adjacent previous B-Roll image exists when entering so FBO 0 holds Scene A (B-Roll 1 -> B-Roll 2)
                         BrollImgSeg adjPrevBrImg = null;
-                        if (isEntering && activeBrImg != null) {
+                        if (isEntering && (activeBrImg != null || activeBr != null)) {
+                            double curStart = (activeBr != null) ? activeBr.start : activeBrImg.start;
                             for (BrollImgSeg ob : brollImgs) {
-                                if (ob != activeBrImg && Math.abs(ob.end - activeBrImg.start) < 0.12 && (ob.end - ob.start) >= 1.0 && ob.path != null && !ob.path.isEmpty()) {
+                                if (ob != activeBrImg && Math.abs(ob.end - curStart) < 0.14 && (ob.end - ob.start) >= 1.0 && ob.path != null && !ob.path.isEmpty()) {
                                     adjPrevBrImg = ob;
                                     break;
                                 }
@@ -1697,7 +1698,8 @@ public class GpuExportPlugin extends Plugin {
     private int mapGlTransMode(String tr) {
         if (tr == null) return 0;
         switch (tr) {
-            case "slide": return 1;
+            case "slide":
+            case "slide-right": return 1;
             case "whip-pan": return 2;
             case "slide-left": return 3;
             case "slide-up": return 4;
@@ -1972,7 +1974,7 @@ public class GpuExportPlugin extends Plugin {
             for (BrollImgSeg next : list) {
                 if (next == inside) continue;
                 double hNext = ("cut".equals(next.transition) || (next.end - next.start) < 1.0) ? 0.0 : Math.min(0.34, (next.end - next.start) * 0.28);
-                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.12 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
+                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.14 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
                     return next;
                 }
             }
@@ -1999,7 +2001,7 @@ public class GpuExportPlugin extends Plugin {
             for (BrollVidSeg next : list) {
                 if (next == inside) continue;
                 double hNext = ("cut".equals(next.transition) || (next.end - next.start) < 1.0) ? 0.0 : Math.min(0.34, (next.end - next.start) * 0.28);
-                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.12 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
+                if (hNext > 0.01 && Math.abs(inside.end - next.start) < 0.14 && (inside.end - inside.start) >= 1.0 && t >= next.start - hNext && t < next.start) {
                     return next;
                 }
             }
