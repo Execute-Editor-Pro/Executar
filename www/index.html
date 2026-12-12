@@ -2910,38 +2910,35 @@ ${styleCnt > 1 ? `{
         }
         musicInput.addEventListener("change", async () => {
           const file = musicInput.files && musicInput.files[0];
+          musicInput.value = "";
           if (!file) return;
           musicLabel.textContent = `Music: ${file.name}`;
           try {
-            const AC = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AC();
-            state.decodedMusic = await ctx.decodeAudioData(await file.arrayBuffer());
+            const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+            const ab = await file.arrayBuffer();
+            state.decodedMusic = await ctx.decodeAudioData(ab);
             state.musicName = file.name;
             const mEnd = Math.max(1, state.duration || state.decodedMusic.duration || 30);
             state.musicClips = [{ start: 0, end: mEnd, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
             if (isCapNative()) {
-              try {
-                const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(file.name, "audio.mp3")}`;
-                await writeNativeDocFile(rel, file, false);
-                state.musicRelPath = rel;
-              } catch (e) { console.warn("Native music save:", e); }
+              const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(file.name, "audio.mp3")}`;
+              writeNativeDocFile(rel, file, false).then(() => { state.musicRelPath = rel; scheduleAutosave(); }).catch((e) => console.warn("Native music save:", e));
             }
+            const recTrackName = (state.musicTracks && state.musicTracks[0] && state.musicTracks[0].name) || state.musicMood || "";
+            saveMusicToGlobalLibrary(recTrackName || file.name, file).catch(() => {});
             scheduleAutosave();
             detectMusicBeats();
             renderTimeline();
-            if (ctx.close) await ctx.close().catch(() => {});
-            const recTrackName = (state.musicTracks && state.musicTracks[0] && state.musicTracks[0].name) || state.musicMood || "";
-            if (recTrackName) await saveMusicToGlobalLibrary(recTrackName, file);
-            await saveMusicToGlobalLibrary(file.name, file);
             showToast(recTrackName ? `Music saved as "${recTrackName}" ✓` : "Music ready");
           } catch { showToast("Music decode failed"); }
-          musicInput.value = "";
         });
 
         let _stagedPreviewMusicFile = null;
         let _stagedPreviewMusicUrl = "";
         if ($("musicPreviewInput")) $("musicPreviewInput").addEventListener("change", (ev) => {
           const file = ev.target.files && ev.target.files[0];
+          ev.target.value = "";
           if (!file) return;
           _stagedPreviewMusicFile = file;
           if (_stagedPreviewMusicUrl) { try { URL.revokeObjectURL(_stagedPreviewMusicUrl); } catch {} }
@@ -2959,7 +2956,6 @@ ${styleCnt > 1 ? `{
             };
           }
           if (box) box.style.display = "flex";
-          ev.target.value = "";
         });
 
         if ($("addPreviewMusicBtn")) $("addPreviewMusicBtn").addEventListener("click", async () => {
@@ -2967,10 +2963,9 @@ ${styleCnt > 1 ? `{
           try {
             const aud = $("preAddMusicAudio");
             if (aud && !aud.paused) aud.pause();
-            const AC = window.AudioContext || window.webkitAudioContext;
-            const ctx = new AC();
+            const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+            if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
             const buf = await ctx.decodeAudioData(await _stagedPreviewMusicFile.arrayBuffer());
-            if (ctx.close) await ctx.close().catch(() => {});
             const cutS = Math.max(0, parseFloat($("preMusicCutStart") && $("preMusicCutStart").value) || 0);
             const rawCutE = parseFloat($("preMusicCutEnd") && $("preMusicCutEnd").value) || 0;
             const cutE = rawCutE > cutS ? rawCutE : buf.duration;
@@ -5270,14 +5265,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
         let _lastPlayheadScrollMs = 0;
         let _cachedTlWidth = 0;
+        let _lastTlWidthMs = 0;
         function updateTimelinePlayhead(t) {
           const tlDur = getTimelineDuration();
           if (!tlDur || !tlScroll || !tlTracksWrap) return;
           const nowMs = performance.now();
           if (mainVideo && !mainVideo.paused && (nowMs - _lastPlayheadScrollMs) < 60) return;
           _lastPlayheadScrollMs = nowMs;
-          const totalW = tlTracksWrap.offsetWidth || _cachedTlWidth || 1;
-          _cachedTlWidth = totalW;
+          if (!_cachedTlWidth || (nowMs - _lastTlWidthMs) > 1000) {
+            _cachedTlWidth = tlTracksWrap.offsetWidth || _cachedTlWidth || 1;
+            _lastTlWidthMs = nowMs;
+          }
+          const totalW = _cachedTlWidth;
           const pct = Math.max(0, Math.min(1, t / tlDur));
           const targetScroll = pct * totalW;
           if (Math.abs(tlScroll.scrollLeft - targetScroll) > 1.5) {
@@ -5464,6 +5463,54 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   if (fo.thumbUrl) div.style.backgroundImage = `url("${fo.thumbUrl}")`;
                 } else {
                   div.classList.add("missing");
+                }
+              } else if (kind === "music") {
+                const mBuf = item.decodedAudio || state.decodedMusic;
+                if (mBuf && typeof mBuf.getChannelData === "function" && e > s) {
+                  const mOff = Math.max(0, Number(item.offset != null ? item.offset : (state.musicOffset || 0)));
+                  const wKey = `${mBuf.length}:${mOff.toFixed(2)}:${(e - s).toFixed(2)}`;
+                  if (item._waveKey !== wKey || !item._waveUrl) {
+                    try {
+                      const wc = document.createElement("canvas");
+                      wc.width = 280; wc.height = 36;
+                      const wx = wc.getContext("2d");
+                      const ch0 = mBuf.getChannelData(0);
+                      const sr = mBuf.sampleRate || 44100;
+                      const totalS = Math.max(1, mBuf.length);
+                      const bars = 90;
+                      const stepX = wc.width / bars;
+                      const segDur = e - s;
+                      let maxP = 0.01;
+                      const peaks = new Float32Array(bars);
+                      for (let bi = 0; bi < bars; bi++) {
+                        const t0 = (mOff + (bi / bars) * segDur) % (mBuf.duration || 1);
+                        const t1 = (mOff + ((bi + 1) / bars) * segDur) % (mBuf.duration || 1);
+                        const i0 = Math.max(0, Math.min(totalS - 1, Math.floor(t0 * sr)));
+                        const span = Math.max(16, Math.min(Math.floor(sr * 0.5), Math.abs(Math.floor(t1 * sr) - i0) || Math.floor((segDur / bars) * sr)));
+                        const hop = Math.max(1, Math.floor(span / 24));
+                        let pk = 0;
+                        for (let j = 0; j < span; j += hop) {
+                          const v = Math.abs(ch0[(i0 + j) % totalS] || 0);
+                          if (v > pk) pk = v;
+                        }
+                        peaks[bi] = pk;
+                        if (pk > maxP) maxP = pk;
+                      }
+                      for (let bi = 0; bi < bars; bi++) {
+                        const r = Math.min(1, peaks[bi] / maxP);
+                        const bh = Math.max(2, r * (wc.height - 6));
+                        wx.fillStyle = r > 0.65 ? "rgba(250,204,21,0.58)" : r > 0.35 ? "rgba(56,189,248,0.52)" : "rgba(148,163,184,0.42)";
+                        wx.fillRect(bi * stepX + 0.5, (wc.height - bh) * 0.5, Math.max(1.2, stepX - 1), bh);
+                      }
+                      item._waveKey = wKey;
+                      item._waveUrl = wc.toDataURL();
+                    } catch {}
+                  }
+                  if (item._waveUrl) {
+                    div.style.backgroundImage = `url("${item._waveUrl}")`;
+                    div.style.backgroundSize = "100% 100%";
+                    div.style.backgroundRepeat = "no-repeat";
+                  }
                 }
               }
 
@@ -7814,8 +7861,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 </div>
               </div>
               <div class="cc-insp-card">
-                <div class="form-field full"><label>Music Volume (<span id="edMVolLbl">${Math.round(mVol * 100)}</span>%)</label><input id="edMVol" type="range" data-def="0.1" min="0" max="2.0" step="0.02" value="${mVol}" /></div>
+                <div class="form-field full"><label>Base Music Volume (<span id="edMVolLbl">${Math.round(mVol * 100)}</span>%)</label><input id="edMVol" type="range" data-def="0.1" min="0" max="2.0" step="0.02" value="${mVol}" /></div>
                 <div class="form-field full"><label>Track Offset (<span id="edMOffLbl">${mOff.toFixed(1)}</span>s)</label><input id="edMOff" type="range" data-def="0" min="0" max="60" step="0.5" value="${mOff}" /></div>
+                <div class="form-field full" style="margin-top:6px;border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                    <label style="margin:0;">Volume Keyframes (${Array.isArray(item.keyframes) ? item.keyframes.length : 0})</label>
+                    <button class="cue-ed-btn" id="edMKfAdd" type="button" style="color:var(--accent);">+ Add @ Playhead</button>
+                  </div>
+                  <div id="edMKfList" style="display:flex;flex-direction:column;gap:4px;max-height:140px;overflow-y:auto;"></div>
+                </div>
               </div>
               <div class="cue-editor-row" style="justify-content:flex-end;">
                 <button class="cue-ed-btn" id="edDel" style="color:#f87171;">Delete</button>
@@ -7841,7 +7895,76 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if ($("edMOff")) $("edMOff").oninput = (e) => {
               item.offset = parseFloat(e.target.value) || 0;
               state.musicOffset = item.offset;
+              item._waveKey = "";
               if ($("edMOffLbl")) $("edMOffLbl").textContent = item.offset.toFixed(1);
+              renderTimeline();
+              scheduleAutosave();
+            };
+            const renderMusicKfList = () => {
+              const box = $("edMKfList");
+              if (!box) return;
+              const kfs = Array.isArray(item.keyframes) ? item.keyframes.slice().sort((a, b) => a.time - b.time) : [];
+              if (!kfs.length) {
+                box.innerHTML = '<div style="font-size:11px;color:var(--txt-3);">No keyframes yet. Playhead jahan chahiye wahan rakh kar + Add dabao.</div>';
+                return;
+              }
+              box.innerHTML = kfs.map((kf, ki) => `
+                <div style="display:flex;align-items:center;gap:6px;font-size:11px;background:rgba(255,255,255,0.04);padding:3px 6px;border-radius:6px;">
+                  <button type="button" class="cue-ed-btn m-kf-seek" data-ki="${ki}" style="padding:2px 5px;min-width:46px;">${Number(kf.time || 0).toFixed(1)}s</button>
+                  <input type="range" class="m-kf-vol" data-ki="${ki}" min="0" max="2.0" step="0.02" value="${Number(kf.volume != null ? kf.volume : mVol)}" style="flex:1;" />
+                  <span class="m-kf-lbl" style="min-width:34px;text-align:right;">${Math.round(Number(kf.volume != null ? kf.volume : mVol) * 100)}%</span>
+                  <button type="button" class="cue-ed-btn m-kf-del" data-ki="${ki}" style="color:#f87171;padding:2px 5px;">✕</button>
+                </div>`).join("");
+              box.querySelectorAll(".m-kf-seek").forEach((b) => {
+                b.onclick = () => {
+                  const kf = kfs[Number(b.dataset.ki)];
+                  if (!kf) return;
+                  if (mainVideo) mainVideo.currentTime = kf.time;
+                  updateTimelinePlayhead(kf.time);
+                  renderOverlayAt(kf.time);
+                };
+              });
+              box.querySelectorAll(".m-kf-vol").forEach((inp) => {
+                inp.oninput = (ev) => {
+                  const kf = kfs[Number(inp.dataset.ki)];
+                  if (!kf) return;
+                  const nv = parseFloat(ev.target.value);
+                  kf.volume = Number.isFinite(nv) ? nv : 0.10;
+                  const lbl = inp.parentElement && inp.parentElement.querySelector(".m-kf-lbl");
+                  if (lbl) lbl.textContent = `${Math.round(kf.volume * 100)}%`;
+                  updatePreviewMusicDucking(mainVideo ? mainVideo.currentTime : 0, true);
+                  scheduleAutosave();
+                };
+              });
+              box.querySelectorAll(".m-kf-del").forEach((b) => {
+                b.onclick = () => {
+                  const kf = kfs[Number(b.dataset.ki)];
+                  if (!kf || !Array.isArray(item.keyframes)) return;
+                  const idxRm = item.keyframes.indexOf(kf);
+                  if (idxRm >= 0) item.keyframes.splice(idxRm, 1);
+                  updatePreviewMusicDucking(mainVideo ? mainVideo.currentTime : 0, true);
+                  renderTimeline();
+                  renderMusicKfList();
+                  scheduleAutosave();
+                };
+              });
+            };
+            renderMusicKfList();
+            if ($("edMKfAdd")) $("edMKfAdd").onclick = () => {
+              const curT = mainVideo ? Number(mainVideo.currentTime || 0) : getPlayheadTime();
+              const cs = Number(item.start || 0), ce = Number(item.end || state.duration || 30);
+              const kt = Math.max(cs, Math.min(ce, curT));
+              if (!Array.isArray(item.keyframes)) item.keyframes = [];
+              const existing = item.keyframes.find((k) => Math.abs(Number(k.time || 0) - kt) < 0.12);
+              if (existing) {
+                existing.volume = getMusicKeyframeVolAt(item, kt);
+              } else {
+                item.keyframes.push({ time: Number(kt.toFixed(2)), volume: Number(getMusicKeyframeVolAt(item, kt).toFixed(2)) });
+                item.keyframes.sort((a, b) => a.time - b.time);
+              }
+              updatePreviewMusicDucking(kt, true);
+              renderTimeline();
+              openCueEditor();
               scheduleAutosave();
             };
           } else {
@@ -8368,9 +8491,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
         function resizeOverlay() {
           updateStageAspectBox();
+          _cachedTlWidth = 0;
           const cw = overlayCanvas.clientWidth || overlayCanvas.getBoundingClientRect().width;
           const ch = overlayCanvas.clientHeight || overlayCanvas.getBoundingClientRect().height;
-          const dpr = window.devicePixelRatio || 1;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
           overlayCanvas.width = Math.max(1, Math.round(cw * dpr));
           overlayCanvas.height = Math.max(1, Math.round(ch * dpr));
           oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -8744,7 +8868,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           ctx2d.save();
           ctx2d.globalAlpha = arOp;
           ctx2d.imageSmoothingEnabled = true;
-          ctx2d.imageSmoothingQuality = "high";
+          ctx2d.imageSmoothingQuality = (mainVideo && !mainVideo.paused) ? "medium" : "high";
           if (fCss && fCss !== "none") ctx2d.filter = fCss;
           const drawClipInner = (c2) => {
             c2.save();
@@ -10980,6 +11104,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             ? getActiveArollClipAt(Math.max(0, activeAr.start - 0.04))
             : null;
           const hasArCutTrans = Boolean(prevArForCut && prevArForCut !== activeAr && t >= activeAr.start && t <= activeAr.start + arTransDur);
+          const cw = overlayCanvas.clientWidth || overlayCanvas.getBoundingClientRect().width;
+          const ch = overlayCanvas.clientHeight || overlayCanvas.getBoundingClientRect().height;
+          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
           const needCanvasAroll = Boolean((mainVideo && mainVideo.readyState >= 2) || hasUnifiedTransPrev || hasArCutTrans || fCssCheck !== "none" || prevSplit || hasArKfs || hasArCropFlag || ratioOverride || (activeAr && activeAr.layout && activeAr.layout !== "auto") || (activeAr && activeAr.mask && activeAr.mask !== "none") || (activeAr && Number(activeAr.maskFeather || 0) > 0.5) || activeBrollsPre.some((bc, bi) => getClipZ(bc, "broll", bi) < arZ) || (activeAr && typeof activeAr.zOrder === "number" && activeAr.zOrder !== 0));
           mainVideo.style.transformOrigin = "center center";
           let effArOp = arOp;
@@ -11028,9 +11155,6 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           else mainVideo.style.clipPath = "";
           const fCssPrev = getColorFilterCss(state.colorGrade, activeAr, true);
           mainVideo.style.filter = fCssPrev;
-          const cw = overlayCanvas.clientWidth || overlayCanvas.getBoundingClientRect().width;
-          const ch = overlayCanvas.clientHeight || overlayCanvas.getBoundingClientRect().height;
-          const dpr = window.devicePixelRatio || 1;
           const tw = Math.max(1, Math.round(cw * dpr));
           const th = Math.max(1, Math.round(ch * dpr));
           if (overlayCanvas.width !== tw || overlayCanvas.height !== th) {
@@ -11150,7 +11274,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const bLayTr = transSceneCue.layout || "fullscreen";
             const foTr = resolveMediaForCue(transSceneCue);
             const hasPipSwap = Boolean(foTr && ((bLayTr === "pip" || bLayTr === "pip-circle") || (bLayTr === "fullscreen" && transSceneCue.mediaType !== "png" && !foTr.hasAlpha)));
-            const isBlendTr = ["fade", "dissolve", "zoom", "zoom-in", "spin-zoom", "blur-in", "glitch", "flash", "light-leak"].includes(tr);
+            const isBlendTr = ["fade", "dissolve", "zoom", "zoom-in", "spin-zoom", "blur-in", "glitch", "flash", "light-leak", "bw-fade"].includes(tr);
             const seqPipHandoff = hasPipSwap && isBlendTr;
             xA.setTransform(dpr, 0, 0, dpr, 0, 0); xA.clearRect(0, 0, cw, ch);
             renderSceneSnapshot(xA, tA, t, seqPipHandoff && !inJoin);
@@ -11484,6 +11608,81 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           return norm;
         }
 
+        function getMusicLevelEnvelope(audioBuf) {
+          if (!audioBuf || typeof audioBuf.getChannelData !== "function") return null;
+          if (audioBuf._levelEnv) return audioBuf._levelEnv;
+          const nCh = Math.min(2, audioBuf.numberOfChannels || 1);
+          const len = audioBuf.length || 0;
+          const sr = audioBuf.sampleRate || 44100;
+          const winSec = 0.25;
+          const winSamples = Math.max(256, Math.floor(sr * winSec));
+          const numWin = Math.max(1, Math.ceil(len / winSamples));
+          const gainArr = new Float32Array(numWin);
+          const ch0 = audioBuf.getChannelData(0);
+          const ch1 = nCh > 1 ? audioBuf.getChannelData(1) : null;
+          const targetRms = 0.16;
+          for (let w = 0, i = 0; w < numWin; w++, i += winSamples) {
+            const end = Math.min(len, i + winSamples);
+            let sum = 0, cnt = 0;
+            for (let j = i; j < end; j += 16) {
+              const s0 = ch0[j] || 0;
+              const s = ch1 ? (s0 + (ch1[j] || 0)) * 0.5 : s0;
+              sum += s * s;
+              cnt++;
+            }
+            const rms = Math.sqrt(sum / Math.max(1, cnt));
+            let g = 1.0;
+            if (rms > 0.004) {
+              g = targetRms / Math.max(0.025, rms);
+              g = Math.max(0.45, Math.min(2.2, g));
+            }
+            gainArr[w] = g;
+          }
+          // Smooth 3-tap moving average to prevent abrupt gain pumping
+          const smoothArr = new Float32Array(numWin);
+          for (let w = 0; w < numWin; w++) {
+            const a = gainArr[Math.max(0, w - 1)];
+            const b = gainArr[w];
+            const c = gainArr[Math.min(numWin - 1, w + 1)];
+            smoothArr[w] = (a + b * 2 + c) * 0.25;
+          }
+          audioBuf._levelEnv = { winSec, gainArr: smoothArr, dur: audioBuf.duration || (len / sr) };
+          return audioBuf._levelEnv;
+        }
+
+        function getMusicDynamicGainAt(audioBuf, trackSec) {
+          const env = getMusicLevelEnvelope(audioBuf);
+          if (!env || !env.gainArr.length) return getMusicLoudnessNorm(audioBuf);
+          const dur = Math.max(0.1, env.dur || 1);
+          const wt = ((Number(trackSec || 0) % dur) + dur) % dur;
+          const idx = Math.min(env.gainArr.length - 1, Math.max(0, Math.floor(wt / env.winSec)));
+          return env.gainArr[idx] || 1.0;
+        }
+
+        function getMusicKeyframeVolAt(mc, t) {
+          const defV = (mc && mc.volume != null && Number.isFinite(Number(mc.volume)))
+            ? Number(mc.volume)
+            : (Number.isFinite(parseFloat(musicVolSlider && musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10);
+          const kfs = mc && Array.isArray(mc.keyframes) ? mc.keyframes : null;
+          if (!kfs || !kfs.length) return defV;
+          const sorted = kfs.slice().sort((a, b) => Number(a.time || 0) - Number(b.time || 0));
+          const tt = Number(t || 0);
+          if (tt <= Number(sorted[0].time || 0)) return Number(sorted[0].volume != null ? sorted[0].volume : defV);
+          const last = sorted[sorted.length - 1];
+          if (tt >= Number(last.time || 0)) return Number(last.volume != null ? last.volume : defV);
+          for (let i = 0; i < sorted.length - 1; i++) {
+            const k0 = sorted[i], k1 = sorted[i + 1];
+            const t0 = Number(k0.time || 0), t1 = Number(k1.time || 0);
+            if (tt >= t0 && tt <= t1) {
+              const v0 = Number(k0.volume != null ? k0.volume : defV);
+              const v1 = Number(k1.volume != null ? k1.volume : defV);
+              const frac = t1 > t0 ? (tt - t0) / (t1 - t0) : 0;
+              return v0 + (v1 - v0) * frac;
+            }
+          }
+          return defV;
+        }
+
         function getVoiceDuckEnvelope(decodedVoice) {
           if (!decodedVoice || typeof decodedVoice.getChannelData !== "function") return null;
           if (decodedVoice._duckEnv) return decodedVoice._duckEnv;
@@ -11598,9 +11797,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             src.loop = true;
             const duckGain = ctx.createGain();
             const g = ctx.createGain();
-            const rawVol = mc.volume != null ? Number(mc.volume) : parseFloat(musicVolSlider.value);
-            const baseVol = Number.isFinite(rawVol) ? rawVol : 0.10;
-            const norm = getMusicLoudnessNorm(buf);
+            const baseVol = getMusicKeyframeVolAt(mc, curT);
+            const baseOff = Number(mc.offset != null ? mc.offset : (state.musicOffset || 0));
+            const trackT0 = baseOff + Math.max(0, curT - effStart);
+            const norm = getMusicDynamicGainAt(buf, trackT0);
             duckGain.gain.setValueAtTime(baseVol * norm, ctx.currentTime);
             const delay = Math.max(0, effStart - curT);
             const playStartT = ctx.currentTime + delay;
@@ -11621,10 +11821,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             src.connect(duckGain);
             duckGain.connect(g);
             g.connect(ctx.destination);
-            const baseOff = Number(mc.offset != null ? mc.offset : (state.musicOffset || 0));
             const off = Math.max(0, (baseOff + Math.max(0, curT - effStart))) % Math.max(0.1, buf.duration || 1);
             src.start(playStartT, off, remDur);
-            previewMusicNodes.push({ src, g, duckGain, baseVol, norm, mc, duckMult: 1.0, isDucked: false, lastSpeechT: -999 });
+            previewMusicNodes.push({ src, g, duckGain, baseVol, norm, mc, buf, effStart, baseOff, duckMult: 1.0, isDucked: false, lastSpeechT: -999 });
             if (idx === 0) { previewMusicSrc = src; previewMusicGain = duckGain; }
           });
           updatePreviewMusicDucking(curT, true);
@@ -11653,32 +11852,32 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const nowT = previewAudioCtx.currentTime;
           previewMusicNodes.forEach((n) => {
             if (!n.duckGain) return;
+            const curBase = getMusicKeyframeVolAt(n.mc, t);
+            n.baseVol = curBase;
+            const trackT = (n.baseOff || 0) + Math.max(0, t - (n.effStart || 0));
+            const dynNorm = n.buf ? getMusicDynamicGainAt(n.buf, trackT) : (n.norm || 1);
+            n.norm = dynNorm;
             if (duckRatio >= 0.99) {
-              if (n.isDucked || n.duckMult !== 1.0) {
-                n.isDucked = false;
-                n.duckMult = 1.0;
-                const tgt = Math.max(0, n.baseVol * (n.norm || 1));
-                if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
-                else n.duckGain.gain.setTargetAtTime(tgt, nowT, 0.12);
-              }
+              n.isDucked = false;
+              n.duckMult = 1.0;
+              const tgt = Math.max(0, curBase * dynNorm);
+              if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
+              else n.duckGain.gain.setTargetAtTime(tgt, nowT, 0.10);
               return;
             }
             if (voiceRms > onThresh) {
               n.lastSpeechT = t;
-              if (!n.isDucked) {
-                n.isDucked = true;
-                n.duckMult = duckRatio;
-                const tgt = n.baseVol > 0.005 ? Math.max(0.032, n.baseVol * (n.norm || 1) * duckRatio) : 0;
-                if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
-                else n.duckGain.gain.setTargetAtTime(tgt, nowT, 0.06);
-              }
+              n.isDucked = true;
+              n.duckMult = duckRatio;
             } else if (voiceRms <= offThresh && n.isDucked && Math.abs(t - (n.lastSpeechT || 0)) >= 0.25) {
               n.isDucked = false;
               n.duckMult = 1.0;
-              const tgt = Math.max(0, n.baseVol * (n.norm || 1));
-              if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
-              else n.duckGain.gain.setTargetAtTime(tgt, nowT, 0.16);
             }
+            const tgt = n.isDucked
+              ? (curBase > 0.005 ? Math.max(0.032, curBase * dynNorm * duckRatio) : 0)
+              : Math.max(0, curBase * dynNorm);
+            if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
+            else n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.14);
           });
         }
 
@@ -11764,7 +11963,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           triggerPreviewAudioAt(t);
           updatePreviewMusicDucking(t);
           const nowMs = performance.now();
-          if (nowMs - _lastPreviewDrawMs >= 15 || Math.abs(t - _lastPreviewDrawT) >= 0.016) {
+          if (nowMs - _lastPreviewDrawMs >= 32 || Math.abs(t - _lastPreviewDrawT) >= 0.032) {
             _lastPreviewDrawMs = nowMs;
             _lastPreviewDrawT = t;
             renderOverlayAt(t);
@@ -12415,33 +12614,36 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 mSrc.buffer = mBuf; mSrc.loop = true;
                 const mGain = off.createGain();
                 const mFadeGain = off.createGain();
-                const rawBaseVol = mc.volume != null ? Number(mc.volume) : (parseFloat(musicVolSlider.value) || 0.10);
-                const mNorm = getMusicLoudnessNorm(mBuf);
-                const baseVol = rawBaseVol * mNorm;
+                const mOff0 = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0)));
                 const duckRatio = state.duckRatio != null ? Number(state.duckRatio) : 0.28;
-                const duckVol = rawBaseVol > 0.005 ? Math.max(0.005, baseVol * duckRatio) : 0;
-                mGain.gain.setValueAtTime(baseVol, mcOutStart);
                 const vEnv = getVoiceDuckEnvelope(state.decodedVoice);
-                if (vEnv && duckRatio < 0.99) {
-                  let isDucked = false;
-                  let lastSpeechOutT = -999;
-                  for (let w = 0; w < vEnv.rmsArr.length; w++) {
-                    const srcT = w * vEnv.winSec;
-                    if (!isTimeInAroll(srcT)) continue;
-                    const tAt = mapSrcToOut(srcT);
-                    if (tAt < mcOutStart || tAt > mcOutEnd) continue;
-                    const rms = vEnv.rmsArr[w];
+                const stepSec = 0.05;
+                const startSrcT = mapOutToSrc(mcOutStart);
+                const initKfVol = getMusicKeyframeVolAt(mc, startSrcT);
+                const initDyn = getMusicDynamicGainAt(mBuf, mOff0);
+                mGain.gain.setValueAtTime(Math.max(0, initKfVol * initDyn), mcOutStart);
+                let isDucked = false;
+                let lastSpeechOutT = -999;
+                for (let tAt = mcOutStart; tAt <= mcOutEnd; tAt += stepSec) {
+                  const srcT = mapOutToSrc(tAt);
+                  const kfVol = getMusicKeyframeVolAt(mc, srcT);
+                  const dynNorm = getMusicDynamicGainAt(mBuf, mOff0 + Math.max(0, tAt - mcOutStart));
+                  if (vEnv && duckRatio < 0.99 && isTimeInAroll(srcT)) {
+                    const wIdx = Math.min(vEnv.rmsArr.length - 1, Math.max(0, Math.floor(srcT / vEnv.winSec)));
+                    const rms = vEnv.rmsArr[wIdx] || 0;
                     if (rms > vEnv.onThresh) {
                       lastSpeechOutT = tAt;
-                      if (!isDucked) {
-                        mGain.gain.setTargetAtTime(duckVol, tAt, 0.06);
-                        isDucked = true;
-                      }
+                      isDucked = true;
                     } else if (rms <= vEnv.offThresh && isDucked && (tAt - lastSpeechOutT) >= 0.25) {
-                      mGain.gain.setTargetAtTime(baseVol, tAt, 0.16);
                       isDucked = false;
                     }
+                  } else if (!isTimeInAroll(srcT)) {
+                    isDucked = false;
                   }
+                  const tgt = (isDucked && duckRatio < 0.99)
+                    ? (kfVol > 0.005 ? Math.max(0.032, kfVol * dynNorm * duckRatio) : 0)
+                    : Math.max(0, kfVol * dynNorm);
+                  mGain.gain.setTargetAtTime(tgt, tAt, isDucked ? 0.06 : 0.14);
                 }
                 const fadeInLen = hasPrevSeam ? xfadeOut : (Number(state.musicFadeIn) || 0);
                 const fadeOutLen = hasNextSeam ? xfadeOut : (Number(state.musicFadeOut) || 0);
@@ -12710,7 +12912,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const mot = bc.motion || "zoom-in";
                 if (!["none", "zoom-in", "ken-burns", "zoom-out", "pan-left", "pan-right"].includes(mot)) return false;
                 const tr = bc.transition || "fade";
-                if (!["cut", "fade", "dissolve", "zoom", "slide-left", "slide-right", "slide-up", "slide-down"].includes(tr)) return false;
+                if (tr !== "cut" && tr !== "slide-right" && !Object.prototype.hasOwnProperty.call(GL_TRANS_MODE_MAP, tr)) return false;
                 return true;
               };
               const nativeImgCueSet = new Set();
