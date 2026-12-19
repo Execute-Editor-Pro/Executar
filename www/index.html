@@ -11108,6 +11108,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           drawPopups(ctx2d, 0, 0, w, h, t);
           drawBrandAndFinish(ctx2d, 0, 0, w, h, t);
+          if (window.DynamicEngine) window.DynamicEngine.renderDynamicGfxOnCanvas(ctx2d, t, w, h, null);
         }
 
         function getActiveArollClipAt(t) {
@@ -11115,6 +11116,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           return state.arollClips.find((c) => t >= c.start - 0.03 && t <= c.end + 0.03) || null;
         }
         function renderOverlayAt(t) {
+          window._dynForceRedraw = () => { try { renderOverlayAt(mainVideo.currentTime || 0); } catch {} };
           window._renderedBoxes = {};
           state.brollCues.forEach((c, i) => { c._idx = i; });
           state.popupCues.forEach((c, i) => { c._idx = i; });
@@ -11492,6 +11494,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           drawPopups(oCtx, box.x, box.y, box.w, box.h, t);
           drawBrandAndFinish(oCtx, box.x, box.y, box.w, box.h, t);
+          if (window.DynamicEngine) { oCtx.save(); oCtx.translate(box.x, box.y); window.DynamicEngine.renderDynamicGfxOnCanvas(oCtx, t, box.w, box.h, null); oCtx.restore(); }
 
           /* Pure preview frame — no HUD tag clutter over video */
           if (state.selectedCue) {
@@ -12853,6 +12856,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 actImgs.forEach((bc) => drawMediaElement(dCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, st));
                 drawPopups(dCtx, 0, 0, w, h, st);
                 drawBrandAndFinish(dCtx, 0, 0, w, h, st);
+                if (window.DynamicEngine) window.DynamicEngine.renderDynamicGfxOnCanvas(dCtx, st, w, h, null);
                 const vf = new VideoFrame(dCvs, { timestamp: fi * frameUs, duration: frameUs });
                 vEnc.encode(vf, { keyFrame: fi % fps === 0 });
                 vf.close();
@@ -13108,6 +13112,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               ovCvs.width = w; ovCvs.height = h;
               const ovCtx = ovCvs.getContext("2d");
               const overlaysList = [];
+              // Inject sparse 8fps timestamps ONLY during active dynamicGfx cues so AI animations animate smoothly in Android export
+              if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList) && window.DynamicEngine.state.gfxList.length) {
+                const maxPt = pts.length ? pts[pts.length - 1] : 0;
+                const extraPts = [];
+                window.DynamicEngine.state.gfxList.forEach((g) => {
+                  const gs = Math.max(0, Number(g.start || 0));
+                  const ge = Math.min(maxPt || Number(g.end || gs + 3), Number(g.end != null ? g.end : gs + 3));
+                  const step = 0.04; // ~25 fps silky-smooth animation slices (active graphic window only)
+                  for (let tt = gs; tt <= ge; tt += step) extraPts.push(Number(tt.toFixed(3)));
+                  extraPts.push(Number(ge.toFixed(3)));
+                });
+                const mergedPts = Array.from(new Set(pts.concat(extraPts))).sort((a, b) => a - b);
+                pts.length = 0;
+                mergedPts.forEach((v) => pts.push(v));
+              }
               const mapOutToSrcSimple = (ot) => {
                 let acc = 0;
                 for (const c of keptClips) {
@@ -13130,13 +13149,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
-                if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
+                const activeDynGfx = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+                  ? window.DynamicEngine.state.gfxList.filter((g) => {
+                      const gs = Number(g.start || 0);
+                      const ge = Number(g.end != null ? g.end : gs + 3);
+                      return midSrcT >= gs && midSrcT <= ge;
+                    })
+                  : [];
+                if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeDynGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
                 exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
                 ovCtx.clearRect(0, 0, w, h);
                 activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
                 drawPopups(ovCtx, 0, 0, w, h, midSrcT);
                 drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
+                if (window.DynamicEngine && activeDynGfx.length) {
+                  window.DynamicEngine.renderDynamicGfxOnCanvas(ovCtx, midSrcT, w, h, null);
+                }
                 const dataUrl = ovCvs.toDataURL("image/png");
                 const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
                 if (ovB64) {
@@ -13890,7 +13919,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               card.className = "plan-slot";
               const hdr = document.createElement("div");
               hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;";
-              hdr.innerHTML = `<span class="row-title">${g.name}</span><span class="win-tag">${g.start.toFixed(1)}s → ${g.end.toFixed(1)}s${g.behindSpeaker ? " · Behind" : ""}</span>`;
+              hdr.innerHTML = `<span class="row-title">${g.name}</span><button type="button" class="win-tag dyn-jump-btn" style="cursor:pointer;border:1px solid var(--accent-line);background:rgba(0,229,255,.14);color:var(--accent-2);">${g.start.toFixed(1)}s → ${g.end.toFixed(1)}s ▸</button>`;
+              const jBtn = hdr.querySelector(".dyn-jump-btn");
+              if (jBtn) jBtn.addEventListener("click", () => {
+                const mv = document.getElementById("mainVideo");
+                if (mv) {
+                  mv.currentTime = Math.max(0, g.start + 0.05);
+                  if (typeof window._dynForceRedraw === "function") window._dynForceRedraw();
+                }
+                closeDynamicParamsModal();
+              });
               card.appendChild(hdr);
               const schema = g.paramsSchema.length ? g.paramsSchema : Object.keys(g.params).map((k) => ({ key: k, label: k, type: typeof g.params[k] === "number" ? "number" : "text" }));
               if (!schema.length) {
@@ -14271,6 +14309,27 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
                 if (!Array.isArray(mergedObj.sfx)) mergedObj.sfx = [];
                 if (!Array.isArray(mergedObj.cameraZoom)) mergedObj.cameraZoom = [];
                 ingestDynamicPayload(mergedObj);
+                // Mirror dynamicGfx items onto timeline T1 (popups) track so they are visible & scrubbable on timeline
+                const dList = Array.isArray(mergedObj.dynamicGfx) ? mergedObj.dynamicGfx : (Array.isArray(mergedObj.graphics) ? mergedObj.graphics : []);
+                dList.forEach((dg) => {
+                  if (!dg || typeof dg !== "object") return;
+                  if (!(dg.customCanvasJs || dg.renderJs || dg.svgCode || dg.dynamicSvg)) return;
+                  const st = Number(dg.start || 0);
+                  const en = Number(dg.end != null ? dg.end : st + 3);
+                  const labelText = (dg.params && (dg.params.label || dg.params.text || dg.params.title)) || dg.name || dg.id || "AI GFX";
+                  const already = mergedObj.popups.some((p) => p && (p.dynId === dg.id || (Math.abs(Number(p.start || 0) - st) < 0.05 && p.text === String(labelText))));
+                  if (!already) {
+                    mergedObj.popups.push({
+                      dynId: dg.id || "",
+                      isDynamicGfx: true,
+                      start: st,
+                      end: en,
+                      text: String(labelText),
+                      position: "top",
+                      opacity: 0, // visual rendered cleanly by DynamicEngine canvas hook
+                    });
+                  }
+                });
                 recipeTa.value = JSON.stringify(mergedObj);
                 dyn.partsQueue = [];
                 updatePartsQueueUI();
