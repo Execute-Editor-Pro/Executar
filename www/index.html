@@ -14115,13 +14115,45 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           return merged;
         }
 
+        function stitchFragmentParts(parts) {
+          const stripped = parts.map((p) => stripPartWrappers(p)).filter(Boolean);
+          if (stripped.length <= 1) return "";
+          // Join parts with a comma if left ends with }, ], ", digit, or literal and right starts with ", {, or [
+          let combined = stripped[0];
+          for (let i = 1; i < stripped.length; i++) {
+            const left = combined.trimEnd();
+            const right = stripped[i].trimStart();
+            const leftLast = left.slice(-1);
+            const rightFirst = right.slice(0, 1);
+            const needsComma =
+              (leftLast === "}" || leftLast === "]" || leftLast === '"' || /[0-9el]/.test(leftLast)) &&
+              (rightFirst === '"' || rightFirst === "{" || rightFirst === "[");
+            combined = left + (needsComma ? ",\n" : "\n") + right;
+          }
+          return combined;
+        }
+
         function mergeJsonParts(parts) {
+          const nonEmpty = parts.filter((p) => String(p || "").trim());
+          if (!nonEmpty.length) throw new Error("No JSON parts to apply");
+
+          // Strategy 1 (best for chunked slices of ONE JSON object): stitch first, sanitize, then parse as whole
+          if (nonEmpty.length > 1) {
+            try {
+              const stitched = sanitizeJsonString(stitchFragmentParts(nonEmpty));
+              const whole = JSON.parse(stitched);
+              if (whole && typeof whole === "object") return whole;
+            } catch (_) {
+              // Fall through to per-part parsing below
+            }
+          }
+
+          // Strategy 2: parse each part independently and merge arrays
           const parsed = [];
           const errors = [];
-          for (let i = 0; i < parts.length; i++) {
-            if (!String(parts[i] || "").trim()) continue;
+          for (let i = 0; i < nonEmpty.length; i++) {
             try {
-              parsed.push(parseChunkJson(parts[i], i));
+              parsed.push(parseChunkJson(nonEmpty[i], i));
             } catch (e) {
               errors.push((e && e.message) ? e.message : `Part ${i + 1}: Invalid JSON`);
             }
