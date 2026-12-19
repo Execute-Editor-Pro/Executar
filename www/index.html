@@ -3978,6 +3978,9 @@ ${styleCnt > 1 ? `{
                 await autoAttachSavedMusicForRecipe({ musicTracks: (state.musicClips && state.musicClips.length ? state.musicClips : [{ start: 0, end: Math.max(1, state.duration || 30), trackName: d.musicName || "" }]).map((mc) => ({ ...mc, name: mc.trackName || d.musicName || "" })) });
               } catch {}
             }
+            if (Array.isArray(state.popupCues)) {
+              state.popupCues.forEach((p) => { if (p && p.isDynamicGfx && (!p.opacity || p.opacity === 0)) p.opacity = 1; });
+            }
             renderMediaChipList(); renderCueList(); renderTimeline(); renderOverlayAt(mainVideo.currentTime || 0);
           }
           return true;
@@ -13716,6 +13719,25 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
     </div>
     <script>
       (function () {
+        const DYN_STORE_KEY = "executor_dynamic_state_v1";
+        function saveDynState() {
+          try {
+            localStorage.setItem(DYN_STORE_KEY, JSON.stringify({
+              gfxList: dyn.gfxList || [],
+              sfxMap: dyn.sfxMap || {},
+            }));
+          } catch (e) { console.warn("saveDynState:", e); }
+        }
+        function loadDynState() {
+          try {
+            const raw = localStorage.getItem(DYN_STORE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.gfxList)) dyn.gfxList = parsed.gfxList;
+            if (parsed.sfxMap && typeof parsed.sfxMap === "object") dyn.sfxMap = parsed.sfxMap;
+          } catch (e) { console.warn("loadDynState:", e); }
+        }
+
         const dyn = {
           gfxList: [],
           sfxMap: {},
@@ -13833,6 +13855,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 fn(ctx, localT, dur, w, h, item.params || {});
               } catch (err) {
                 console.warn("DynamicEngine render error:", item.id, err);
+                // Safe visual fallback so graphic never silently disappears
+                const lbl = (item.params && (item.params.label || item.params.text || item.params.title)) || item.name || "";
+                if (lbl) {
+                  ctx.font = `700 ${Math.max(18, Math.round(h * 0.032))}px sans-serif`;
+                  ctx.textAlign = "center";
+                  ctx.fillStyle = (item.params && item.params.accent) || "#00e5ff";
+                  ctx.fillText(String(lbl), w * 0.5, h * 0.16);
+                }
               }
             } else if (item.svgCode || item.dynamicSvg) {
               const img = getSvgImage(item);
@@ -13903,6 +13933,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               }
             });
           }
+          if (added > 0) saveDynState();
           return added;
         }
 
@@ -13962,6 +13993,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   inp.addEventListener("input", () => {
                     g.params[field.key] = (inp.type === "range") ? Number(inp.value) : inp.value;
                     dyn.compiledGfx.delete(g.id);
+                    saveDynState();
                     if (typeof window._dynForceRedraw === "function") window._dynForceRedraw();
                   });
                   row.appendChild(inp);
@@ -14326,7 +14358,7 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
                       end: en,
                       text: String(labelText),
                       position: "top",
-                      opacity: 0, // visual rendered cleanly by DynamicEngine canvas hook
+                      opacity: 1, // stays visible as fallback if customCanvasJs fails or is empty
                     });
                   }
                 });
@@ -14379,6 +14411,9 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
             requestAnimationFrame(drawLoop);
           }
         });
+
+        // Restore persisted dynamic graphics & SFX immediately on app startup / reopen
+        loadDynState();
 
         // Immediate wiring fallback in case DOMContentLoaded already fired
         (function wireDynModalNow() {
