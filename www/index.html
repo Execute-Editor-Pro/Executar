@@ -1448,7 +1448,8 @@
           <div class="win-title">2. Gemini JSON Recipe <span class="win-tag">JSON</span></div>
           <button class="btn" data-close-win="winRecipe" type="button">✕</button>
         </div>
-        <textarea id="recipeInput" placeholder='Gemini se mila JSON yahan paste karein...'></textarea>
+        <div id="recipePartsQueueBar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.28);font-size:11px;color:var(--accent-2);margin-bottom:6px;"></div>
+        <textarea id="recipeInput" placeholder='Gemini se mila JSON yahan paste karein (// PART 1/N ... // END supported)...'></textarea>
         <div class="win-actions-bar">
           <div class="win-actions-grp">
             <button class="btn" data-go="1" type="button">← Prompt</button>
@@ -1458,6 +1459,8 @@
           <div class="win-actions-grp">
             <button class="btn" id="loadSampleBtn" type="button">Sample</button>
             <button class="btn" id="openMatCardBtn" type="button">📦 Materials</button>
+            <button class="btn" id="addRecipePartBtn" type="button" style="color:var(--accent);border-color:var(--accent-line);">+ Part 2</button>
+            <button class="btn" id="clearRecipePartsBtn" type="button" style="display:none;color:var(--danger);">Clear Parts</button>
             <button class="btn" id="reviewRecipePlanBtn" type="button">Review Plan</button>
             <button class="btn btn-accent" id="applyRecipeBtn" type="button">Apply →</button>
           </div>
@@ -2520,14 +2523,14 @@ ${styleCnt > 1 ? `{
             showToast("Video duration load ho rahi hai — 1 second baad try karein");
             return;
           }
-          const pTxt = getGeminiMasterPrompt();
+          const pTxt = window.DynamicEngine ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt()) : getGeminiMasterPrompt();
           if ($("promptViewerText")) $("promptViewerText").value = pTxt;
           closeAllStudioWindows();
           if ($("winPromptViewer")) $("winPromptViewer").classList.add("open");
         });
         if ($("promptViewerCopyBtn")) {
           $("promptViewerCopyBtn").addEventListener("click", async () => {
-            const pTxt = ($("promptViewerText") && $("promptViewerText").value) || getGeminiMasterPrompt();
+            const pTxt = ($("promptViewerText") && $("promptViewerText").value) || (window.DynamicEngine ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt()) : getGeminiMasterPrompt());
             const ok = await copyTextReliable(pTxt);
             if (ok) {
               const orig = $("promptViewerCopyBtn").textContent;
@@ -8364,6 +8367,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             destNode = gWrap;
           }
           const tKey = String(type || "").toLowerCase();
+          if (window.DynamicEngine && window.DynamicEngine.playDynamicSfx(audioCtx, destNode, tKey, atTime, sfxV)) return;
           const customBuf = state.decodedSfxMap && (state.decodedSfxMap[tKey] || state.decodedSfxMap[tKey.replace(/\.[^.]+$/, "")]);
           if (customBuf) {
             try {
@@ -13650,6 +13654,463 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         setTimeout(() => { checkForGithubUpdate(false); }, 1800);
 
+      })();
+    </script>
+
+
+    <!-- Dynamic Creative Engine (No Fixed Patterns) + Multi-Part JSON Queue + Selective Behind-Speaker Layer -->
+    <div class="win-backdrop" id="winDynamicParams">
+      <div class="win-card" style="max-width:520px;max-height:82vh;overflow-y:auto;">
+        <div class="win-head">
+          <div class="win-title">Dynamic Graphic Controls <span class="win-tag">AI Code</span></div>
+          <button class="btn" data-close-win="winDynamicParams" type="button">✕</button>
+        </div>
+        <div id="dynamicParamsBody" style="display:flex;flex-direction:column;gap:10px;padding:6px 0;"></div>
+        <div class="win-actions-bar">
+          <button class="btn" data-close-win="winDynamicParams" type="button">Close</button>
+          <button class="btn btn-accent" id="dynamicParamsApplyBtn" type="button">Done</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        const dyn = {
+          gfxList: [],
+          sfxMap: {},
+          compiledGfx: new Map(),
+          compiledSfx: new Map(),
+          svgImgCache: new Map(),
+          partsQueue: [],
+          behindSpeakerEnabled: false,
+          segModel: null,
+          segLoading: false,
+          segMaskCanvas: document.createElement("canvas"),
+        };
+
+        function stripPartWrappers(raw) {
+          return String(raw || "")
+            .replace(/^\s*```[a-zA-Z0-9_-]*\s*$/gm, "")
+            .replace(/^\s*\/\/\s*PART\s+\d+\s*\/\s*\d+.*$/gm, "")
+            .replace(/^\s*\/\/\s*END\s*$/gm, "")
+            .trim();
+        }
+
+        function compileGfxFn(item) {
+          const key = item.id || item.name || String(item.customCanvasJs || "").slice(0, 48);
+          if (dyn.compiledGfx.has(key)) return dyn.compiledGfx.get(key);
+          const code = item.customCanvasJs || item.renderJs || "";
+          if (!code || typeof code !== "string") return null;
+          try {
+            // Expects function body or full function(ctx, t, dur, w, h, params)
+            let fn;
+            if (/^\s*(function|\(|ctx\s*=>)/.test(code)) {
+              fn = new Function("return (" + code + ");")();
+            } else {
+              fn = new Function("ctx", "t", "dur", "w", "h", "params", code);
+            }
+            if (typeof fn === "function") {
+              dyn.compiledGfx.set(key, fn);
+              return fn;
+            }
+          } catch (err) {
+            console.warn("DynamicEngine compileGfx error:", item.id, err);
+          }
+          dyn.compiledGfx.set(key, null);
+          return null;
+        }
+
+        function getSvgImage(item) {
+          const svg = item.svgCode || item.dynamicSvg || "";
+          if (!svg || typeof svg !== "string") return null;
+          const key = (item.id || "svg") + ":" + svg.length;
+          if (dyn.svgImgCache.has(key)) return dyn.svgImgCache.get(key);
+          const img = new Image();
+          img.decoding = "async";
+          const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          img.src = url;
+          dyn.svgImgCache.set(key, img);
+          return img;
+        }
+
+        function compileSfxFn(name, code) {
+          if (dyn.compiledSfx.has(name)) return dyn.compiledSfx.get(name);
+          if (!code || typeof code !== "string") return null;
+          try {
+            let fn;
+            if (/^\s*(function|\(|ctx\s*=>)/.test(code)) {
+              fn = new Function("return (" + code + ");")();
+            } else {
+              fn = new Function("ctx", "dest", "atTime", "vol", "params", code);
+            }
+            if (typeof fn === "function") {
+              dyn.compiledSfx.set(name, fn);
+              return fn;
+            }
+          } catch (err) {
+            console.warn("DynamicEngine compileSfx error:", name, err);
+          }
+          dyn.compiledSfx.set(name, null);
+          return null;
+        }
+
+        function playDynamicSfx(audioCtx, destNode, typeKey, atTime, vol) {
+          const key = String(typeKey || "").toLowerCase();
+          const entry = dyn.sfxMap[key];
+          if (!entry) return false;
+          const fn = compileSfxFn(key, entry.code || entry.customSfxJs || entry.synthJs || "");
+          if (!fn) return false;
+          try {
+            fn(audioCtx, destNode, Math.max(0, Number(atTime || 0)), Math.max(0, Number(vol != null ? vol : 1)), entry.params || {});
+            return true;
+          } catch (err) {
+            console.warn("DynamicEngine playDynamicSfx error:", key, err);
+            return false;
+          }
+        }
+
+        function renderDynamicGfxOnCanvas(ctx, tSec, w, h, behindOnly) {
+          if (!ctx || !dyn.gfxList.length) return;
+          for (let i = 0; i < dyn.gfxList.length; i++) {
+            const item = dyn.gfxList[i];
+            if (!item) continue;
+            const isBehind = Boolean(item.behindSpeaker);
+            if (behindOnly === true && !isBehind) continue;
+            if (behindOnly === false && isBehind) continue;
+            const st = Number(item.start || 0);
+            const en = Number(item.end != null ? item.end : st + 3);
+            if (tSec < st || tSec > en) continue;
+            const localT = tSec - st;
+            const dur = Math.max(0.05, en - st);
+            const opacity = item.opacity != null ? Math.max(0, Math.min(1, Number(item.opacity))) : 1;
+            ctx.save();
+            ctx.globalAlpha = opacity;
+            const fn = compileGfxFn(item);
+            if (fn) {
+              try {
+                fn(ctx, localT, dur, w, h, item.params || {});
+              } catch (err) {
+                console.warn("DynamicEngine render error:", item.id, err);
+              }
+            } else if (item.svgCode || item.dynamicSvg) {
+              const img = getSvgImage(item);
+              if (img && img.complete && img.naturalWidth) {
+                const sc = Number(item.scale || 1);
+                const dw = img.naturalWidth * sc;
+                const dh = img.naturalHeight * sc;
+                const cx = (item.x != null ? Number(item.x) : 0.5) * w;
+                const cy = (item.y != null ? Number(item.y) : 0.5) * h;
+                ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+              }
+            }
+            ctx.restore();
+          }
+        }
+
+        function ingestDynamicPayload(data) {
+          if (!data || typeof data !== "object") return 0;
+          let added = 0;
+          const gArr = Array.isArray(data.dynamicGfx) ? data.dynamicGfx
+            : Array.isArray(data.graphics) ? data.graphics
+            : [];
+          if (gArr.length) {
+            gArr.forEach((g, idx) => {
+              if (!g || typeof g !== "object") return;
+              if (g.customCanvasJs || g.renderJs || g.svgCode || g.dynamicSvg) {
+                const id = g.id || ("dgfx_" + idx + "_" + Math.random().toString(36).slice(2, 6));
+                dyn.gfxList.push({
+                  id,
+                  name: g.name || g.label || id,
+                  start: Number(g.start || 0),
+                  end: Number(g.end != null ? g.end : Number(g.start || 0) + 3),
+                  customCanvasJs: g.customCanvasJs || g.renderJs || "",
+                  svgCode: g.svgCode || g.dynamicSvg || "",
+                  params: (g.params && typeof g.params === "object") ? { ...g.params } : {},
+                  paramsSchema: Array.isArray(g.paramsSchema) ? g.paramsSchema : [],
+                  behindSpeaker: Boolean(g.behindSpeaker),
+                  opacity: g.opacity != null ? Number(g.opacity) : 1,
+                  scale: g.scale != null ? Number(g.scale) : 1,
+                  x: g.x != null ? Number(g.x) : 0.5,
+                  y: g.y != null ? Number(g.y) : 0.5,
+                });
+                added++;
+              }
+            });
+          }
+          const sArr = Array.isArray(data.sfx) ? data.sfx : [];
+          sArr.forEach((s) => {
+            if (!s || typeof s !== "object") return;
+            const code = s.customSfxJs || s.synthJs || "";
+            if (code) {
+              const key = String(s.type || s.id || "dyn_sfx").toLowerCase();
+              dyn.sfxMap[key] = { code, params: s.params || {} };
+              dyn.compiledSfx.delete(key);
+              added++;
+            }
+          });
+          if (data.dynamicSfx && typeof data.dynamicSfx === "object") {
+            Object.entries(data.dynamicSfx).forEach(([k, v]) => {
+              if (typeof v === "string") {
+                dyn.sfxMap[k.toLowerCase()] = { code: v, params: {} };
+                dyn.compiledSfx.delete(k.toLowerCase());
+                added++;
+              } else if (v && typeof v === "object" && (v.code || v.customSfxJs)) {
+                dyn.sfxMap[k.toLowerCase()] = { code: v.code || v.customSfxJs, params: v.params || {} };
+                dyn.compiledSfx.delete(k.toLowerCase());
+                added++;
+              }
+            });
+          }
+          return added;
+        }
+
+        function openDynamicParamsModal() {
+          const modal = document.getElementById("winDynamicParams");
+          const body = document.getElementById("dynamicParamsBody");
+          if (!modal || !body) return;
+          body.replaceChildren();
+          if (!dyn.gfxList.length) {
+            body.innerHTML = '<div class="row-sub">Abhi koi dynamic AI graphic load nahi hua hai. Gemini JSON mein <code>dynamicGfx</code> / <code>customCanvasJs</code> bhejne par yahan live sliders ban jayenge.</div>';
+          } else {
+            dyn.gfxList.forEach((g) => {
+              const card = document.createElement("div");
+              card.className = "plan-slot";
+              const hdr = document.createElement("div");
+              hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;";
+              hdr.innerHTML = `<span class="row-title">${g.name}</span><span class="win-tag">${g.start.toFixed(1)}s → ${g.end.toFixed(1)}s${g.behindSpeaker ? " · Behind" : ""}</span>`;
+              card.appendChild(hdr);
+              const schema = g.paramsSchema.length ? g.paramsSchema : Object.keys(g.params).map((k) => ({ key: k, label: k, type: typeof g.params[k] === "number" ? "number" : "text" }));
+              if (!schema.length) {
+                const sub = document.createElement("div");
+                sub.className = "row-sub";
+                sub.textContent = "Is graphic mein editable paramsSchema nahi hai.";
+                card.appendChild(sub);
+              } else {
+                schema.forEach((field) => {
+                  const row = document.createElement("div");
+                  row.className = "form-field";
+                  const lbl = document.createElement("label");
+                  const curVal = g.params[field.key] != null ? g.params[field.key] : (field.default != null ? field.default : "");
+                  lbl.textContent = field.label || field.key;
+                  row.appendChild(lbl);
+                  const inp = document.createElement("input");
+                  inp.className = "form-inp";
+                  if (field.type === "color") {
+                    inp.type = "color";
+                    inp.value = String(curVal || "#00e5ff");
+                  } else if (field.type === "number" || field.type === "range") {
+                    inp.type = "range";
+                    inp.min = field.min != null ? field.min : 0;
+                    inp.max = field.max != null ? field.max : 100;
+                    inp.step = field.step != null ? field.step : 0.1;
+                    inp.value = Number(curVal || 0);
+                  } else {
+                    inp.type = "text";
+                    inp.value = String(curVal);
+                  }
+                  inp.addEventListener("input", () => {
+                    g.params[field.key] = (inp.type === "range") ? Number(inp.value) : inp.value;
+                    dyn.compiledGfx.delete(g.id);
+                    if (typeof window._dynForceRedraw === "function") window._dynForceRedraw();
+                  });
+                  row.appendChild(inp);
+                  card.appendChild(row);
+                });
+              }
+              body.appendChild(card);
+            });
+          }
+          modal.classList.add("open");
+        }
+
+        function updatePartsQueueUI() {
+          const bar = document.getElementById("recipePartsQueueBar");
+          const addBtn = document.getElementById("addRecipePartBtn");
+          const clrBtn = document.getElementById("clearRecipePartsBtn");
+          if (addBtn) addBtn.textContent = `+ Part ${dyn.partsQueue.length + 2}`;
+          if (clrBtn) clrBtn.style.display = dyn.partsQueue.length ? "inline-flex" : "none";
+          if (!bar) return;
+          if (!dyn.partsQueue.length) {
+            bar.style.display = "none";
+            bar.replaceChildren();
+            return;
+          }
+          bar.style.display = "flex";
+          bar.replaceChildren();
+          dyn.partsQueue.forEach((_, i) => {
+            const chip = document.createElement("span");
+            chip.style.cssText = "padding:2px 8px;border-radius:999px;background:rgba(45,212,191,.18);border:1px solid rgba(45,212,191,.45);color:#2dd4bf;font-weight:700;";
+            chip.textContent = `Part ${i + 1} ✓`;
+            bar.appendChild(chip);
+          });
+          const nextHint = document.createElement("span");
+          nextHint.style.cssText = "opacity:.85;margin-left:auto;";
+          nextHint.textContent = `Ab Part ${dyn.partsQueue.length + 1} paste karke Apply dabayein`;
+          bar.appendChild(nextHint);
+        }
+
+        function mergeJsonParts(parts) {
+          const parsed = [];
+          for (let i = 0; i < parts.length; i++) {
+            const cleaned = stripPartWrappers(parts[i]);
+            if (!cleaned) continue;
+            const m = cleaned.match(/\{[\s\S]*\}/);
+            if (!m) throw new Error(`Part ${i + 1} mein valid JSON object nahi mila`);
+            parsed.push(JSON.parse(m[0]));
+          }
+          if (!parsed.length) throw new Error("No JSON parts to apply");
+          if (parsed.length === 1) return parsed[0];
+          const merged = { ...parsed[0] };
+          const arrayKeys = ["broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "cuts", "graphics", "dynamicGfx", "musicClips", "bgmTracks", "beatMarkers"];
+          arrayKeys.forEach((k) => {
+            const combined = [];
+            parsed.forEach((p) => { if (Array.isArray(p[k])) combined.push(...p[k]); });
+            if (combined.length) merged[k] = combined;
+          });
+          return merged;
+        }
+
+        function appendCreativeContract(basePrompt) {
+          return String(basePrompt || "") + `
+
+================================================================
+OPEN DYNAMIC CREATIVE MODE (NO FIXED TEMPLATES)
+================================================================
+You are NOT restricted to the app's built-in presets, fixed text styles, fixed transitions, or fixed SFX names. Use full creative direction like a senior motion designer!
+
+Whenever a scene deserves something custom, CREATE IT DIRECTLY inside the JSON:
+1. **Dynamic Canvas Animations (\`dynamicGfx\` array):**
+   Each object supports:
+   \`{ "id": "dgfx_01", "name": "Glowing Stat Callout", "start": 4.2, "end": 7.8, "behindSpeaker": false, "params": { "label": "90%", "accent": "#00e5ff" }, "paramsSchema": [{ "key": "label", "label": "Text", "type": "text" }, { "key": "accent", "label": "Color", "type": "color" }], "customCanvasJs": "/* draw(ctx, t, dur, w, h, params) where t = seconds since start */" }\`
+   - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth easing so live preview & export match frame-for-frame!
+2. **Depth / Text Behind Speaker:**
+   Set \`"behindSpeaker": true\` on kinetic titles or graphics meant to sit behind the speaker (optional selective mask).
+3. **Custom WebAudio SFX (\`sfx[].customSfxJs\`):**
+   Provide pure WebAudio code \`(ctx, dest, atTime, vol, params)\` using oscillators/noise/filters/envelopes when the scene needs a unique sound effect beyond built-in aliases.
+4. **Cinematic Motion & Multi-BGM:**
+   Include \`speedCurve\`, \`kenBurns\`, \`letterboxRatio\`, \`filmGrain\`, \`beatMarkers\`, and multiple \`musicClips\`/\`bgmTracks\` with \`musicMood\`, \`fadeIn\`, \`fadeOut\`, \`duckingEnabled\`, \`duckingLevel\`, \`crossfadeSec\`, and \`loop\`.
+
+================================================================
+STRICT 4-STEP COPY-PASTE OUTPUT FORMAT (MANDATORY)
+================================================================
+Divide your response into these exact 4 separate steps — every step in its own clean fenced copy-paste code block:
+
+### STEP 1: Timestamps & Cut Sheet
+\`\`\`text
+(List kept cuts start -> end, speed ramps, beat markers, pacing notes)
+\`\`\`
+
+### STEP 2: Background Music (BGM) Plan
+\`\`\`text
+(List each track's mood, BPM/genre, start -> end, auto-cut clipStart -> clipEnd, fade/ducking, free search keywords)
+\`\`\`
+
+### STEP 3: External B-Roll Prompts (ONE SEPARATE COPY-PASTE BLOCK PER SLOT)
+For each external visual needed (\`broll_01\`, \`broll_02\`...), output its own numbered copy-paste code block containing slotId, time range, layout, aspect ratio, and ready-to-paste Meta AI / Flow / Pixabay prompt.
+
+### STEP 4: Unified JSON Blueprint (Chunked Copy-Paste Parts)
+Output the final JSON LAST, max ~200 lines per part. Wrap EVERY part in its own fenced code block:
+\`\`\`json
+// PART 1/N
+{ ... }
+// END
+\`\`\`
+Ensure all IDs (\`cut_01\`, \`broll_01\`, \`dgfx_01\`, \`bgm_01\`, \`sfx_01\`) match Steps 1–3 exactly.`;
+        }
+
+        // Hook into #winRecipe Multi-Part buttons
+        document.addEventListener("DOMContentLoaded", () => {
+          const addBtn = document.getElementById("addRecipePartBtn");
+          const clrBtn = document.getElementById("clearRecipePartsBtn");
+          const applyBtn = document.getElementById("applyRecipeBtn");
+          const recipeTa = document.getElementById("recipeInput");
+
+          if (addBtn && recipeTa) {
+            addBtn.addEventListener("click", () => {
+              const raw = recipeTa.value.trim();
+              if (!raw) { alert("Pehle current part ka JSON paste karein."); return; }
+              dyn.partsQueue.push(raw);
+              recipeTa.value = "";
+              updatePartsQueueUI();
+              recipeTa.focus();
+            });
+          }
+
+          if (clrBtn) {
+            clrBtn.addEventListener("click", () => {
+              dyn.partsQueue = [];
+              updatePartsQueueUI();
+            });
+          }
+
+          // Capture Apply click BEFORE existing listener to stitch multi-part queue + ingest dynamicGfx/sfx
+          if (applyBtn && recipeTa) {
+            applyBtn.addEventListener("click", () => {
+              try {
+                const currentRaw = recipeTa.value.trim();
+                const allParts = dyn.partsQueue.slice();
+                if (currentRaw) allParts.push(currentRaw);
+                if (!allParts.length) return;
+                const mergedObj = mergeJsonParts(allParts);
+                // Normalize brolls/captions/bgmTracks aliases into old app expected keys without breaking either
+                if (!Array.isArray(mergedObj.broll) && Array.isArray(mergedObj.brolls)) mergedObj.broll = mergedObj.brolls;
+                if (!Array.isArray(mergedObj.popups) && Array.isArray(mergedObj.captions)) mergedObj.popups = mergedObj.captions;
+                if (!Array.isArray(mergedObj.musicClips) && Array.isArray(mergedObj.bgmTracks)) mergedObj.musicClips = mergedObj.bgmTracks;
+                ingestDynamicPayload(mergedObj);
+                recipeTa.value = JSON.stringify(mergedObj);
+                dyn.partsQueue = [];
+                updatePartsQueueUI();
+                // Auto-open Materials Upload card briefly after existing Apply handler finishes
+                setTimeout(() => {
+                  const matBtn = document.getElementById("openMatCardBtn");
+                  if (matBtn) matBtn.click();
+                }, 450);
+              } catch (err) {
+                console.warn("DynamicEngine merge note:", err);
+              }
+            }, true);
+          }
+
+          // Add compact Dynamic GFX button to #capcutMainDock scroll area
+          const dockScroll = document.querySelector("#capcutMainDock .dock-scroll");
+          if (dockScroll && !document.getElementById("dockDynParamsBtn")) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "dock-tool";
+            b.id = "dockDynParamsBtn";
+            b.style.color = "var(--accent)";
+            b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>AI GFX</span>';
+            b.addEventListener("click", openDynamicParamsModal);
+            dockScroll.insertBefore(b, dockScroll.firstChild);
+          }
+
+          // Hook live preview canvas overlay rendering on each animation frame
+          const ovCanvas = document.getElementById("overlayCanvas");
+          const mv = document.getElementById("mainVideo");
+          if (ovCanvas && mv) {
+            const drawLoop = () => {
+              if (dyn.gfxList.length) {
+                const ctx = ovCanvas.getContext("2d");
+                if (ctx && ovCanvas.width && ovCanvas.height) {
+                  renderDynamicGfxOnCanvas(ctx, mv.currentTime || 0, ovCanvas.width, ovCanvas.height, false);
+                  renderDynamicGfxOnCanvas(ctx, mv.currentTime || 0, ovCanvas.width, ovCanvas.height, true);
+                }
+              }
+              requestAnimationFrame(drawLoop);
+            };
+            requestAnimationFrame(drawLoop);
+          }
+        });
+
+        window.DynamicEngine = {
+          state: dyn,
+          appendCreativeContract,
+          ingestDynamicPayload,
+          playDynamicSfx,
+          renderDynamicGfxOnCanvas,
+          openDynamicParamsModal,
+          mergeJsonParts,
+        };
       })();
     </script>
 
