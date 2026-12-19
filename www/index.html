@@ -13951,10 +13951,26 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         function sanitizeJsonString(raw) {
           let s = stripPartWrappers(raw);
-          // Extract from first { to last }
+          // Extract starting from first { (do NOT truncate trailing ] if final } is missing)
           const first = s.indexOf("{");
-          const last = s.lastIndexOf("}");
-          if (first >= 0 && last > first) s = s.slice(first, last + 1);
+          if (first >= 0) s = s.slice(first);
+          // Auto-close missing ] / } at end of chunk if Gemini omitted final closing brace
+          let depth = [];
+          let inS = false, es = false;
+          for (let i = 0; i < s.length; i++) {
+            const c = s[i];
+            if (inS) {
+              if (es) es = false;
+              else if (c === "\\") es = true;
+              else if (c === '"') inS = false;
+            } else {
+              if (c === '"') inS = true;
+              else if (c === "{") depth.push("}");
+              else if (c === "[") depth.push("]");
+              else if ((c === "}" || c === "]") && depth.length && depth[depth.length - 1] === c) depth.pop();
+            }
+          }
+          if (depth.length) s = s + depth.reverse().join("");
           // Escape literal newlines/carriage returns/tabs inside double-quoted JSON strings
           let out = "";
           let inStr = false;
@@ -13989,9 +14005,20 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               }
             }
           }
+          // Auto-fix missing commas between adjacent objects inside arrays: } { -> }, {
+          out = out.replace(/\}(\s*)\{/g, "},$1{");
           // Strip trailing commas before } or ]
           out = out.replace(/,(\s*[}\]])/g, "$1");
           return out;
+        }
+
+        function extractErrorSnippet(text, errMsg) {
+          const m = String(errMsg || "").match(/position\s+(\d+)/i);
+          if (!m) return "";
+          const pos = Number(m[1]);
+          const start = Math.max(0, pos - 40);
+          const end = Math.min(text.length, pos + 40);
+          return "\nNear: ..." + text.slice(start, end).replace(/\s+/g, " ") + "...";
         }
 
         function parseChunkJson(raw, partIdx) {
@@ -14008,7 +14035,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const arr = JSON.parse(fixed);
               if (Array.isArray(arr) && arr.length) return mergeParsedObjects(arr);
             } catch (_) {}
-            throw new Error(`Part ${partIdx + 1}: ${e1.message}`);
+            throw new Error(`Part ${partIdx + 1}: ${e1.message}${extractErrorSnippet(cleaned, e1.message)}`);
           }
         }
 
