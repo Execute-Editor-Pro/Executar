@@ -10093,6 +10093,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           return tokens.length ? tokens : [{ text: line, mode: "plain" }];
         }
 
+        window._getPopupCues = function () { return Array.isArray(state.popupCues) ? state.popupCues : null; };
         function drawPopups(ctx2d, vx, vy, vw, vh, t) {
           const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end && String(x.text || "").trim().length > 0 && !(x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId))).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
@@ -13843,6 +13844,18 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         function renderDynamicGfxOnCanvas(ctx, tSec, w, h, behindOnly) {
           if (!ctx || !dyn.gfxList.length) return;
+          const cues = (typeof window._getPopupCues === "function") ? window._getPopupCues() : null;
+          const cueMap = {};
+          let hasAnyDynCue = false;
+          if (Array.isArray(cues)) {
+            for (let k = 0; k < cues.length; k++) {
+              const c = cues[k];
+              if (c && c.isDynamicGfx && c.dynId) {
+                cueMap[c.dynId] = c;
+                hasAnyDynCue = true;
+              }
+            }
+          }
           ctx.save();
           ctx.imageSmoothingEnabled = true;
           try { ctx.imageSmoothingQuality = "high"; } catch (e) {}
@@ -13854,42 +13867,82 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const isBehind = Boolean(item.behindSpeaker);
             if (behindOnly === true && !isBehind) continue;
             if (behindOnly === false && isBehind) continue;
-            const st = Number(item.start || 0);
-            const en = Number(item.end != null ? item.end : st + 3);
+            // Sync manual edits / deletions from existing T1 popupCue inspector so manual overrides AI in preview AND export
+            const manual = cueMap[item.id] || null;
+            if (hasAnyDynCue && !manual) continue; // User deleted this AI graphic from timeline
+            const st = manual && manual.start != null ? Number(manual.start) : Number(item.start || 0);
+            const en = manual && manual.end != null ? Number(manual.end) : Number(item.end != null ? item.end : st + 3);
             if (tSec < st || tSec > en) continue;
             const localT = tSec - st;
             const dur = Math.max(0.05, en - st);
-            const opacity = item.opacity != null ? Math.max(0, Math.min(1, Number(item.opacity))) : 1;
-            const sc = item.scale != null ? Math.max(0.2, Math.min(4, Number(item.scale))) : 1;
-            const offX = ((item.x != null ? Number(item.x) : 0.5) - 0.5) * w;
-            const offY = ((item.y != null ? Number(item.y) : 0.5) - 0.5) * h;
+            const opacity = (manual && manual.opacity != null)
+              ? Math.max(0, Math.min(1, Number(manual.opacity)))
+              : (item.opacity != null ? Math.max(0, Math.min(1, Number(item.opacity))) : 1);
+            const baseScale = item.scale != null ? Math.max(0.2, Math.min(4, Number(item.scale))) : 1;
+            const sc = (manual && manual.fontSize != null && Number(manual.fontSize) > 0)
+              ? Math.max(0.2, Math.min(4, Number(manual.fontSize)))
+              : baseScale;
+            const baseX = item.x != null ? Number(item.x) : 0.5;
+            const baseY = item.y != null ? Number(item.y) : 0.5;
+            const offX = ((manual && typeof manual.xPct === "number") ? (manual.xPct - 0.5) : (baseX - 0.5)) * w;
+            const offY = ((manual && typeof manual.yPct === "number") ? (manual.yPct - 0.5) : (baseY - 0.5)) * h;
+            // Build effective params with manual text / color overrides
+            const effParams = Object.assign({}, item.params || {});
+            if (manual) {
+              const mText = String(manual.title || manual.text || "").trim();
+              if (mText) {
+                if ("label" in effParams || (!("text" in effParams) && !("title" in effParams))) effParams.label = mText;
+                if ("text" in effParams) effParams.text = mText;
+                if ("title" in effParams) effParams.title = mText;
+              }
+              if (manual.highlightColor) effParams.accent = manual.highlightColor;
+              if (manual.textColor) effParams.textColor = manual.textColor;
+              if (manual.bgColor) effParams.bgColor = manual.bgColor;
+            }
             ctx.save();
             ctx.globalAlpha = opacity;
             ctx.translate(w * 0.5 + offX, h * 0.5 + offY);
             ctx.scale(sc, sc);
             ctx.translate(-w * 0.5, -h * 0.5);
-            const fn = compileGfxFn(item);
-            if (fn) {
-              try {
-                fn(ctx, localT, dur, w, h, item.params || {});
-              } catch (err) {
-                console.warn("DynamicEngine render error:", item.id, err);
-                // Safe visual fallback so graphic never silently disappears
-                const lbl = (item.params && (item.params.label || item.params.text || item.params.title)) || item.name || "";
-                if (lbl) {
-                  ctx.font = `700 ${Math.max(18, Math.round(h * 0.032))}px sans-serif`;
-                  ctx.textAlign = "center";
-                  ctx.fillStyle = (item.params && item.params.accent) || "#00e5ff";
-                  ctx.fillText(String(lbl), w * 0.5, h * 0.16);
+            // Auto-clamp maxWidth on fillText / strokeText so AI text never overflows frame edges
+            const _origFillText = ctx.fillText.bind(ctx);
+            const _origStrokeText = ctx.strokeText.bind(ctx);
+            const safeMaxW = Math.max(24, w * 0.86);
+            ctx.fillText = function (txt, x, y, maxW) {
+              const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
+              return _origFillText(txt, x, y, mw);
+            };
+            ctx.strokeText = function (txt, x, y, maxW) {
+              const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
+              return _origStrokeText(txt, x, y, mw);
+            };
+            try {
+              const fn = compileGfxFn(item);
+              if (fn) {
+                fn(ctx, localT, dur, w, h, effParams);
+              } else if (item.svgCode || item.dynamicSvg) {
+                const img = getSvgImage(item);
+                if (img && img.complete && img.naturalWidth) {
+                  const maxDrawW = w * 0.88;
+                  const maxDrawH = h * 0.88;
+                  const ratio = Math.min(1, maxDrawW / img.naturalWidth, maxDrawH / img.naturalHeight);
+                  const dw = img.naturalWidth * ratio;
+                  const dh = img.naturalHeight * ratio;
+                  ctx.drawImage(img, w * 0.5 - dw / 2, h * 0.5 - dh / 2, dw, dh);
                 }
               }
-            } else if (item.svgCode || item.dynamicSvg) {
-              const img = getSvgImage(item);
-              if (img && img.complete && img.naturalWidth) {
-                const dw = img.naturalWidth;
-                const dh = img.naturalHeight;
-                ctx.drawImage(img, w * 0.5 - dw / 2, h * 0.5 - dh / 2, dw, dh);
+            } catch (err) {
+              console.warn("DynamicEngine render error:", item.id, err);
+              const lbl = effParams.label || effParams.text || effParams.title || item.name || "";
+              if (lbl) {
+                ctx.font = `700 ${Math.max(18, Math.round(h * 0.032))}px sans-serif`;
+                ctx.textAlign = "center";
+                ctx.fillStyle = effParams.accent || "#00e5ff";
+                ctx.fillText(String(lbl), w * 0.5, h * 0.16, safeMaxW);
               }
+            } finally {
+              ctx.fillText = _origFillText;
+              ctx.strokeText = _origStrokeText;
             }
             ctx.restore();
           }
@@ -14312,7 +14365,8 @@ Whenever a scene deserves something custom, CREATE IT DIRECTLY inside the JSON:
    Each object supports:
    \`{ "id": "dgfx_01", "name": "Glowing Stat Callout", "start": 4.2, "end": 7.8, "behindSpeaker": false, "params": { "label": "90%", "accent": "#00e5ff" }, "paramsSchema": [{ "key": "label", "label": "Text", "type": "text" }, { "key": "accent", "label": "Color", "type": "color" }], "customCanvasJs": "/* draw(ctx, t, dur, w, h, params) where t = seconds since start */" }\`
    - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth cubic/elastic easing and crisp vector math (\`lineCap="round"\`, \`lineJoin="round"\`, proportional \`w\`/\`h\` sizing) so live preview & HD export match frame-for-frame!
-   - **Visual Explainer & Full-Screen Animations:** Don't just draw text pills! Visually explain spoken concepts using animated Canvas 2D diagrams, icons, arrows, comparison bars, step-by-step flows, progress rings, and gauges. When a key concept or comparison is spoken, include **full-screen motion-graphic scenes** (solid or rich dark translucent gradient backdrop covering the frame with a centered HD animated illustration) that make the spoken idea instantly clear.
+   - **MANDATORY Animated Illustrations & Visual Artifacts (NO Text+Line+Circle Only!):** Do NOT lazy out with just plain text, a line, and a circle! Every key concept MUST include a **real, recognizable, multi-part animated vector illustration or visual artifact** built with layered shapes, bezier/quadratic curves (\`bezierCurveTo\`, \`quadraticCurveTo\`), rich gradients (\`createLinearGradient\`/\`createRadialGradient\`), highlights, and smooth motion — e.g., animated stomach/acid bubbles, tilted bed & pillow wedge, clock with moving hands, bowl/plate comparison, glowing warning shield, heart/pulse wave, brain/lightbulb spark, stethoscope, phone/cart, chart characters, etc. You may use rich **Canvas 2D \`customCanvasJs\`** OR **animated inline SVG (\`svgCode\` with \`<path>\`, \`<linearGradient>\`, \`<animate>\`, \`<animateTransform>\`)**.
+   - **Strict Text-Fit Inside Cards/Boxes (NEVER Overflow):** ALWAYS measure every text string using \`ctx.measureText(text).width\` BEFORE drawing its box/pill/card, make the box wide enough with **at least 14% horizontal & 20% vertical inner padding**, OR auto-shrink font size / pass \`maxWidth\` to \`ctx.fillText(text, x, y, boxW * 0.82)\`. Text must NEVER spill outside its card border or screen edge!
    - **Non-Overlapping Safe Zones & Clean Margins (No Clipped Edges):**
      - Keep **at least 6% outer margin** from left/right/top/bottom edges (including shadowBlur/glow radius) so borders and shadows never clip!
      - Top progress bar: \`y: 0.015–0.030\`.
@@ -14426,9 +14480,15 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
                       isDynamicGfx: true,
                       start: st,
                       end: en,
+                      title: String(labelText),
                       text: String(labelText),
                       position: "top",
-                      opacity: 1, // stays visible as fallback if customCanvasJs fails or is empty
+                      fontSize: dg.scale != null ? Number(dg.scale) : 1,
+                      xPct: dg.x != null ? Number(dg.x) : undefined,
+                      yPct: dg.y != null ? Number(dg.y) : undefined,
+                      highlightColor: (dg.params && dg.params.accent) ? String(dg.params.accent) : "",
+                      bgColor: (dg.params && dg.params.bgColor) ? String(dg.params.bgColor) : "",
+                      opacity: dg.opacity != null ? Number(dg.opacity) : 1,
                     });
                   }
                 });
@@ -14451,18 +14511,7 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
             }, true);
           }
 
-          // Add compact Dynamic GFX button to #capcutMainDock scroll area
-          const dockScroll = document.querySelector("#capcutMainDock .dock-scroll");
-          if (dockScroll && !document.getElementById("dockDynParamsBtn")) {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "dock-tool";
-            b.id = "dockDynParamsBtn";
-            b.style.color = "var(--accent)";
-            b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>AI GFX</span>';
-            b.addEventListener("click", openDynamicParamsModal);
-            dockScroll.insertBefore(b, dockScroll.firstChild);
-          }
+          // AI GFX items are wired directly into existing T1 (popups) timeline & inspector settings — no separate AI GFX dock button clutter
 
           // Preview dynamicGfx renders cleanly inside renderOverlayAt(oCtx) using video box bounds (no duplicate drawLoop)
         });
