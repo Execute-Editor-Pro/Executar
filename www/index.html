@@ -11497,7 +11497,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
           drawPopups(oCtx, box.x, box.y, box.w, box.h, t);
           drawBrandAndFinish(oCtx, box.x, box.y, box.w, box.h, t);
-          if (window.DynamicEngine) { oCtx.save(); oCtx.translate(box.x, box.y); window.DynamicEngine.renderDynamicGfxOnCanvas(oCtx, t, box.w, box.h, null); oCtx.restore(); }
+          if (window.DynamicEngine) {
+            oCtx.save();
+            oCtx.beginPath();
+            oCtx.rect(box.x, box.y, box.w, box.h);
+            oCtx.clip();
+            oCtx.translate(box.x, box.y);
+            window.DynamicEngine.renderDynamicGfxOnCanvas(oCtx, t, box.w, box.h, null);
+            oCtx.restore();
+          }
 
           /* Pure preview frame — no HUD tag clutter over video */
           if (state.selectedCue) {
@@ -13835,6 +13843,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         function renderDynamicGfxOnCanvas(ctx, tSec, w, h, behindOnly) {
           if (!ctx || !dyn.gfxList.length) return;
+          ctx.save();
+          ctx.imageSmoothingEnabled = true;
+          try { ctx.imageSmoothingQuality = "high"; } catch (e) {}
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
           for (let i = 0; i < dyn.gfxList.length; i++) {
             const item = dyn.gfxList[i];
             if (!item) continue;
@@ -13880,6 +13893,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             ctx.restore();
           }
+          ctx.restore();
         }
 
         function ingestDynamicPayload(data) {
@@ -14270,20 +14284,45 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           return String(basePrompt || "") + `
 
 ================================================================
-OPEN DYNAMIC CREATIVE MODE (NO FIXED TEMPLATES)
+ELITE CREATIVE DIRECTOR MODE (100%+ CREATIVITY — ZERO FIXED TEMPLATES)
 ================================================================
-You are NOT restricted to the app's built-in presets, fixed text styles, fixed transitions, or fixed SFX names. Use full creative direction like a senior motion designer!
+Think and edit like a top-1% YouTube / Reels creative director and senior motion designer — NEVER limit yourself to the app's built-in presets, fixed text styles, or repetitive cookie-cutter layouts!
+
+### 0. Understand the Video FIRST & Decide the Editing Style
+Before generating a single cut or graphic, analyze the video's **topic, tone, speaker energy, language, and target audience** — then choose a bespoke editing identity:
+- **Educational / Explainer / Health / Science:** Crisp visual metaphors, animated diagrams, step flows, Myth vs Fact splits, calm-but-modern palette, clean sans-serif typography.
+- **High-Energy / Hook / Tips / Motivation:** Tight rhythm, punch-ins, kinetic typography, bold contrast accents, snappy elastic eases, pattern interrupts every 3–5 seconds.
+- **Storytelling / Vlog / Emotional:** Breathing room, warm grading, subtle film grain, minimalist chapter titles, atmospheric B-roll crossfades, soft ambient SFX.
+- **Tech / Review / Comparison / Finance:** Sleek dark/glass UI cards, animated gauges/bars/counters, side-by-side spec duels, crisp pointer arrows.
+Pick **ONE cohesive color palette** (primary, secondary, accent, background tint) that fits the video's topic — do NOT default to the same neon yellow/cyan on every video.
+
+### 1. Present Ideas Differently Every Time (Anti-Repetition Rule)
+Never use the same pill, card, or layout twice in a row! Rotate creatively across diverse high-retention visual storytelling formats inside \`dynamicGfx\`:
+- **Full-Screen Motion-Graphic Scenes:** Rich gradient/dark backdrop covering the frame with a centered HD animated visual explaining a core concept.
+- **Side-by-Side Split Comparisons:** "Wrong vs Right", "Before vs After", "Myth vs Fact", or "1x vs 5x" with animated divider wipes and check/cross markers.
+- **Kinetic Typography & Word Walls:** Staggered bold phrase builds synced tightly to spoken words (slam, mask reveal, slide-up, highlight swipe).
+- **Animated Diagrams, Flows & Mind-Maps:** Connected nodes, animated connector lines/arrows, step sequences, cycle loops, cause → effect visuals.
+- **Data, Counters & Gauges:** Animated number roll-ups, circular progress rings, rising/falling meters, intensity bars, timeline sliders.
+- **Checklist / Card-Stack Reveals:** Sequential cards flipping or sliding into place with animated checkmark draws.
+- **Spotlight Callouts & Hand-Drawn Accents:** Circle highlights, animated underlines, marker swipes, curved pointer arrows, magnifying focus rings.
+- **Pattern Interrupts & Editorial Rhythm:** Vary shot energy every 3–5 seconds (mix talking-head, B-roll, split-screen, full-screen explainer, zoom punch-ins, micro-pauses for emphasis).
 
 Whenever a scene deserves something custom, CREATE IT DIRECTLY inside the JSON:
 1. **Dynamic Canvas Animations (\`dynamicGfx\` array):**
    Each object supports:
    \`{ "id": "dgfx_01", "name": "Glowing Stat Callout", "start": 4.2, "end": 7.8, "behindSpeaker": false, "params": { "label": "90%", "accent": "#00e5ff" }, "paramsSchema": [{ "key": "label", "label": "Text", "type": "text" }, { "key": "accent", "label": "Color", "type": "color" }], "customCanvasJs": "/* draw(ctx, t, dur, w, h, params) where t = seconds since start */" }\`
-   - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth easing so live preview & export match frame-for-frame!
-   - **Face-Safe Position & Size:** In 9:16 portrait videos, NEVER place small pills or graphics at \`y: 0.08–0.38\` (forehead/face area). Place compact badges at \`y: 0.04–0.07\` (top safe bar) or \`y: 0.72–0.84\` (lower-third above captions), and size text clearly legible (\`font >= 28px\` on 1080px height).
+   - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth cubic/elastic easing and crisp vector math (\`lineCap="round"\`, \`lineJoin="round"\`, proportional \`w\`/\`h\` sizing) so live preview & HD export match frame-for-frame!
+   - **Visual Explainer & Full-Screen Animations:** Don't just draw text pills! Visually explain spoken concepts using animated Canvas 2D diagrams, icons, arrows, comparison bars, step-by-step flows, progress rings, and gauges. When a key concept or comparison is spoken, include **full-screen motion-graphic scenes** (solid or rich dark translucent gradient backdrop covering the frame with a centered HD animated illustration) that make the spoken idea instantly clear.
+   - **Non-Overlapping Safe Zones & Clean Margins (No Clipped Edges):**
+     - Keep **at least 6% outer margin** from left/right/top/bottom edges (including shadowBlur/glow radius) so borders and shadows never clip!
+     - Top progress bar: \`y: 0.015–0.030\`.
+     - Section/TIP pills: \`y: 0.055–0.095\` (strictly BELOW the progress bar, zero overlap).
+     - Talking-head face area (\`y: 0.10–0.42\`): keep CLEAR during speaker shots (only full-screen scenes may cover the frame).
+     - Lower-third badges & explainers: \`y: 0.72–0.86\` (above bottom captions), with legible fonts (\`font >= Math.round(w * 0.038)\`).
 2. **Depth / Text Behind Speaker:**
    Set \`"behindSpeaker": true\` on kinetic titles or graphics meant to sit behind the speaker (optional selective mask).
-3. **Custom WebAudio SFX (\`sfx[].customSfxJs\`):**
-   Provide pure WebAudio code \`(ctx, dest, atTime, vol, params)\` using oscillators/noise/filters/envelopes when the scene needs a unique sound effect beyond built-in aliases.
+3. **Choreographed Custom WebAudio SFX (\`sfx[].customSfxJs\`):**
+   Match sound to every visual beat (soft swoosh for slides, crisp pop for icons, subtle tick for counters, warm chime for takeaways, gentle sub-hit for hooks/reveals). Provide pure WebAudio code \`(ctx, dest, atTime, vol, params)\` using oscillators/noise/filters/envelopes whenever a custom sound elevates the moment beyond built-in aliases.
 4. **Cinematic Motion & Multi-BGM:**
    Include \`speedCurve\`, \`kenBurns\`, \`letterboxRatio\`, \`filmGrain\`, \`beatMarkers\`, and multiple \`musicClips\`/\`bgmTracks\` with \`musicMood\`, \`fadeIn\`, \`fadeOut\`, \`duckingEnabled\`, \`duckingLevel\`, \`crossfadeSec\`, and \`loop\`.
 
@@ -14425,22 +14464,7 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
             dockScroll.insertBefore(b, dockScroll.firstChild);
           }
 
-          // Hook live preview canvas overlay rendering on each animation frame
-          const ovCanvas = document.getElementById("overlayCanvas");
-          const mv = document.getElementById("mainVideo");
-          if (ovCanvas && mv) {
-            const drawLoop = () => {
-              if (dyn.gfxList.length) {
-                const ctx = ovCanvas.getContext("2d");
-                if (ctx && ovCanvas.width && ovCanvas.height) {
-                  renderDynamicGfxOnCanvas(ctx, mv.currentTime || 0, ovCanvas.width, ovCanvas.height, false);
-                  renderDynamicGfxOnCanvas(ctx, mv.currentTime || 0, ovCanvas.width, ovCanvas.height, true);
-                }
-              }
-              requestAnimationFrame(drawLoop);
-            };
-            requestAnimationFrame(drawLoop);
-          }
+          // Preview dynamicGfx renders cleanly inside renderOverlayAt(oCtx) using video box bounds (no duplicate drawLoop)
         });
 
         // Restore persisted dynamic graphics & SFX immediately on app startup / reopen
