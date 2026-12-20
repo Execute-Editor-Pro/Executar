@@ -2249,54 +2249,136 @@
           const ratio = getVideoAspectLabel();
           const ratioShort = ratio.split(" ")[0];
           const isLandscape = ratioShort === "16:9";
+          const fullRes = isLandscape ? "1920x1080" : ratioShort === "1:1" ? "1080x1080" : ratioShort === "4:5" ? "1080x1350" : "1080x1920";
           const totalDur = getActualVideoDuration() || 60;
-          const durStr = totalDur.toFixed(1);
+          const parts = getPromptParts();
+          const pt = parts[state.activePartIdx] || parts[0];
+          const pStart = pt.start.toFixed(1);
+          const pEnd = pt.end.toFixed(1);
+          const isMultiPart = parts.length > 1;
+          const partHeader = isMultiPart
+            ? `MULTI-PART MODE: Full video ${totalDur.toFixed(1)}s. Editing **Part ${pt.idx + 1}/${pt.totalParts}** (${pStart}s → ${pEnd}s, output absolute timestamps).`
+            : `Full duration: **0.0s → ${totalDur.toFixed(1)}s**.`;
+          const consistencyLock = (isMultiPart && pt.idx > 0 && state.partStyleLock)
+            ? `\nCONSISTENCY LOCK FROM PART 1:\n${JSON.stringify(state.partStyleLock)}\n`
+            : "";
+          const dnaNote = consistencyLock + (state.activeStyleDna
+            ? `\nREFERENCE STYLE DNA ("${state.activeStyleDna.name || "Saved Style"}"):\n${JSON.stringify(state.activeStyleDna)}\n`
+            : "");
+          const aiGradeOn = Boolean(state.aiColorGradeEnabled);
+          const gradeRule = aiGradeOn
+            ? `Choose matching "colorGrade" ("cinematic" | "punchy" | "warm" | "bw" | "none").`
+            : `Set "colorGrade": "none" everywhere (preserve natural camera colors).`;
+
+          const scriptEl = document.getElementById("userScriptInp");
+          const rawScript = (scriptEl && scriptEl.value.trim()) ? scriptEl.value.trim() : (state.exactTranscript ? String(state.exactTranscript).trim() : "");
+          const scriptBlock = rawScript ? `\nUSER SCRIPT / TRANSCRIPT:\n"""\n${rawScript}\n"""\n` : "";
+
+          const splitRule = isLandscape
+            ? `"split-left"/"split-right" (preferred, 1:1 1024x1024) or "split-top"/"split-bottom" (16:5 1920x600)`
+            : `"split-top"/"split-bottom" (1:1 1024x1024)`;
+          const layoutList = isLandscape
+            ? `"fullscreen" | "split-left" | "split-right" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"`
+            : `"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"`;
           const safeBands = isLandscape
-            ? `16:9 safe area: outer margin >= 6%, top progress y: 0.015–0.030, corner/top pills y: 0.055–0.095, lower-third y: 0.72–0.88. Never cover speaker's face.`
-            : `${ratioShort} safe area: outer margin >= 6%, top progress y: 0.015–0.030, section/TIP pills y: 0.055–0.095, keep speaker face y: 0.10–0.42 CLEAR, lower-third/explainers y: 0.70–0.85 (above captions).`;
+            ? `16:9 safe area: vertical 4%–96%, horizontal 3%–97%, outer margin >= 6%. Never cover speaker's face (use lower-third or opposite open side).`
+            : `${ratioShort} safe area: outer margin >= 6%, top progress y: 0.015–0.030, TIP/section pills y: 0.055–0.095, keep speaker face y: 0.10–0.42 CLEAR, lower-third y: 0.70–0.85 (above captions).`;
 
-          return `You are a Senior Creative Director & High-End Motion Designer. Watch and listen to this video (${ratio}, duration ${durStr}s) and design a **fresh, bespoke, high-end edit** with zero repetitive templates.
+          const sharedDesignRules = `### HIGH-END CREATIVE DESIGN RULES (MANDATORY)
+1. **No MS Paint / Old Clip-Art:** Every graphic (animated illustration, animated artifact, and text graphic) must look modern, high-end, editorial, and bespoke. Vary layout & presentation on EVERY consecutive beat (full-screen motion-graphic scenes, split comparisons, kinetic typography, animated meters/counters, sleek diagrams, card-stack reveals).
+2. **Cream Clean Palette (NO Faded Colors):** Use clean **cream / warm ivory** surfaces (#FAF6EE, #F4EFE6, #FFFDF8) paired with rich, punchy, high-contrast ink & topic-matched accent colors. **NO** faded, washed-out, or muddy colors.
+3. **Thin Refined Lines Only:** Delicate **1px–2px hairline borders** & soft depth shadows (shadowBlur: 24, opacity 0.18–0.28). **NO** thick chunky borders (lineWidth > 2.5px).
+4. **Zero JSON Length Compromise:** NEVER simplify or shrink graphics to make JSON shorter! Split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
+5. **Motion Craft & Text-Fit:** Pure stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` with smooth cubic/spring easing (In 0–0.45s staggered children, Idle sheen/pulse/drift, Out last 0.25s clean fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always call \`ctx.measureText(str).width\` BEFORE drawing cards, keep >= 14% horizontal & >= 22% vertical padding, and pass \`maxWidth\` to \`ctx.fillText()\`.
+6. **NO Double Text + Graphic Overlap:** Never emit a \`popups[]\` entry during timestamps where a \`dynamicGfx[]\` item is already active — ONE clean visual per moment!
+7. **Color Grade:** ${gradeRule}
+8. **Safe Area:** ${safeBands}`;
 
-### CORE VISUAL & DESIGN RULES (MANDATORY)
-1. **High-End Creative Graphics Only (NO MS Paint / Old Clip-Art):**
-   - Every graphic (animated illustration, animated artifact, and text graphic) MUST look **modern, editorial, high-end, and bespoke** — never basic flat rectangles, chunky blobs, or crude stick circles/triangles.
-   - Present ideas creatively and vary the layout on EVERY consecutive beat (mix full-screen motion-graphic scenes, split comparisons, kinetic typography, clean visual diagrams, animated counters/meters, card-stack reveals, editorial callouts, and smooth B-roll transitions).
-2. **Cream Clean Palette & Crisp High-Contrast Colors:**
-   - Use **clean cream / warm ivory surfaces** (e.g. \`#FAF6EE\`, \`#F4EFE6\`, \`#FFFDF8\`) paired with **rich, punchy, high-contrast ink & accent colors** (deep charcoal/espresso text + crisp vibrant accents tailored to the topic).
-   - **BANNED:** faded, washed-out, muddy, or low-contrast colors.
-3. **Thin Refined Lines Only:**
-   - Use **delicate hairline strokes (\`1px–2px\`)** and crisp soft elevation shadows (\`shadowBlur: 24\`, soft opacity \`0.18–0.28\`).
-   - **BANNED:** thick chunky borders (\`lineWidth > 2.5px\` neon/solid outlines).
-4. **Zero Quality Compromise for JSON Length:**
-   - **NEVER** simplify, shorten, or downgrade graphics just to make the JSON smaller! Let the JSON be as detailed and large as needed — simply split it cleanly into multiple copy-paste parts (\`// PART 1/N ... // END\`).
-5. **Motion Craft & Text-Fit Safety:**
-   - Keep \`customCanvasJs\` **pure stateless Canvas 2D** \`(ctx, t, dur, w, h, params)\` with smooth cubic/spring easing (\`In\` 0–0.45s staggered children, \`Idle\` subtle sheen/pulse/progress, \`Out\` last 0.25s clean fade+lift) and \`lineCap="round"\`, \`lineJoin="round"\`.
-   - Always measure text with \`ctx.measureText(str).width\` BEFORE drawing cards, keep **>= 14% horizontal & >= 22% vertical inner padding**, and pass \`maxWidth\` to \`ctx.fillText()\`. Text must NEVER overflow!
-   - ${safeBands}
-6. **Valid Schema Guarantees:**
-   - Every item in \`popups\` MUST include BOTH \`"title"\` and \`"text"\` with the exact same label string (plus \`start\`, \`end\`, \`position\`).
-   - Every item in \`dynamicGfx\` MUST have a unique \`"id"\` (e.g. \`"dgfx_01"\`), \`"name"\`, \`"start"\`, \`"end"\`, \`"params"\`, and single-line escaped \`"customCanvasJs"\` (or animated \`"svgCode"\`).
-   - Include \`"arollClips"\`, \`"broll"\`, \`"cameraZoom"\`, \`"musicClips"\`, \`"sfx"\` (with optional \`customSfxJs\` WebAudio choreography), and \`"dynamicGfx"\`.
+          const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
+          if (isMusicVideoMode) {
+            const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
+            const mvDesc = mvDescInp && mvDescInp.value.trim() ? mvDescInp.value.trim() : mvType;
+            return `You are a Top Music Video Director & Beat-Sync Motion Designer. Analyze EVERY frame of this **NO-DIALOGUE** video (${ratio}).
+VIDEO METADATA:
+- **Aspect Ratio:** ${ratioShort} (${fullRes})
+- **Duration:** ${totalDur.toFixed(1)}s total | Active Segment: ${pStart}s → ${pEnd}s
+- **Mode / Vibe:** Bina Dialogue — ${mvType} ("${mvDesc}")
+${partHeader}${dnaNote}${scriptBlock}
+NO-DIALOGUE / MUSIC VIDEO RULES:
+- There is NO spoken dialogue. Structure rhythm as **Intro (2–3s hold) → Build-up → Beat Drop (0.6–1.2s cuts) → Bridge → Climax → Outro**.
+- Leave \`"broll": []\` empty! Build energy using \`arollClips\` (smooth speed ramps 0.75–1.35x, \`"volume": 0\`), rhythmic transitions (\`dissolve\`, \`zoom\`, \`spin-zoom\`, \`whip-pan\`, \`slide\`, \`blur-in\`, \`light-leak\`, \`film-roll\`), \`cameraZoom\`, \`sfx\`, and bespoke \`dynamicGfx\` kinetic title/beat visuals.
+
+${sharedDesignRules}
+
+### COMPACT EXACT JSON SCHEMA
+Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
+- \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
+- \`musicTracks[]\`: \`{ name, source, start, end, clipStart, clipEnd, volume }\`
+- \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
+- \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
+- \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
+- \`dynamicGfx[]\`: \`{ id, name, start, end, behindSpeaker, params, paramsSchema, customCanvasJs }\` (single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
-#### STEP 1: Editing DNA & Cut Sheet (Plain Readable Text — NO Code Block)
-- Line 1: \`Editing DNA: <Unique Style Name> | <Cream Base + Rich Accent Hex Colors> | <Motion Feel>\`
-- List kept cuts (\`start -> end\`), speed ramps, beat markers, and pacing notes as readable text.
+#### STEP 1: Editing DNA & Beat Cut Sheet (Plain Text — NO Code Block)
+Line 1: \`Editing DNA: <Style Name> | <Cream Base + Rich Accent Hex> | <Motion Feel>\`
+List beat drops, cuts (\`start -> end\`), speed ramps, and transitions.
 
-#### STEP 2: Background Music (BGM) Plan (Plain Readable Text)
-- Mood, BPM/genre, \`start -> end\`, fade/ducking, and free stock search keywords.
+#### STEP 2: Background Music (BGM) Plan (Plain Text)
+Track mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, and free search keywords.
 
-#### STEP 3: External B-Roll Prompts (ONE Single Copy-Paste \`text\` Code Block)
-- Put ALL free stock / external B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) together inside ONE fenced \`\`\`text block.
+#### STEP 3: External Assets (ONE Single \`text\` Code Block)
+Write \`No external B-Roll needed for No-Dialogue Music Video Mode.\` (or optional stock overlay search terms).
 
-#### STEP 4: Unified JSON Blueprint (Part-by-Part Copy-Paste \`json\` Code Blocks)
-- Output the complete, un-simplified JSON split into ~200-line chunks. Put EACH part in its own fenced \`\`\`json block:
+#### STEP 4: Unified JSON Blueprint (Part-by-Part \`json\` Code Blocks)
 \`\`\`json
 // PART 1/N
 { ... }
 // END
-\`\`\`
-- Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) strictly single-line using \`\\n\` escapes so JSON stays 100% valid.`;
+\`\`\``;
+          }
+
+          return `You are a Top ${isLandscape ? "YouTube Deep-Dive Director" : "Viral Reels/Shorts Retention Director"} & High-End Motion Designer. Watch and listen to this A-Roll video (${ratio}).
+VIDEO METADATA:
+- **Aspect Ratio:** ${ratioShort} (${fullRes}) — keep ALL edits, B-Roll ratios, framing, and graphics strictly locked to ${ratioShort}.
+- **Duration:** ${totalDur.toFixed(1)}s total | Active Segment: ${pStart}s → ${pEnd}s
+${partHeader}${dnaNote}${scriptBlock}
+${sharedDesignRules}
+
+### B-ROLL & PRESENTATION RULES
+- Allowed \`layout\`: ${layoutList} | Split sizes: ${splitRule}.
+- For multi-item coin/mini-cards: use \`"mediaType": "png"\`, \`"layout": "overlay"\`, uniform **4:5** \`"aspectRatio"\`, same \`end\` timestamp, same shape lock (\`"circle"\` or \`"rounded"\`) on overlapping cards, zero inner white borders.
+- Every \`broll[]\` entry MUST include \`"description"\` (ready-to-use visual prompt), \`"aspectRatio"\`, \`"mediaType"\`, and \`"layout"\` so the Material Box displays them!
+- Always include at least 1 \`musicTracks[]\` entry with \`name\`, \`start\`, \`end\`, \`clipStart\`, \`clipEnd\`, \`volume\`, \`source\` so the Material Box shows the Background Music upload slot!
+
+### COMPACT EXACT JSON SCHEMA
+Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\`, \`cameraZoom\`, \`musicTracks\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
+- \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
+- \`broll[]\`: \`{ brollIndex, start, end, mediaType, layout, aspectRatio, description, transition, mask, motion, overlayScale, colorGrade, source, sourceUrl, highlights }\`
+- \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
+- \`musicTracks[]\`: \`{ name, source, start, end, clipStart, clipEnd, volume }\`
+- \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
+- \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
+- \`dynamicGfx[]\`: \`{ id, name, start, end, behindSpeaker, params, paramsSchema, customCanvasJs }\` (unique \`id\`, single-line escaped JS!)
+
+### STRICT 4-STEP OUTPUT FORMAT
+#### STEP 1: Editing DNA & Cut Sheet (Plain Readable Text — NO Code Block)
+Line 1: \`Editing DNA: <Style Name> | <Cream Base + Rich Accent Hex> | <Motion Feel>\`
+List kept cuts (\`start -> end\`), speed ramps, beat markers, and pacing notes.
+
+#### STEP 2: Background Music (BGM) Plan (Plain Readable Text)
+Mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, and free stock search keywords.
+
+#### STEP 3: All External B-Roll Prompts (ONE Single \`text\` Code Block)
+Put ALL B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) with slotId, time range, layout, exact \`aspectRatio\`, and ready-to-paste prompt together inside ONE fenced \`\`\`text block.
+
+#### STEP 4: Unified JSON Blueprint (Part-by-Part \`json\` Code Blocks)
+Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) strictly single-line using \`\\n\` escapes:
+\`\`\`json
+// PART 1/N
+{ ... }
+// END
+\`\`\``;
         }
 
         async function copyTextReliable(text) {
@@ -6649,10 +6731,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             row.className = "plan-slot";
             row.innerHTML = `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">#${idx + 1} · ${fmt(cue.start)} → ${fmt(cue.end)} (${(cue.end - cue.start).toFixed(1)}s) · ${escapeHtml((cue.mediaType || "image").toUpperCase())} / ${escapeHtml(cue.layout || "fullscreen")}</span>
+                <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">#${idx + 1} · ${fmt(cue.start)} → ${fmt(cue.end)} (${(cue.end - cue.start).toFixed(1)}s) · ${escapeHtml((cue.mediaType || "image").toUpperCase())} / ${escapeHtml(cue.layout || "fullscreen")} · ${escapeHtml(cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : getVideoAspectLabel().split(" ")[0]))}</span>
                 <span class="plan-badge ${resolved ? "confirmed" : "missing"}">${resolved ? "Uploaded ✓" : "Upload Needed"}</span>
               </div>
-              <div class="row-title">${resolved ? "✅" : "📤 Upload:"} ${escapeHtml(cue.description || cue.purpose || "Visual Asset")}</div>
+              <div class="row-title">${resolved ? "✅" : "📤 Upload:"} ${escapeHtml(cue.description || cue.prompt || cue.purpose || "Visual Asset")}</div>
               <div class="row-sub">${resolved ? `Current file: <b>${escapeHtml(resolved.name)}</b>` : (cue.purpose ? `Purpose: ${escapeHtml(cue.purpose)}` : "Click Upload to attach file for this exact time slot")}</div>
               <div class="cue-editor-row" style="justify-content:flex-end;">
                 <button class="btn mat-copy-one" type="button" style="height:26px;">Copy Prompt</button>
@@ -6660,7 +6742,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 <button class="btn btn-accent mat-up-one" type="button" style="height:26px;">${resolved ? "🔄 Replace" : "📁 Upload"}</button>
               </div>`;
             row.querySelector(".mat-copy-one").onclick = async () => {
-              const ok = await copyTextReliable(`${cue.description || "Visual"} (${cue.mediaType || "image"}, ${getVideoAspectLabel().split(" ")[0]})`);
+              const effAr = cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : getVideoAspectLabel().split(" ")[0]);
+              const ok = await copyTextReliable(`${cue.description || cue.prompt || cue.purpose || "Visual"} (${cue.mediaType || "image"}, ${cue.layout || "fullscreen"}, ${effAr})`);
               showToast(ok ? `Copied prompt for #${idx + 1}` : "Copy failed");
             };
             row.querySelector(".mat-kit-one").onclick = () => openKitVisualPicker(idx);
@@ -9908,7 +9991,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         window._getPopupCues = function () { return Array.isArray(state.popupCues) ? state.popupCues : null; };
         function drawPopups(ctx2d, vx, vy, vw, vh, t) {
-          const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end && String(x.title || x.text || "").trim().length > 0 && !(x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId))).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
+          const dynActiveNow = Boolean(window.DynamicEngine && typeof window.DynamicEngine.hasActiveGfxAt === "function" && window.DynamicEngine.hasActiveGfxAt(t));
+          const activePopups = state.popupCues.filter((x) => {
+            if (t < x.start || t > x.end) return false;
+            if (!String(x.title || x.text || "").trim().length) return false;
+            if (x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId)) return false;
+            if (dynActiveNow && !x.isDynamicGfx) return false;
+            return true;
+          }).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
           const elapsed = Math.max(0, t - p.start);
           const popDur = Math.max(0.25, (p.end || (p.start + 2)) - p.start);
@@ -13566,7 +13656,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           compiledGfx: new Map(),
           compiledSfx: new Map(),
           svgImgCache: new Map(),
-          partsQueue: [],
+          partsQueue: (function () { try { const r = localStorage.getItem("executor_parts_queue_v1"); const a = r ? JSON.parse(r) : []; return Array.isArray(a) ? a : []; } catch (e) { return []; } })(),
           behindSpeakerEnabled: false,
           segModel: null,
           segLoading: false,
@@ -14175,11 +14265,13 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const applyBtn = document.getElementById("applyRecipeBtn");
           const recipeTa = document.getElementById("recipeInput");
 
+          updatePartsQueueUI();
           if (addBtn && recipeTa) {
             addBtn.addEventListener("click", () => {
               const raw = recipeTa.value.trim();
               if (!raw) { alert("Pehle current part ka JSON paste karein."); return; }
               dyn.partsQueue.push(raw);
+              try { localStorage.setItem("executor_parts_queue_v1", JSON.stringify(dyn.partsQueue)); } catch (e) {}
               recipeTa.value = "";
               updatePartsQueueUI();
               recipeTa.focus();
@@ -14189,6 +14281,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (clrBtn) {
             clrBtn.addEventListener("click", () => {
               dyn.partsQueue = [];
+              try { localStorage.removeItem("executor_parts_queue_v1"); } catch (e) {}
               updatePartsQueueUI();
             });
           }
@@ -14205,7 +14298,11 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 // Normalize brolls/captions/bgmTracks aliases into old app expected keys without breaking either
                 if (!Array.isArray(mergedObj.broll) && Array.isArray(mergedObj.brolls)) mergedObj.broll = mergedObj.brolls;
                 if (!Array.isArray(mergedObj.popups) && Array.isArray(mergedObj.captions)) mergedObj.popups = mergedObj.captions;
-                if (!Array.isArray(mergedObj.musicClips) && Array.isArray(mergedObj.bgmTracks)) mergedObj.musicClips = mergedObj.bgmTracks;
+                if (!Array.isArray(mergedObj.musicTracks) || !mergedObj.musicTracks.length) {
+                  const altM = Array.isArray(mergedObj.musicClips) ? mergedObj.musicClips : (Array.isArray(mergedObj.bgmTracks) ? mergedObj.bgmTracks : []);
+                  if (altM.length) mergedObj.musicTracks = altM;
+                }
+                if (!Array.isArray(mergedObj.musicClips) && Array.isArray(mergedObj.musicTracks)) mergedObj.musicClips = mergedObj.musicTracks;
                 // Ensure existing recipe validator passes even if JSON only contains dynamicGfx/cuts/musicClips
                 if (!Array.isArray(mergedObj.broll)) mergedObj.broll = [];
                 if (!Array.isArray(mergedObj.popups)) mergedObj.popups = [];
@@ -14243,6 +14340,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 });
                 recipeTa.value = JSON.stringify(mergedObj);
                 dyn.partsQueue = [];
+                try { localStorage.removeItem("executor_parts_queue_v1"); } catch (e) {}
                 updatePartsQueueUI();
                 // Auto-open Materials Upload card briefly after existing Apply handler finishes
                 setTimeout(() => {
@@ -14282,6 +14380,28 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         window.DynamicEngine = {
           state: dyn,
+          hasActiveGfxAt: function (tSec) {
+            if (!dyn.gfxList.length) return false;
+            const cues = (typeof window._getPopupCues === "function") ? window._getPopupCues() : null;
+            const cueMap = {};
+            let hasAnyDynCue = false;
+            if (Array.isArray(cues)) {
+              for (let k = 0; k < cues.length; k++) {
+                const c = cues[k];
+                if (c && c.isDynamicGfx && c.dynId) { cueMap[c.dynId] = c; hasAnyDynCue = true; }
+              }
+            }
+            for (let i = 0; i < dyn.gfxList.length; i++) {
+              const g = dyn.gfxList[i];
+              if (!g) continue;
+              const m = cueMap[g.id] || null;
+              if (hasAnyDynCue && !m) continue;
+              const st = m && m.start != null ? Number(m.start) : Number(g.start || 0);
+              const en = m && m.end != null ? Number(m.end) : Number(g.end != null ? g.end : st + 3);
+              if (tSec >= st && tSec <= en) return true;
+            }
+            return false;
+          },
           appendCreativeContract,
           ingestDynamicPayload,
           playDynamicSfx,
