@@ -2249,242 +2249,54 @@
           const ratio = getVideoAspectLabel();
           const ratioShort = ratio.split(" ")[0];
           const isLandscape = ratioShort === "16:9";
-          const fullRes = isLandscape ? "1920x1080" : ratioShort === "1:1" ? "1080x1080" : ratioShort === "4:5" ? "1080x1350" : "1080x1920";
-          const splitExamples = isLandscape ? '"split-left"/"split-right" (preferred for 16:9) or "split-top"/"split-bottom"' : '"split-top"/"split-bottom"';
-          const splitSizeRule = isLandscape
-            ? '"split-left"/"split-right" -> **1:1 Square (1024x1024)** (preferred side-by-side in 16:9) or "split-top"/"split-bottom" -> **16:5 Wide (1920x600)**'
-            : '"split-top"/"split-bottom" -> **1:1 Square (1024x1024)** so the half-frame fits cleanly without cropping subjects';
-          const safeAreaRule = isLandscape
-            ? `2A. **YouTube / Widescreen Safe Area & Face Safety (16:9):** Use the full **16:9 widescreen safe area** (vertical 4%–96%, horizontal 3%–97% — 16:9 has NO Reels/Shorts overlay icons, so use big, bold, spacious typography) and NEVER cover the speaker's face!`
-            : `2A. **Reels/Shorts Safe Area & Face Safety (${ratioShort}):** Use a generous **Reels/Shorts safe area** (vertical 8%–84%, horizontal 4%–86% — ONLY avoiding the right-edge Like/Comment/Share icons and bottom caption strip) so text stays large & bold without platform UI overlap, and NEVER cover the speaker's face!`;
-          const faceSafePlacement = isLandscape
-            ? `3B. **Dynamic Face-Safe Text Placement (16:9):** NEVER hardcode one spot blindly — check where the speaker's face is in that exact shot (fullscreen, left/right split, or top/bottom split) and NEVER cover the speaker's face! When A-Roll is fullscreen, lower-third ("bottom") or the open side opposite the speaker is ideal; when split-screen moves the speaker to left/right or top/bottom, place the text on the non-face zone.`
-            : `3B. **Dynamic Face-Safe Text Placement (${ratioShort}):** NEVER hardcode one spot blindly — check where the speaker's face is in that exact shot (whether A-Roll is fullscreen, top half, or bottom half) and NEVER cover the speaker's face! When A-Roll is fullscreen, "bottom" is ideal; when split-screen moves the speaker to top or bottom, place the text on the non-face zone.`;
-          const brollLayoutList = isLandscape
-            ? '"fullscreen" | "split-left" | "split-right" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"'
-            : '"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"';
-          const verticalOverlapRule = (!isLandscape
-            ? `\n   - **9:16 PNG & Split-Screen Strict Non-Overlap Rules:** (a) Place single PNG/card overlays ("mediaType": "png", "layout": "overlay") at the **bottom** ("position": "bottom", "overlayScale": 0.35–0.45) — compact and NEVER over the speaker's face/chest. (b) **ZERO Text During Split-Screen or PNG:** Do NOT schedule any "popups" text cue during timestamps where a split-screen ("split-top"/"split-bottom"/"split-left"/"split-right") OR a PNG overlay ("mediaType": "png") is active — keep those timestamps 100% text-free so text never overlaps!`
-            : "") + `\n   - **New Creative Presentation Rules:** (1) Use **"card-square"** when you want a compact floating card over fullscreen speaker (${isLandscape ? "right-center" : "center-bottom"}) — NEVER fullscreen. (2) **Multi-Item Coin-Sized Mini-Cards (2–6 Items):** When speaker lists items one by one, use **coin-sized mini-card images ("mediaType": "png", "layout": "overlay") on a clean, subject-matched background (bright, pastel, warm, or dark studio suited to the item — NOT forced dark and NOT transparent cutouts)**, stagger each item's "start" at its exact spoken word, and give ALL items in that list the **exact same "end"** timestamp (omit xPct/yPct so they auto-grid cleanly: 2 per row in 9:16, 3 per row in 16:9). **Uniform Ratio & Mask Lock:** Generate ALL cards in ONE uniform **4:5** aspect ratio (NEVER 1:1 and NEVER mixed ratios). **Shape Choice & Same-Frame Lock:** Freely choose "circle" OR "rounded" / "card-square" per card/beat based on editing mood (consecutive repeats like multiple squares or multiple circles in a row are totally fine). However, ANY cards whose [start, end] timestamps overlap on screen MUST use the exact same shape (NEVER show a circle card and a square card together in the same frame). **NO Inner Frame & Sharp 90° Corners:** NEVER draw an inner white frame, polaroid border, margin, or rounded corners inside the generated image — keep sharp 90-degree square corners and subject & background full-bleed edge-to-edge (the editor adds the mask & 2px outer border). For "mask": "circle", keep the main subject centered and compact (55–65% of the frame with generous clean margin around it so nothing gets cropped by the circle). (3) **B-Roll Word-Level Highlights:** If one B-Roll image contains multiple items (e.g. 4 bowls), add "highlights": [{ "word": "item", "start": t1, "end": t2, "x": 0.1, "y": 0.2, "w": 0.35, "h": 0.35, "style": "spotlight" }] ("spotlight"|"box"|"circle"|"pop"). (4) **Editorial Stack Popups & Style-Matched Fonts:** Use "style": "editorial-stack" with *HERO* word (e.g. "Ye hai *POWERFUL* tareeka") to render the highlighted word large & colored in the middle with smaller words above/below. **Strict Font Pairing per Style:** For "editorial-stack", "hero", "mint-hero", "contrast" use ONLY bold geometric/display sans ("Montserrat", "Bebas Neue", "Anton", "Oswald", "Poppins" — NEVER script/handwritten fonts); for "serif-mix", "quote" use serif ("Playfair Display", "Cormorant Garamond", "Lora"); for "script-mix" use "Caveat"/"Pacifico" ONLY on the *HERO* word; for "hook", "callout", "stat", "checklist", "marker" use "Inter", "Poppins", "Montserrat", or "Rubik".`;
           const totalDur = getActualVideoDuration() || 60;
-          const parts = getPromptParts();
-          const pt = parts[state.activePartIdx] || parts[0];
-          const pStart = pt.start.toFixed(1);
-          const pEnd = pt.end.toFixed(1);
-          const isMultiPart = parts.length > 1;
-          const styleCnt = parseInt(promptStyleCountSel && promptStyleCountSel.value, 10) || 1;
+          const durStr = totalDur.toFixed(1);
+          const safeBands = isLandscape
+            ? `16:9 safe area: outer margin >= 6%, top progress y: 0.015–0.030, corner/top pills y: 0.055–0.095, lower-third y: 0.72–0.88. Never cover speaker's face.`
+            : `${ratioShort} safe area: outer margin >= 6%, top progress y: 0.015–0.030, section/TIP pills y: 0.055–0.095, keep speaker face y: 0.10–0.42 CLEAR, lower-third/explainers y: 0.70–0.85 (above captions).`;
 
-          const consistencyLock = (isMultiPart && pt.idx > 0 && state.partStyleLock)
-            ? `\nCONSISTENCY LOCK FROM PART 1 (MUST MATCH THIS EXACT STYLE, COLORS, FONT & PACING):
-${JSON.stringify(state.partStyleLock)}\n`
-            : "";
+          return `You are a Senior Creative Director & High-End Motion Designer. Watch and listen to this video (${ratio}, duration ${durStr}s) and design a **fresh, bespoke, high-end edit** with zero repetitive templates.
 
-          const dnaNote = consistencyLock + (state.activeStyleDna
-            ? `\nREFERENCE STYLE DNA TO FOLLOW ("${state.activeStyleDna.name || "Saved Style"}"):\n${JSON.stringify(state.activeStyleDna)}\n`
-            : "");
+### CORE VISUAL & DESIGN RULES (MANDATORY)
+1. **High-End Creative Graphics Only (NO MS Paint / Old Clip-Art):**
+   - Every graphic (animated illustration, animated artifact, and text graphic) MUST look **modern, editorial, high-end, and bespoke** — never basic flat rectangles, chunky blobs, or crude stick circles/triangles.
+   - Present ideas creatively and vary the layout on EVERY consecutive beat (mix full-screen motion-graphic scenes, split comparisons, kinetic typography, clean visual diagrams, animated counters/meters, card-stack reveals, editorial callouts, and smooth B-roll transitions).
+2. **Cream Clean Palette & Crisp High-Contrast Colors:**
+   - Use **clean cream / warm ivory surfaces** (e.g. \`#FAF6EE\`, \`#F4EFE6\`, \`#FFFDF8\`) paired with **rich, punchy, high-contrast ink & accent colors** (deep charcoal/espresso text + crisp vibrant accents tailored to the topic).
+   - **BANNED:** faded, washed-out, muddy, or low-contrast colors.
+3. **Thin Refined Lines Only:**
+   - Use **delicate hairline strokes (\`1px–2px\`)** and crisp soft elevation shadows (\`shadowBlur: 24\`, soft opacity \`0.18–0.28\`).
+   - **BANNED:** thick chunky borders (\`lineWidth > 2.5px\` neon/solid outlines).
+4. **Zero Quality Compromise for JSON Length:**
+   - **NEVER** simplify, shorten, or downgrade graphics just to make the JSON smaller! Let the JSON be as detailed and large as needed — simply split it cleanly into multiple copy-paste parts (\`// PART 1/N ... // END\`).
+5. **Motion Craft & Text-Fit Safety:**
+   - Keep \`customCanvasJs\` **pure stateless Canvas 2D** \`(ctx, t, dur, w, h, params)\` with smooth cubic/spring easing (\`In\` 0–0.45s staggered children, \`Idle\` subtle sheen/pulse/progress, \`Out\` last 0.25s clean fade+lift) and \`lineCap="round"\`, \`lineJoin="round"\`.
+   - Always measure text with \`ctx.measureText(str).width\` BEFORE drawing cards, keep **>= 14% horizontal & >= 22% vertical inner padding**, and pass \`maxWidth\` to \`ctx.fillText()\`. Text must NEVER overflow!
+   - ${safeBands}
+6. **Valid Schema Guarantees:**
+   - Every item in \`popups\` MUST include BOTH \`"title"\` and \`"text"\` with the exact same label string (plus \`start\`, \`end\`, \`position\`).
+   - Every item in \`dynamicGfx\` MUST have a unique \`"id"\` (e.g. \`"dgfx_01"\`), \`"name"\`, \`"start"\`, \`"end"\`, \`"params"\`, and single-line escaped \`"customCanvasJs"\` (or animated \`"svgCode"\`).
+   - Include \`"arollClips"\`, \`"broll"\`, \`"cameraZoom"\`, \`"musicClips"\`, \`"sfx"\` (with optional \`customSfxJs\` WebAudio choreography), and \`"dynamicGfx"\`.
 
-          const partHeader = isMultiPart
-            ? `MULTI-PART VIDEO MODE: Full video is ${totalDur.toFixed(1)}s. You are editing **Part ${pt.idx + 1} of ${pt.totalParts}** covering **${pStart}s to ${pEnd}s** (output timestamps in absolute seconds ${pStart}s–${pEnd}s so all parts merge seamlessly!).\n`
-            : `Full A-Roll duration: **0.0s to ${totalDur.toFixed(1)}s**.\n`;
+### STRICT 4-STEP OUTPUT FORMAT
+#### STEP 1: Editing DNA & Cut Sheet (Plain Readable Text — NO Code Block)
+- Line 1: \`Editing DNA: <Unique Style Name> | <Cream Base + Rich Accent Hex Colors> | <Motion Feel>\`
+- List kept cuts (\`start -> end\`), speed ramps, beat markers, and pacing notes as readable text.
 
-          const aiGradeOn = Boolean(state.aiColorGradeEnabled);
-          const gradeRule = aiGradeOn
-            ? `Choose the best matching "colorGrade" ("cinematic" | "punchy" | "warm" | "bw" | "none") for the mood.`
-            : `**Color Grade Rule (OFF):** Set "colorGrade": "none" everywhere (keep original natural camera colors; do NOT alter brightness/contrast/grade).`;
-          const mvGrade1 = aiGradeOn ? "cinematic" : "none";
-          const mvGrade2 = aiGradeOn ? "punchy" : "none";
-          const mvGrade3 = aiGradeOn ? "warm" : "none";
-          const thGrade1 = aiGradeOn ? "punchy" : "none";
-          const thGrade2 = aiGradeOn ? "cinematic" : "none";
-          const thGrade3 = aiGradeOn ? "warm" : "none";
+#### STEP 2: Background Music (BGM) Plan (Plain Readable Text)
+- Mood, BPM/genre, \`start -> end\`, fade/ducking, and free stock search keywords.
 
-          const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
-          if (isMusicVideoMode) {
-            const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
-            const mvDesc = mvDescInp && mvDescInp.value.trim() ? mvDescInp.value.trim() : mvType;
-            return `You are a Top Music Video Director & Beat-Sync Editor. Visually watch and analyze EVERY frame & scene of this video (${ratio}).
-VIDEO METADATA:
-- **Aspect Ratio:** ${ratioShort} (${fullRes}) — keep ALL edits, framing, and typography strictly locked to ${ratioShort}.
-- **Exact Duration:** ${totalDur.toFixed(1)}s total (Active Segment: ${pStart}s to ${pEnd}s). Your cuts and cues MUST cover the ENTIRE ${pStart}s–${pEnd}s range!
-- **Video Type / User Note:** ${mvType} — "${mvDesc}"
-${partHeader}${dnaNote}
-MUSIC VIDEO EDITING RULES (ZERO B-ROLLS — CUTS, TRANSITIONS, CAMERA & TEXT ONLY):
-1. **Visual Frame-by-Frame & Energy Curve Analysis:** There is NO spoken dialogue or script. Inspect the actual video frames for scene changes, motion peaks, lighting, and subjects, and structure an **Intro (2–3s hold) → Build-up → Beat Drop (fast 0.6s–1.2s cuts) → Bridge → Climax → Outro** rhythm.
-2. **NO B-Rolls ("broll": []):** Do NOT add or invent any external B-Roll images/videos — leave "broll": [] empty! Build the entire edit using **A-Roll cuts (arollClips), smooth speed ramps (0.75–1.35x, "volume": 0), cameraZoom, aesthetic popups, and SFX**.
-3. **Smooth Seamless Transitions + 100+ SFX:** Use ONLY smooth, rhythmic transitions on cuts/text ("dissolve", "zoom", "spin-zoom", "whip-pan", "slide", "slide-left", "slide-up", "slide-down", "blur-in", "light-leak", "film-roll", "paper-roll", "bw-fade") paired with matching SFX from the full 100+ SFX library ("cinematic-whoosh", "whoosh-fast", "swoosh-up", "subdrop", "bass-drop", "riser-short", "riser-long", "sparkle", "shutter", "boom-deep", "camera-snap", "glitch-whoosh", etc.).
-4. **Dynamic Camera & Editorial Typography:** Add smooth "cameraZoom" ("push-in", "punch-in", "pull-out") on beat drops and clean title/lyric cards ONLY where visually impactful (never cluttering frames). Use **"style": "editorial-stack"** with a *HERO* word (e.g. "Feel the *ENERGY* now") to show the highlighted word large & colored in the middle with smaller words above/below.
-5. **Color Grade:** ${gradeRule}
+#### STEP 3: External B-Roll Prompts (ONE Single Copy-Paste \`text\` Code Block)
+- Put ALL free stock / external B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) together inside ONE fenced \`\`\`text block.
 
-STEP 1 — Visual Scene & Beat Breakdown (${pStart}s–${pEnd}s):
-List each visual scene/cut timestamp, what is happening in the frame, and its beat energy (Intro / Build / Drop / Outro).
-
-STEP 2 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT music video style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
-${styleCnt > 1 ? `{
-  "partIndex": ${pt.idx + 1},
-  "aspectRatio": "${ratioShort}",
-  "duration": ${totalDur.toFixed(1)},
-  "styles": [
-    {
-      "styleName": "Style 1: Beat-Drop High Energy",
-      "vibe": "Fast drop cuts, punch-ins, speed ramps",
-      "colorGrade": "${mvGrade2}",
-      "musicMood": "${mvType} energetic beat",
-      "musicTracks": [{ "name": "Upbeat Modern Beat", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/upbeat%20modern%20beat/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
-      "musicVolume": 0.45,
-      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "whip-pan" }, { "start": ${(pt.start + 2.2).toFixed(1)}, "end": ${(pt.start + 3.4).toFixed(1)}, "speed": 1.25, "volume": 0, "transition": "zoom" }],
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.16 }],
-      "broll": [],
-      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.0).toFixed(1)}, "style": "hero", "font": "Anton", "anim": "blur-fade", "title": "${mvType.toUpperCase()}", "position": "bottom", "sfx": "subdrop" }],
-      "sfx": [{ "time": ${pStart}, "type": "riser-short" }]
-    },
-    {
-      "styleName": "Style 2: Cinematic Film Montage",
-      "vibe": "Smooth slow-mo holds, film-roll & dissolve transitions, serif titles",
-      "colorGrade": "${mvGrade1}",
-      "musicMood": "${mvType} atmospheric",
-      "musicTracks": [{ "name": "Cinematic Atmospheric Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/cinematic%20atmospheric/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
-      "musicVolume": 0.45,
-      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "speed": 0.85, "volume": 0, "transition": "dissolve" }],
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
-      "broll": [],
-      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 3.0).toFixed(1)}, "style": "minimal", "font": "Cinzel", "anim": "fade", "title": "PURE *MOTION*", "position": "bottom", "sfx": "cinematic-whoosh" }],
-      "sfx": [{ "time": ${pStart}, "type": "boom-deep" }]
-    }${styleCnt >= 3 ? `,
-    {
-      "styleName": "Style 3: Warm Aesthetic / Slideshow",
-      "vibe": "Light-leak & slide glides, gentle glow typography",
-      "colorGrade": "${mvGrade3}",
-      "musicMood": "${mvType} chill groove",
-      "musicTracks": [{ "name": "Chill Aesthetic Groove", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/chill%20groove/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
-      "musicVolume": 0.45,
-      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.8).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "light-leak" }],
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.8).toFixed(1)}, "effect": "pull-out", "intensity": 1.08 }],
-      "broll": [],
-      "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "editorial", "font": "Playfair Display", "anim": "slide-up", "title": "Golden *Moments*", "position": "bottom", "sfx": "sparkle" }],
-      "sfx": [{ "time": ${pStart}, "type": "bell-soft" }]
-    }` : ""}
-  ]
-}` : `{
-  "partIndex": ${pt.idx + 1},
-  "aspectRatio": "${ratioShort}",
-  "duration": ${totalDur.toFixed(1)},
-  "styleLock": { "colorGrade": "${mvGrade1}", "font": "Cinzel", "textColor": "#ffffff", "highlightColor": "#fde047", "musicMood": "${mvType}", "pacing": "beat-synced" },
-  "colorGrade": "${mvGrade1}",
-  "musicMood": "${mvType} beat",
-  "musicTracks": [{ "name": "Modern Cinematic Beat", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/modern%20cinematic%20beat/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.45 }],
-  "musicVolume": 0.45,
-  "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "speed": 1.0, "volume": 0, "transition": "zoom" }, { "start": ${(pt.start + 2.4).toFixed(1)}, "end": ${(pt.start + 4.8).toFixed(1)}, "speed": 1.15, "volume": 0, "transition": "dissolve" }],
-  "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.4).toFixed(1)}, "effect": "push-in", "intensity": 1.12 }],
-  "broll": [],
-  "popups": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "style": "minimal", "font": "Cinzel", "anim": "blur-fade", "title": "${mvType.toUpperCase()}", "position": "bottom", "sfx": "riser-short" }],
-  "sfx": [{ "time": ${pStart}, "type": "subdrop" }]
-}`}`;
-          }
-
-          const pacingBlock = isLandscape
-            ? `1. **16:9 YouTube / Deep-Dive Director Style & Breathable Pacing:** Edit like an elite documentary/deep-dive creator (**Vox / Johnny Harris / Iman Gadzhi / Ali Abdaal**). Use intentional **3.5s–6.0s** breathable pacing (**Hook 0–4s → Context → Deep-Dive Proof → Climax → CTA**). Do NOT clutter every 1.5s with popups — let visuals breathe!`
-            : `1. **9:16 Reels / Shorts Viral Retention Style & Fast Pacing:** Edit like an elite short-form creator (**Hormozi / Devin Jatho / Iman Gadzhi**). Use tight **1.5s–2.5s** pattern interrupts, an explosive **0–3s Hook**, rapid "punch-in" zooms, and snappy kinetic text/visual beats.`;
-          const allowBroll = !$("promptBrollSel") || $("promptBrollSel").value !== "0";
-          const layoutDirectorRule = allowBroll
-            ? (isLandscape
-              ? `2. **16:9 Layout & Speaker Framing Rules:** Inspect each frame for speaker position. Use **"split-left" / "split-right"** for side-by-side comparisons/charts/proof (paired with "slide" / "slide-left" / "dissolve"), **"pip" / "pip-circle"** when speaker reaction/storytelling matters over visuals, and **"fullscreen"** for cinematic emphasis. Output "arollFraming" only if A-Roll needs reframing.`
-              : `2. **9:16 Layout & Speaker Framing Rules:** Inspect each frame for speaker position. Use **"split-top" / "split-bottom"** for visual comparisons ("slide-up" / "slide-down" / "zoom"), **"pip" / "pip-circle"** for reactions/tutorials over visuals, **"overlay"** PNGs strictly at **"bottom"** (0.65–0.75 scale), and **"fullscreen"** for impact. Output "arollFraming" only if A-Roll needs reframing.`)
-            : `2. **NO B-Rolls ("broll": []):** B-Roll is turned OFF. Keep "broll": [] empty and skip STEP 2 image generation — build the entire edit using **A-Roll cuts (arollClips), smooth transitions, cameraZoom, typography popups, and SFX** only!`;
-
-          return `You are a Top ${isLandscape ? "YouTube Deep-Dive Director" : "Viral Reels/Shorts Retention Director"} & Creative Video Editor. Watch and listen to this A-Roll video (${ratio}).
-VIDEO METADATA:
-- **Aspect Ratio:** ${ratioShort} (${fullRes}) | **Exact Duration:** ${totalDur.toFixed(1)}s (Segment: ${pStart}s to ${pEnd}s)
-${partHeader}${dnaNote}
-CREATIVE & RETENTION RULES:
-${pacingBlock}
-${layoutDirectorRule}
-${safeAreaRule}
-- **100% Free & Copyright-Free Music + Direct Link (musicTracks):** Do NOT give only musicMood — always output musicTracks: [{ "name": "Exact Royalty-Free Track Name", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/<url-encoded-track-name>/", "start": 0, "end": 60, "clipStart": 0, "clipEnd": 60, "volume": 0.12 }]. Use ONLY 100% FREE, zero-copyright, non-watermarked sources ("Pixabay Music", "Mixkit", "YouTube Audio Library", "FreePD", "Incompetech") — NEVER paid/subscription sites like Epidemic Sound, Artlist, or AudioJungle. Always include a working direct track/search "sourceUrl" so user can download free with 1 tap. (Use 1 track for whole video, OR multiple tracks when mood shifts.)
-2B. **60-30-10 Color Palette, Typography & Color Grade:**
-   - **Color Grade:** ${gradeRule}
-   - Lock ONE cohesive **60-30-10 Palette** in "styleLock" (60% crisp primary text "#ffffff"/"#f8fafc", 30% dark card surface "#0f1016" or cardless, 10% single accent "highlightColor" e.g. "#fde047"/"#38bdf8"). Pair 1 clean Sans ("Montserrat", "Inter", "Plus Jakarta Sans") + 2–3 expressive display fonts ("Anton", "Bebas Neue", "Playfair Display", "Caveat", "Cinzel").
-   - **Compact JSON Rule (NO Token Bloat):** Put global defaults ("font", "textColor", "bgColor", "highlightColor", "letterSpacing", "shadowBlur", "strokeWidth") ONCE inside "styleLock", and on individual "popups" cues ONLY include fields that override the default so the ENTIRE ${pStart}s–${pEnd}s JSON completes without truncation!
-3. **Script-Matched B-Roll Intelligence & Sharp ${ratioShort} Corners:**
-   - **Exact Script-to-Visual Match:** Deeply understand the **exact meaning, metaphor, emotion, and subject** of the spoken line/script at each timestamp, and write hyper-specific, photorealistic/editorial B-Roll prompts in STEP 2 & "broll[].description" that visually illustrate that exact line (NEVER generic filler!).
-   - **Sharp Edge-to-Edge Corners:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images, specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners"** and "mask": "none". Sizes: "fullscreen" -> ${ratioShort} (${fullRes}); ${splitSizeRule}; "overlay" PNG -> 1:1 (512x512 transparent).
-${faceSafePlacement}${verticalOverlapRule}
-4. **Exact Word-Level Audio Sync & A-Roll Continuity:**
-   - **0.1s Spoken Sync:** Match every popup/B-roll/SFX start to the exact 0.1s spoken word from STEP 1.
-   - **Explicit "arollClips":** Output "arollClips": [{ "start": ..., "end": ... }, ...] covering ${pStart}s–${pEnd}s cleanly with cuts at B-Roll/split boundaries, keeping volume & speed consistent. Align back-to-back B-Rolls ("b1.end == b2.start") for gapless transitions.
-5. **Layout-Matched Transitions & Exact SFX Rules (NEVER Repeat):** Only attach SFX to **PNG cards**, **Popups/Text**, and **Strong Transitions** (slide, whip-pan, zoom, spin-zoom, glitch, flash, paper-roll, paper-cut, curtain, film-roll, iris-circle — set "sfx": "none" on plain fade/dissolve/cut B-Rolls and NEVER put transition SFX on short clips < 1.0s).
-   - **Split-Screen:** "slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve" + SFX ("whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "slide-sfx", "transition-sweep", "card-slide", "paper-flip", "snap").
-   - **Fullscreen:** "whip-pan", "zoom", "spin-zoom", "glitch", "flash", "light-leak", "iris-circle", "curtain", "film-roll", "blur-in", "paper-roll", "paper-cut", "bw-fade" + SFX ("cinematic-whoosh", "zoom-whoosh", "subdrop", "bass-drop", "trailer-boom", "boom-deep", "riser-short", "glitch-short", "zap", "camera-snap", "shutter", "paper-tear").
-   - **PiP / PNG / Popups:** "zoom", "blur-in", "dissolve", "fade" + SFX ("pop-bubble", "bloop", "click-ui", "ding-bright", "sparkle", "bell-soft", "chime", "glass-ting", "marimba", "finger-snap").
-   - Highlight keywords with *word* + "highlightColor" ONLY (no single-word boxes; leave "socialPlatform" empty unless it's a real social handle).
-
-${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Exact Word-Level Spoken Timestamps (Romanized Hinglish, 0.1s Precision):
-Listen closely to the audio from ${pStart}s to ${pEnd}s and list each spoken phrase/keyword with its exact start–end timestamp (e.g., [1.4s–2.6s] "dark patches") so every popup, B-roll, and SFX in STEP 3 syncs to the exact spoken word.
-
-${allowBroll ? `STEP 2 — Extra Materials Needed (Exact Ratio & Shape per Layout — ${ratioShort} Video):
-Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line & layout:
-- "fullscreen" -> ${ratioShort} (${fullRes}), edge-to-edge
-- ${splitSizeRule}
-- "card-square" or single/multi "overlay" mini-cards (2–6 cards) -> ALL cards MUST use ONE uniform **4:5** aspect ratio (NEVER 1:1) on a clean, subject-matched background (bright, pastel, warm, or dark studio — NOT always dark and NOT transparent cutouts), full-bleed edge-to-edge with **sharp 90-degree square corners and NO rounded corners or inner white frame/border** inside the image (the app draws the mask & outer 2px border); if "mask": "circle" keep the subject centered and compact (55–65% of the frame with clean margin so edges never clip), if "mask": "rounded" compose a clean full-bleed square-corner card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
-
-STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
-${styleCnt > 1 ? `{
-  "partIndex": ${pt.idx + 1},
-  "aspectRatio": "${ratioShort}",
-  "styles": [
-    {
-      "styleName": "Style 1: ${isLandscape ? "High-Retention Editorial" : "Viral High-Retention"}",
-      "vibe": "Punchy framing, bold display highlights, dynamic B-Roll",
-      "colorGrade": "${thGrade1}",
-      "styleLock": { "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#00e5ff", "letterSpacing": 1.2, "shadowBlur": 12, "strokeWidth": 2 },
-      "musicMood": "energetic modern beat",
-      "musicTracks": [{ "name": "Corporate Motivation Beat", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/corporate%20motivation/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 15, "clipEnd": ${(15 + totalDur).toFixed(1)}, "volume": 0.10 }],
-      "musicVolume": 0.10,
-      "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-      "broll": ${allowBroll ? `[{ "cueId": "s1_br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual matching spoken line", "transition": "${isLandscape ? "slide" : "zoom"}", "sfx": "whoosh-fast" }]` : `[]`},
-      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
-      "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
-    },
-    {
-      "styleName": "Style 2: Documentary Storytelling",
-      "vibe": "Editorial split-screens, serif headlines, smooth paper transitions",
-      "colorGrade": "${thGrade2}",
-      "styleLock": { "font": "Playfair Display", "textColor": "#f8fafc", "bgColor": "#0f1016", "highlightColor": "#e5c17b", "shadowBlur": 10 },
-      "musicMood": "minimal documentary underscore",
-      "musicTracks": [{ "name": "Minimal Documentary Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/minimal%20documentary/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.09 }],
-      "musicVolume": 0.09,
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.10 }],
-      "broll": [],
-      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 3.0).toFixed(1)}, "style": "editorial", "anim": "paper-roll", "title": "The Real *Truth*", "position": "bottom", "sfx": "paper-flip" }],
-      "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "bell-soft" }]
-    }${styleCnt >= 3 ? `,
-    {
-      "styleName": "Style 3: Clean Minimal Aesthetic",
-      "vibe": "Warm clean look, modern geometric fonts, subtle chimes",
-      "colorGrade": "${thGrade3}",
-      "styleLock": { "font": "Space Grotesk", "textColor": "#ffffff", "highlightColor": "#38bdf8", "shadowBlur": 8 },
-      "musicMood": "chill lo-fi acoustic",
-      "musicTracks": [{ "name": "Chill Lo-Fi Acoustic", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/chill%20lofi%20acoustic/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.10 }],
-      "musicVolume": 0.10,
-      "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 3.5).toFixed(1)}, "effect": "push-in", "intensity": 1.08 }],
-      "broll": [],
-      "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "minimal", "anim": "slide-up", "title": "Watch *Carefully*", "position": "bottom", "sfx": "sparkle" }],
-      "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "ding-bright" }]
-    }` : ""}
-  ]
-}` : `{
-  "partIndex": ${pt.idx + 1},
-  "aspectRatio": "${ratioShort}",
-  "styleLock": { "colorGrade": "${thGrade2}", "font": "Bebas Neue", "textColor": "#ffffff", "bgColor": "#0f1016", "highlightColor": "#fde047", "letterSpacing": 1.2, "shadowBlur": 10, "strokeWidth": 2, "musicMood": "modern", "pacing": "${isLandscape ? "breathable" : "fast"}" },
-  "musicMood": "upbeat modern underscore",
-  "musicTracks": [{ "name": "Clean Documentary Underscore", "source": "Pixabay Music", "sourceUrl": "https://pixabay.com/music/search/clean%20documentary/", "start": 0, "end": ${totalDur.toFixed(1)}, "clipStart": 0, "clipEnd": ${totalDur.toFixed(1)}, "volume": 0.10 }],
-  "musicVolume": 0.10,
-  "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
-  "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-  "broll": ${allowBroll ? `[{ "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual matching spoken line in ${ratioShort}", "transition": "${isLandscape ? "slide" : "paper-roll"}", "sfx": "paper-flip" }]` : `[]`},
-  "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
-  "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
-}`}`;
+#### STEP 4: Unified JSON Blueprint (Part-by-Part Copy-Paste \`json\` Code Blocks)
+- Output the complete, un-simplified JSON split into ~200-line chunks. Put EACH part in its own fenced \`\`\`json block:
+\`\`\`json
+// PART 1/N
+{ ... }
+// END
+\`\`\`
+- Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) strictly single-line using \`\\n\` escapes so JSON stays 100% valid.`;
         }
 
         async function copyTextReliable(text) {
@@ -3100,7 +2912,8 @@ ${styleCnt > 1 ? `{
                 const dur = Number(p.duration);
                 const safeStart = Number.isFinite(st) && st >= 0 ? st : 0;
                 const safeEnd = Number.isFinite(en) && en > safeStart ? en : (safeStart + (Number.isFinite(dur) && dur > 0 ? dur : 2.5));
-                return { ...p, start: safeStart, end: safeEnd };
+                const normText = String(p.title || p.text || "").trim();
+                return { ...p, title: p.title != null && String(p.title).trim() ? p.title : normText, text: p.text != null && String(p.text).trim() ? p.text : normText, start: safeStart, end: safeEnd };
               });
               const rawSfx = (Array.isArray(data.sfx) ? data.sfx : []).map((sx) => ({
                 ...sx,
@@ -10095,7 +9908,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
         window._getPopupCues = function () { return Array.isArray(state.popupCues) ? state.popupCues : null; };
         function drawPopups(ctx2d, vx, vy, vw, vh, t) {
-          const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end && String(x.text || "").trim().length > 0 && !(x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId))).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
+          const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end && String(x.title || x.text || "").trim().length > 0 && !(x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId))).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
           const elapsed = Math.max(0, t - p.start);
           const popDur = Math.max(0.25, (p.end || (p.start + 2)) - p.start);
@@ -10131,7 +9944,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (tr === "capitalize") return String(s || "").replace(/\b\w/g, (c) => c.toUpperCase());
             return String(s || "");
           };
-          let titleStr = applyTextCase(p.title || "");
+          let titleStr = applyTextCase(p.title || p.text || "");
           if (animType === "typewriter") {
             const chars = Math.max(1, Math.floor(titleStr.length * Math.min(1, elapsed / 0.45)));
             titleStr = titleStr.slice(0, chars);
@@ -14334,90 +14147,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         function appendCreativeContract(basePrompt) {
-          return String(basePrompt || "") + `
-
-================================================================
-ELITE CREATIVE DIRECTOR MODE (100%+ CREATIVITY — ZERO FIXED TEMPLATES)
-================================================================
-Think and edit like a top-1% YouTube / Reels creative director and senior motion designer — NEVER limit yourself to the app's built-in presets, fixed text styles, or repetitive cookie-cutter layouts!
-
-### 0. Understand the Video FIRST & Decide the Editing Style
-Before generating a single cut or graphic, analyze the video's **topic, tone, speaker energy, language, and target audience** — then choose a bespoke editing identity:
-- **Educational / Explainer / Health / Science:** Crisp visual metaphors, animated diagrams, step flows, Myth vs Fact splits, calm-but-modern palette, clean sans-serif typography.
-- **High-Energy / Hook / Tips / Motivation:** Tight rhythm, punch-ins, kinetic typography, bold contrast accents, snappy elastic eases, pattern interrupts every 3–5 seconds.
-- **Storytelling / Vlog / Emotional:** Breathing room, warm grading, subtle film grain, minimalist chapter titles, atmospheric B-roll crossfades, soft ambient SFX.
-- **Tech / Review / Comparison / Finance:** Sleek dark/glass UI cards, animated gauges/bars/counters, side-by-side spec duels, crisp pointer arrows.
-Pick **ONE cohesive color palette** (primary, secondary, accent, background tint) that fits the video's topic — do NOT default to the same neon yellow/cyan on every video.
-
-### 1. Present Ideas Differently Every Time (Anti-Repetition Rule)
-Never use the same pill, card, or layout twice in a row! Rotate creatively across diverse high-retention visual storytelling formats inside \`dynamicGfx\`:
-- **Full-Screen Motion-Graphic Scenes:** Rich gradient/dark backdrop covering the frame with a centered HD animated visual explaining a core concept.
-- **Side-by-Side Split Comparisons:** "Wrong vs Right", "Before vs After", "Myth vs Fact", or "1x vs 5x" with animated divider wipes and check/cross markers.
-- **Kinetic Typography & Word Walls:** Staggered bold phrase builds synced tightly to spoken words (slam, mask reveal, slide-up, highlight swipe).
-- **Animated Diagrams, Flows & Mind-Maps:** Connected nodes, animated connector lines/arrows, step sequences, cycle loops, cause → effect visuals.
-- **Data, Counters & Gauges:** Animated number roll-ups, circular progress rings, rising/falling meters, intensity bars, timeline sliders.
-- **Checklist / Card-Stack Reveals:** Sequential cards flipping or sliding into place with animated checkmark draws.
-- **Spotlight Callouts & Hand-Drawn Accents:** Circle highlights, animated underlines, marker swipes, curved pointer arrows, magnifying focus rings.
-- **Pattern Interrupts & Editorial Rhythm:** Vary shot energy every 3–5 seconds (mix talking-head, B-roll, split-screen, full-screen explainer, zoom punch-ins, micro-pauses for emphasis).
-
-Whenever a scene deserves something custom, CREATE IT DIRECTLY inside the JSON:
-1. **Dynamic Canvas Animations (\`dynamicGfx\` array):**
-   Each object supports:
-   \`{ "id": "dgfx_01", "name": "Glowing Stat Callout", "start": 4.2, "end": 7.8, "behindSpeaker": false, "params": { "label": "90%", "accent": "#00e5ff" }, "paramsSchema": [{ "key": "label", "label": "Text", "type": "text" }, { "key": "accent", "label": "Color", "type": "color" }], "customCanvasJs": "/* draw(ctx, t, dur, w, h, params) where t = seconds since start */" }\`
-   - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth cubic/elastic easing and crisp vector math (\`lineCap="round"\`, \`lineJoin="round"\`, proportional \`w\`/\`h\` sizing) so live preview & HD export match frame-for-frame!
-   - **STRICT 2026 MODERN VISUAL DESIGN & CODING RULES (ZERO OLD-STYLE CLIP-ART!):**
-     - **HARD BANS (NEVER DO THESE):**
-       1. NEVER draw thick solid neon box borders (e.g. 3-5px solid red/cyan rectangles).
-       2. NEVER draw crude blobs, triangles, or stick circles pretending to be human organs, beds, pillows, food, or blocky trapezoids pretending to be bells. If an object would look like MS Paint in raw Canvas code, represent it with a **sleek minimalist SF-Symbol/Lucide-style thin-stroke vector icon**, an **abstract animated data visual / meter / waveform**, or list a free Pexels/Pixabay real-video search term in Step 3!
-       3. NEVER pop an entire box in flat without staggered motion or put text close to a border.
-     - **MANDATORY MODERN GLASS, DEPTH & LIGHTING:**
-       - Use frosted/elevated layered surfaces: dark tinted glass (\`rgba(14,17,24,0.78)\`) or light frosted glass (\`rgba(255,255,255,0.88)\`) matched to the video's palette.
-       - Draw a **1px specular gradient rim border** (linear gradient from \`rgba(255,255,255,0.28)\` to \`rgba(255,255,255,0.04)\`) instead of flat solid strokes.
-       - Add **soft multi-layer depth shadow** (\`shadowBlur: 24–36\`, \`shadowOffsetY: 10–14\`, \`shadowColor: "rgba(0,0,0,0.38)"\`) and a subtle **diagonal sheen/light-sweep** moving smoothly across the card once during its duration.
-     - **MODERN TYPOGRAPHY HIERARCHY & STRICT TEXT-FIT:**
-       - Use \`Inter, system-ui, -apple-system, sans-serif\`. Pair a tiny uppercase kicker/eyebrow (\`600\` weight, ~\`0.42x\` headline size, \`0.65\` alpha) above a crisp bold headline (\`800\` weight) plus optional clean sub-label.
-       - ALWAYS measure every text string with \`ctx.measureText(text).width\` BEFORE drawing its card, guarantee **>= 14% horizontal & >= 22% vertical inner padding**, and pass \`maxWidth\` to \`ctx.fillText(text, x, y, boxW * 0.80)\`. Text must NEVER touch or overflow borders!
-     - **3-PHASE STAGGERED MOTION PHYSICS:**
-       - **In (0–0.45s):** Smooth cubic-out or subtle spring overshoot (\`scale 0.92→1.0\`, \`Y +22px→0\`, \`alpha 0→1\`). Stagger child elements (icon, kicker, title, bar/accent) by \`0.06–0.10s\` each.
-       - **Idle:** Keep alive with subtle light sweep, smooth progress/counter ramp, gentle floating motion, or pulse halo.
-       - **Out (last 0.25s):** Smooth fade + subtle scale/lift exit (\`alpha 1→0\`, \`Y 0→-10px\`).
-     - **CRISP VECTOR ICON CRAFT:** Any icon drawn inside \`customCanvasJs\` or \`svgCode\` must use clean proportional geometry (uniform stroke \`Math.max(2, iconSize * 0.075)\`, \`lineCap="round"\`, \`lineJoin="round"\`, centered inside a subtle soft-tinted circular/squircle badge).
-     - **EDITING DNA LINE (ANTI-REPEAT):** Print **1 line** at the top of Step 1: \`Editing DNA: <Style Name> | <3 Hex Colors> | <Motion Curve>\` — choose a fresh aesthetic per video and NEVER repeat the exact same card layout on consecutive moments.
-   - **Non-Overlapping Safe Zones & Clean Margins (No Clipped Edges):**
-     - Keep **at least 6% outer margin** from left/right/top/bottom edges (including shadowBlur/glow radius) so borders and shadows never clip!
-     - Top progress bar: \`y: 0.015–0.030\`.
-     - Section/TIP pills: \`y: 0.055–0.095\` (strictly BELOW the progress bar, zero overlap).
-     - Talking-head face area (\`y: 0.10–0.42\`): keep CLEAR during speaker shots (only full-screen scenes may cover the frame).
-     - Lower-third badges & explainers: \`y: 0.72–0.86\` (above bottom captions), with legible fonts (\`font >= Math.round(w * 0.038)\`).
-2. **Depth / Text Behind Speaker:**
-   Set \`"behindSpeaker": true\` on kinetic titles or graphics meant to sit behind the speaker (optional selective mask).
-3. **Choreographed Custom WebAudio SFX (\`sfx[].customSfxJs\`):**
-   Match sound to every visual beat (soft swoosh for slides, crisp pop for icons, subtle tick for counters, warm chime for takeaways, gentle sub-hit for hooks/reveals). Provide pure WebAudio code \`(ctx, dest, atTime, vol, params)\` using oscillators/noise/filters/envelopes whenever a custom sound elevates the moment beyond built-in aliases.
-4. **Cinematic Motion & Multi-BGM:**
-   Include \`speedCurve\`, \`kenBurns\`, \`letterboxRatio\`, \`filmGrain\`, \`beatMarkers\`, and multiple \`musicClips\`/\`bgmTracks\` with \`musicMood\`, \`fadeIn\`, \`fadeOut\`, \`duckingEnabled\`, \`duckingLevel\`, \`crossfadeSec\`, and \`loop\`.
-
-================================================================
-STRICT 4-STEP COPY-PASTE OUTPUT FORMAT (MANDATORY)
-================================================================
-Divide your response into these exact 4 separate steps — every step in its own clean fenced copy-paste code block:
-
-### STEP 1: Timestamps & Cut Sheet (Plain Readable Text — NO Code Block)
-List kept cuts (start -> end), speed ramps, beat markers, and pacing notes as normal readable text or bullet points. Do NOT put Step 1 inside a copy-paste code block.
-
-### STEP 2: Background Music (BGM) Plan (Plain Readable Text)
-List each track's mood, BPM/genre, start -> end, auto-cut clipStart -> clipEnd, fade/ducking, and free search keywords as clean readable text.
-
-### STEP 3: All External B-Roll Prompts (ONE SINGLE Copy-Paste Code Block)
-Put ALL external B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) together inside **ONE SINGLE** fenced \`\`\`text code block (numbered clearly with slotId, time range, layout, aspect ratio, and ready-to-paste Meta AI / Flow / Pixabay prompt) so the user can copy everything in one tap.
-
-### STEP 4: Unified JSON Blueprint (Part-by-Part Copy-Paste Code Blocks)
-Output the final JSON LAST, split into manageable chunks (~200 lines max per part). Put **EACH part in its own separate** fenced code block:
-\`\`\`json
-// PART 1/N
-{ ... }
-// END
-\`\`\`
-Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** using \`\n\` escapes if needed so JSON stays strictly valid. Ensure all IDs (\`cut_01\`, \`broll_01\`, \`dgfx_01\`, \`bgm_01\`, \`sfx_01\`) match Steps 1–3 exactly.`;
+          // Unified clean prompt is now authored directly inside getGeminiMasterPrompt() with zero contradictions.
+          return String(basePrompt || "");
         }
 
         function closeDynamicParamsModal() {
@@ -14483,16 +14214,18 @@ Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) on a **single line** 
                 ingestDynamicPayload(mergedObj);
                 // Mirror dynamicGfx items onto timeline T1 (popups) track so they are visible & scrubbable on timeline
                 const dList = Array.isArray(mergedObj.dynamicGfx) ? mergedObj.dynamicGfx : (Array.isArray(mergedObj.graphics) ? mergedObj.graphics : []);
-                dList.forEach((dg) => {
+                dList.forEach((dg, dIdx) => {
                   if (!dg || typeof dg !== "object") return;
                   if (!(dg.customCanvasJs || dg.renderJs || dg.svgCode || dg.dynamicSvg)) return;
+                  const gid = String(dg.id || ("dgfx_" + (dIdx + 1))).trim();
+                  dg.id = gid;
                   const st = Number(dg.start || 0);
                   const en = Number(dg.end != null ? dg.end : st + 3);
-                  const labelText = (dg.params && (dg.params.label || dg.params.text || dg.params.title)) || dg.name || dg.id || "AI GFX";
-                  const already = mergedObj.popups.some((p) => p && (p.dynId === dg.id || (Math.abs(Number(p.start || 0) - st) < 0.05 && p.text === String(labelText))));
+                  const labelText = (dg.params && (dg.params.label || dg.params.text || dg.params.title)) || dg.name || gid || "AI GFX";
+                  const already = mergedObj.popups.some((p) => p && p.isDynamicGfx && p.dynId === gid);
                   if (!already) {
                     mergedObj.popups.push({
-                      dynId: dg.id || "",
+                      dynId: gid,
                       isDynamicGfx: true,
                       start: st,
                       end: en,
