@@ -10094,7 +10094,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         }
 
         function drawPopups(ctx2d, vx, vy, vw, vh, t) {
-          const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
+          const activePopups = state.popupCues.filter((x) => t >= x.start && t <= x.end && String(x.text || "").trim().length > 0 && !(x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId))).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
           const elapsed = Math.max(0, t - p.start);
           const popDur = Math.max(0.25, (p.end || (p.start + 2)) - p.start);
@@ -13847,8 +13847,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const localT = tSec - st;
             const dur = Math.max(0.05, en - st);
             const opacity = item.opacity != null ? Math.max(0, Math.min(1, Number(item.opacity))) : 1;
+            const sc = item.scale != null ? Math.max(0.2, Math.min(4, Number(item.scale))) : 1;
+            const offX = ((item.x != null ? Number(item.x) : 0.5) - 0.5) * w;
+            const offY = ((item.y != null ? Number(item.y) : 0.5) - 0.5) * h;
             ctx.save();
             ctx.globalAlpha = opacity;
+            ctx.translate(w * 0.5 + offX, h * 0.5 + offY);
+            ctx.scale(sc, sc);
+            ctx.translate(-w * 0.5, -h * 0.5);
             const fn = compileGfxFn(item);
             if (fn) {
               try {
@@ -13867,12 +13873,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             } else if (item.svgCode || item.dynamicSvg) {
               const img = getSvgImage(item);
               if (img && img.complete && img.naturalWidth) {
-                const sc = Number(item.scale || 1);
-                const dw = img.naturalWidth * sc;
-                const dh = img.naturalHeight * sc;
-                const cx = (item.x != null ? Number(item.x) : 0.5) * w;
-                const cy = (item.y != null ? Number(item.y) : 0.5) * h;
-                ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+                const dw = img.naturalWidth;
+                const dh = img.naturalHeight;
+                ctx.drawImage(img, w * 0.5 - dw / 2, h * 0.5 - dh / 2, dw, dh);
               }
             }
             ctx.restore();
@@ -14000,6 +14003,33 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   card.appendChild(row);
                 });
               }
+              // Built-in Size & Position controls for every AI graphic (moves cleanly off face/forehead)
+              const posBox = document.createElement("div");
+              posBox.style.cssText = "display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);";
+              [
+                { key: "scale", label: "Size", min: 0.3, max: 2.5, step: 0.05, def: 1 },
+                { key: "x", label: "Pos X", min: 0.05, max: 0.95, step: 0.01, def: 0.5 },
+                { key: "y", label: "Pos Y", min: 0.05, max: 0.95, step: 0.01, def: 0.78 },
+              ].forEach((cfg) => {
+                const wrap = document.createElement("div");
+                wrap.className = "form-field";
+                const v = g[cfg.key] != null ? Number(g[cfg.key]) : cfg.def;
+                const lb = document.createElement("label");
+                lb.textContent = `${cfg.label} (${cfg.key === "scale" ? v.toFixed(2) + "x" : Math.round(v * 100) + "%"})`;
+                const r = document.createElement("input");
+                r.type = "range"; r.min = cfg.min; r.max = cfg.max; r.step = cfg.step; r.value = v;
+                r.style.width = "100%";
+                r.addEventListener("input", () => {
+                  const nv = Number(r.value);
+                  g[cfg.key] = nv;
+                  lb.textContent = `${cfg.label} (${cfg.key === "scale" ? nv.toFixed(2) + "x" : Math.round(nv * 100) + "%"})`;
+                  saveDynState();
+                  if (typeof window._dynForceRedraw === "function") window._dynForceRedraw();
+                });
+                wrap.appendChild(lb); wrap.appendChild(r);
+                posBox.appendChild(wrap);
+              });
+              card.appendChild(posBox);
               body.appendChild(card);
             });
           }
@@ -14249,6 +14279,7 @@ Whenever a scene deserves something custom, CREATE IT DIRECTLY inside the JSON:
    Each object supports:
    \`{ "id": "dgfx_01", "name": "Glowing Stat Callout", "start": 4.2, "end": 7.8, "behindSpeaker": false, "params": { "label": "90%", "accent": "#00e5ff" }, "paramsSchema": [{ "key": "label", "label": "Text", "type": "text" }, { "key": "accent", "label": "Color", "type": "color" }], "customCanvasJs": "/* draw(ctx, t, dur, w, h, params) where t = seconds since start */" }\`
    - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth easing so live preview & export match frame-for-frame!
+   - **Face-Safe Position & Size:** In 9:16 portrait videos, NEVER place small pills or graphics at \`y: 0.08–0.38\` (forehead/face area). Place compact badges at \`y: 0.04–0.07\` (top safe bar) or \`y: 0.72–0.84\` (lower-third above captions), and size text clearly legible (\`font >= 28px\` on 1080px height).
 2. **Depth / Text Behind Speaker:**
    Set \`"behindSpeaker": true\` on kinetic titles or graphics meant to sit behind the speaker (optional selective mask).
 3. **Custom WebAudio SFX (\`sfx[].customSfxJs\`):**
