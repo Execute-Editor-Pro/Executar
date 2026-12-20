@@ -14365,8 +14365,24 @@ Whenever a scene deserves something custom, CREATE IT DIRECTLY inside the JSON:
    Each object supports:
    \`{ "id": "dgfx_01", "name": "Glowing Stat Callout", "start": 4.2, "end": 7.8, "behindSpeaker": false, "params": { "label": "90%", "accent": "#00e5ff" }, "paramsSchema": [{ "key": "label", "label": "Text", "type": "text" }, { "key": "accent", "label": "Color", "type": "color" }], "customCanvasJs": "/* draw(ctx, t, dur, w, h, params) where t = seconds since start */" }\`
    - Keep \`customCanvasJs\` pure Canvas 2D, stateless (computed strictly from \`t\` and \`dur\`), with smooth cubic/elastic easing and crisp vector math (\`lineCap="round"\`, \`lineJoin="round"\`, proportional \`w\`/\`h\` sizing) so live preview & HD export match frame-for-frame!
-   - **MANDATORY Animated Illustrations & Visual Artifacts (NO Text+Line+Circle Only!):** Do NOT lazy out with just plain text, a line, and a circle! Every key concept MUST include a **real, recognizable, multi-part animated vector illustration or visual artifact** built with layered shapes, bezier/quadratic curves (\`bezierCurveTo\`, \`quadraticCurveTo\`), rich gradients (\`createLinearGradient\`/\`createRadialGradient\`), highlights, and smooth motion — e.g., animated stomach/acid bubbles, tilted bed & pillow wedge, clock with moving hands, bowl/plate comparison, glowing warning shield, heart/pulse wave, brain/lightbulb spark, stethoscope, phone/cart, chart characters, etc. You may use rich **Canvas 2D \`customCanvasJs\`** OR **animated inline SVG (\`svgCode\` with \`<path>\`, \`<linearGradient>\`, \`<animate>\`, \`<animateTransform>\`)**.
-   - **Strict Text-Fit Inside Cards/Boxes (NEVER Overflow):** ALWAYS measure every text string using \`ctx.measureText(text).width\` BEFORE drawing its box/pill/card, make the box wide enough with **at least 14% horizontal & 20% vertical inner padding**, OR auto-shrink font size / pass \`maxWidth\` to \`ctx.fillText(text, x, y, boxW * 0.82)\`. Text must NEVER spill outside its card border or screen edge!
+   - **STRICT 2026 MODERN VISUAL DESIGN & CODING RULES (ZERO OLD-STYLE CLIP-ART!):**
+     - **HARD BANS (NEVER DO THESE):**
+       1. NEVER draw thick solid neon box borders (e.g. 3-5px solid red/cyan rectangles).
+       2. NEVER draw crude blobs, triangles, or stick circles pretending to be human organs, beds, pillows, food, or blocky trapezoids pretending to be bells. If an object would look like MS Paint in raw Canvas code, represent it with a **sleek minimalist SF-Symbol/Lucide-style thin-stroke vector icon**, an **abstract animated data visual / meter / waveform**, or list a free Pexels/Pixabay real-video search term in Step 3!
+       3. NEVER pop an entire box in flat without staggered motion or put text close to a border.
+     - **MANDATORY MODERN GLASS, DEPTH & LIGHTING:**
+       - Use frosted/elevated layered surfaces: dark tinted glass (\`rgba(14,17,24,0.78)\`) or light frosted glass (\`rgba(255,255,255,0.88)\`) matched to the video's palette.
+       - Draw a **1px specular gradient rim border** (linear gradient from \`rgba(255,255,255,0.28)\` to \`rgba(255,255,255,0.04)\`) instead of flat solid strokes.
+       - Add **soft multi-layer depth shadow** (\`shadowBlur: 24–36\`, \`shadowOffsetY: 10–14\`, \`shadowColor: "rgba(0,0,0,0.38)"\`) and a subtle **diagonal sheen/light-sweep** moving smoothly across the card once during its duration.
+     - **MODERN TYPOGRAPHY HIERARCHY & STRICT TEXT-FIT:**
+       - Use \`Inter, system-ui, -apple-system, sans-serif\`. Pair a tiny uppercase kicker/eyebrow (\`600\` weight, ~\`0.42x\` headline size, \`0.65\` alpha) above a crisp bold headline (\`800\` weight) plus optional clean sub-label.
+       - ALWAYS measure every text string with \`ctx.measureText(text).width\` BEFORE drawing its card, guarantee **>= 14% horizontal & >= 22% vertical inner padding**, and pass \`maxWidth\` to \`ctx.fillText(text, x, y, boxW * 0.80)\`. Text must NEVER touch or overflow borders!
+     - **3-PHASE STAGGERED MOTION PHYSICS:**
+       - **In (0–0.45s):** Smooth cubic-out or subtle spring overshoot (\`scale 0.92→1.0\`, \`Y +22px→0\`, \`alpha 0→1\`). Stagger child elements (icon, kicker, title, bar/accent) by \`0.06–0.10s\` each.
+       - **Idle:** Keep alive with subtle light sweep, smooth progress/counter ramp, gentle floating motion, or pulse halo.
+       - **Out (last 0.25s):** Smooth fade + subtle scale/lift exit (\`alpha 1→0\`, \`Y 0→-10px\`).
+     - **CRISP VECTOR ICON CRAFT:** Any icon drawn inside \`customCanvasJs\` or \`svgCode\` must use clean proportional geometry (uniform stroke \`Math.max(2, iconSize * 0.075)\`, \`lineCap="round"\`, \`lineJoin="round"\`, centered inside a subtle soft-tinted circular/squircle badge).
+     - **EDITING DNA LINE (ANTI-REPEAT):** Print **1 line** at the top of Step 1: \`Editing DNA: <Style Name> | <3 Hex Colors> | <Motion Curve>\` — choose a fresh aesthetic per video and NEVER repeat the exact same card layout on consecutive moments.
    - **Non-Overlapping Safe Zones & Clean Margins (No Clipped Edges):**
      - Keep **at least 6% outer margin** from left/right/top/bottom edges (including shadowBlur/glow radius) so borders and shadows never clip!
      - Top progress bar: \`y: 0.015–0.030\`.
