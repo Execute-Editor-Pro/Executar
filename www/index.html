@@ -2284,15 +2284,24 @@
             ? `16:9 safe area: vertical 4%–96%, horizontal 3%–97%, outer margin >= 6%. Never cover speaker's face (use lower-third or opposite open side).`
             : `${ratioShort} safe area: outer margin >= 6%, top progress y: 0.015–0.030, TIP/section pills y: 0.055–0.095, keep speaker face y: 0.10–0.42 CLEAR, lower-third y: 0.70–0.85 (above captions).`;
 
-          const sharedDesignRules = `### HIGH-END CREATIVE DESIGN RULES (MANDATORY)
-1. **No MS Paint / Old Clip-Art:** Every graphic (animated illustration, animated artifact, and text graphic) must look modern, high-end, editorial, and bespoke. Vary layout & presentation on EVERY consecutive beat (full-screen motion-graphic scenes, split comparisons, kinetic typography, animated meters/counters, sleek diagrams, card-stack reveals).
-2. **Cream Clean Palette (NO Faded Colors):** Use clean **cream / warm ivory** surfaces (#FAF6EE, #F4EFE6, #FFFDF8) paired with rich, punchy, high-contrast ink & topic-matched accent colors. **NO** faded, washed-out, or muddy colors.
-3. **Thin Refined Lines Only:** Delicate **1px–2px hairline borders** & soft depth shadows (shadowBlur: 24, opacity 0.18–0.28). **NO** thick chunky borders (lineWidth > 2.5px).
-4. **Zero JSON Length Compromise:** NEVER simplify or shrink graphics to make JSON shorter! Split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
-5. **Motion Craft & Text-Fit:** Pure stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` with smooth cubic/spring easing (In 0–0.45s staggered children, Idle sheen/pulse/drift, Out last 0.25s clean fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always call \`ctx.measureText(str).width\` BEFORE drawing cards, keep >= 14% horizontal & >= 22% vertical padding, and pass \`maxWidth\` to \`ctx.fillText()\`.
-6. **NO Double Text + Graphic Overlap:** Never emit a \`popups[]\` entry during timestamps where a \`dynamicGfx[]\` item is already active — ONE clean visual per moment!
-7. **Color Grade:** ${gradeRule}
-8. **Safe Area:** ${safeBands}`;
+          const sharedDesignRules = `### HIGH-END CREATIVE DESIGN & HYBRID RULES (MANDATORY)
+1. **1 Object = 1 Independent Layer:** NEVER bundle a top TIP pill + main card + badge/icon inside one single \`dynamicGfx\` object! Give EVERY visual element its own separate \`dynamicGfx\` entry with explicit \`"anchorX"\` / \`"anchorY"\` (0..1) so scaling stays in place and users can edit/move/delete each element independently.
+2. **Strict Placement & Non-Overlap Matrix (DO NOT shrink graphics to cram them!):**
+   - **Full-screen graphics:** ACTIVELY include bespoke full-screen motion-graphic cutaways for hooks, key stats, chapter breaks, process steppers, and CTAs.
+   - **Live A-Roll talking-head:** Use transparent/floating kinetic typography with crisp contrast shadow (NOT opaque boxes hiding the whole speaker!).
+   - **9:16 Split-screen:** NO graphics overlapping B-Roll or speaker.
+   - **9:16 Single PNG card & Multiple PNG cards:** **STRICTLY ZERO graphics** during any PNG card timestamp!
+   - **16:9 Split-screen & 16:9 Single PNG card:** Graphics allowed ONLY in clean open space (zero overlap).
+   - **16:9 Multiple PNG cards (2+):** **STRICTLY ZERO graphics!**
+3. **Rich Multi-Color Clean Palette (NOT Cream-Only!):** Use a clean, refined, topic-matched multi-color palette combining warm **cream/ivory** (#FAF6EE) with **rich high-contrast hues** (deep matte charcoal #111318, terracotta/burnt orange #C84B31, slate teal #1B4D5C, sage green #2F6F5E, soft blush #F6E4E1, midnight navy #132033, crisp white). **NO** faded, washed-out, or muddy colors.
+4. **Thin Refined Lines & No MS Paint Clip-Art:** Delicate **1px–2px hairline borders** & soft shadows (shadowBlur: 24, opacity 0.18–0.28). **NO** thick chunky borders (>2.5px) or crude blobs/stick shapes pretending to be realistic objects!
+5. **High-End Reference Techniques (Pure Canvas 2D):** Rotate creatively across: **3-font editorial contrast** (ultra-bold condensed caps + light tracked caps + italic serif accents), **ghost hollow 1px stacked echo text**, **split-fill letters / vertical glitch slice**, **3x3 staggered motion tile grids**, **expanding 1px concentric arcs**, **01→02→03 dotted process steppers**, **slate/teal animated bar/line charts with curved labels**, **pop-art sunburst + halftone dot punch cuts**, and **minimal @Handle Subscribe → Subscribed ✓ cursor-click morph**.
+6. **Smart Hybrid Visuals (Real Objects → Step 3 B-Roll):** Whenever a scene needs a realistic photo/object/scene/texture (trophy, knight, food bowls, sleeping pillow, newspaper texture), do NOT draw it crudely in Canvas code — put it in **Step 3 B-Roll** with exact \`aspectRatio\` and \`description\` so the user uploads it and the app animates it cleanly!
+7. **Zero JSON Length Compromise:** NEVER simplify or shorten graphics to save lines — split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
+8. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` with staggered In (0–0.45s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.25s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
+9. **NO Double Text + Graphic Overlap:** Never emit a \`popups[]\` entry during an active \`dynamicGfx[]\` window! Match every B-Roll strictly to what is being spoken at that exact second.
+10. **Color Grade:** ${gradeRule}
+11. **Safe Area:** ${safeBands}`;
 
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
@@ -5647,26 +5656,56 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             tlWaveform = wfCanvas;
           }
 
-          for (let m = 0; m < state.mediaTracks; m++) {
-            const list = state.brollCues.map((item, idx) => ({ item, idx })).filter((x) => (Number(x.item.track) || 0) === m);
-            if (m === 0 || list.length || state.mediaTracks > 1) {
-              createTrackRow(`M${m + 1}`, list, "broll", (b) => resolveMediaForCue(b) ? `#${b.brollIndex || 1} ${b.mediaType || "media"}${b.mask && b.mask !== "none" ? " [" + b.mask + "]" : ""}` : `⚠ + Upload: ${(b.description || "B-Roll").slice(0, 18)}`, false);
-            }
+          const packTrackLanes = (entries) => {
+            const lanes = [];
+            const sorted = entries.slice().sort((a, b) => Number(a.item.start || 0) - Number(b.item.start || 0));
+            sorted.forEach((entry) => {
+              const st = Number(entry.item.start || 0);
+              const en = Math.max(st + 0.05, Number(entry.item.end != null ? entry.item.end : st + 1));
+              let placed = false;
+              for (const ln of lanes) {
+                const lastEnd = Math.max(Number(ln[ln.length - 1].item.start || 0) + 0.05, Number(ln[ln.length - 1].item.end != null ? ln[ln.length - 1].item.end : Number(ln[ln.length - 1].item.start || 0) + 1));
+                if (st >= lastEnd - 0.02) { ln.push(entry); placed = true; break; }
+              }
+              if (!placed) lanes.push([entry]);
+            });
+            return lanes;
+          };
+
+          const brollLanes = packTrackLanes(state.brollCues.map((item, idx) => ({ item, idx })));
+          if (!brollLanes.length) {
+            createTrackRow("M1", [], "broll", (b) => b.description || "B-Roll", false);
+          } else {
+            brollLanes.forEach((ln, m) => {
+              createTrackRow(`M${m + 1}`, ln, "broll", (b) => resolveMediaForCue(b) ? `#${b.brollIndex || 1} ${b.mediaType || "media"}${b.mask && b.mask !== "none" ? " [" + b.mask + "]" : ""}` : `⚠ + Upload: ${(b.description || "B-Roll").slice(0, 18)}`, false);
+            });
           }
 
-          for (let tx = 0; tx < state.textTracks; tx++) {
-            const list = state.popupCues.map((item, idx) => ({ item, idx })).filter((x) => (Number(x.item.track) || 0) === tx);
-            if (tx === 0 || list.length || state.textTracks > 1) {
-              createTrackRow(`T${tx + 1}`, list, "popup", (p) => p.title || "TEXT", false);
-            }
+          const popupLanes = packTrackLanes(state.popupCues.map((item, idx) => ({ item, idx })));
+          if (!popupLanes.length) {
+            createTrackRow("T1", [], "popup", (p) => p.title || p.text || "TEXT", false);
+          } else {
+            popupLanes.forEach((ln, tx) => {
+              createTrackRow(`T${tx + 1}`, ln, "popup", (p) => p.title || p.text || "TEXT", false);
+            });
           }
 
-          createTrackRow("CAM", state.cameraCues.map((item, idx) => ({ item, idx })), "cam", (c) => `${c.effect || "push-in"}`, false);
+          const camLanes = packTrackLanes(state.cameraCues.map((item, idx) => ({ item, idx })));
+          if (!camLanes.length) {
+            createTrackRow("CAM", [], "cam", (c) => `${c.effect || "push-in"}`, false);
+          } else {
+            camLanes.forEach((ln, ci) => {
+              createTrackRow(camLanes.length > 1 ? `CAM${ci + 1}` : "CAM", ln, "cam", (c) => `${c.effect || "push-in"}`, false);
+            });
+          }
           if (state.decodedMusic && (!state.musicClips || !state.musicClips.length)) {
             state.musicClips = [{ start: 0, end: Math.max(1, state.duration || state.decodedMusic.duration || 30), offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
           }
           if (state.decodedMusic || (state.musicClips && state.musicClips.length)) {
-            createTrackRow("BGM", (state.musicClips || []).map((item, idx) => ({ item, idx })), "music", (m) => `🎵 ${m.trackName || state.musicName || "Upload Music"} (${(m.end - m.start).toFixed(1)}s${m.decodedAudio || state.decodedMusic ? "" : " · Tap Upload"})`, false);
+            const bgmLanes = packTrackLanes((state.musicClips || []).map((item, idx) => ({ item, idx })));
+            bgmLanes.forEach((ln, bi) => {
+              createTrackRow(bgmLanes.length > 1 ? `BGM${bi + 1}` : "BGM", ln, "music", (m) => `🎵 ${m.trackName || state.musicName || "Upload Music"} (${(m.end - m.start).toFixed(1)}s${m.decodedAudio || state.decodedMusic ? "" : " · Tap Upload"})`, false);
+            });
           }
           const sfxLanes = [];
           const minSfxPxSec = trackW > 0 ? (28 / trackW) * dur : 0;
@@ -9989,6 +10028,170 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           return tokens.length ? tokens : [{ text: line, mode: "plain" }];
         }
 
+        // === PER-CLIP RECREATE WORKFLOW (Copy Exact Prompt + Duration, Paste Replacement JSON or Upload) ===
+        (function initRecreateClipTool() {
+          if (document.getElementById("winRecreateClip")) return;
+          const modal = document.createElement("div");
+          modal.className = "win-backdrop";
+          modal.id = "winRecreateClip";
+          modal.innerHTML = `
+            <div class="win-card" style="max-width:460px;">
+              <div class="win-head">
+                <div class="win-title">♻ Recreate Single Clip <span class="win-tag" id="recClipTag">CLIP</span></div>
+                <button class="btn" id="recCloseBtn" type="button">✕</button>
+              </div>
+              <div id="recClipMeta" class="row-sub" style="margin:6px 0 8px;"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+                <button class="btn btn-accent" id="recCopyPromptBtn" type="button">📋 Copy Clip Prompt</button>
+                <button class="btn" id="recUploadMediaBtn" type="button" style="display:none;">📁 Upload Replacement</button>
+              </div>
+              <label style="font-size:11px;font-weight:700;display:block;margin-bottom:4px;">Paste Single-Clip Replacement JSON:</label>
+              <textarea id="recJsonInp" style="width:100%;min-height:110px;font-family:var(--mono);font-size:11px;border-radius:8px;padding:8px;background:#0d1016;color:#fff;border:1px solid rgba(255,255,255,.16);" placeholder='{"id":"dgfx_01", ...} or {"brollIndex":1, ...}'></textarea>
+              <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+                <button class="btn" id="recCancelBtn" type="button">Cancel</button>
+                <button class="btn btn-accent" id="recApplyBtn" type="button">Apply Replacement</button>
+              </div>
+            </div>`;
+          document.body.appendChild(modal);
+
+          let currentTarget = null;
+          let currentPrompt = "";
+
+          const closeModal = () => modal.classList.remove("open");
+          modal.querySelector("#recCloseBtn").onclick = closeModal;
+          modal.querySelector("#recCancelBtn").onclick = closeModal;
+          modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+
+          function buildClipPrompt(kind, idx) {
+            const ratio = (typeof getVideoAspectLabel === "function") ? getVideoAspectLabel() : "9:16 Vertical";
+            if (kind === "broll") {
+              const c = (state.brollCues && state.brollCues[idx]) || null;
+              if (!c) return null;
+              const st = Number(c.start || 0), en = Number(c.end || st + 2), dur = Math.max(0.1, en - st);
+              const ar = c.aspectRatio || ratio.split(" ")[0];
+              return {
+                tag: `B-ROLL #${c.brollIndex || (idx + 1)}`,
+                meta: `${st.toFixed(1)}s → ${en.toFixed(1)}s (${dur.toFixed(1)}s) · ${c.mediaType || "image"} · ${c.layout || "fullscreen"} · ${ar}`,
+                isBroll: true,
+                prompt: `Recreate ONLY this single B-Roll clip for my ${ratio} video:\n- Time: ${st.toFixed(1)}s → ${en.toFixed(1)}s (exact duration: ${dur.toFixed(1)}s)\n- Layout: ${c.layout || "fullscreen"} | Media Type: ${c.mediaType || "image"} | Aspect Ratio: ${ar}\n- Previous Concept: ${c.description || c.purpose || "Visual asset"}\n\nOutput:\n1. Ready-to-use high-end image/video prompt.\n2. ONLY this single replacement JSON object:\n{\n  "brollIndex": ${c.brollIndex || (idx + 1)}, "start": ${st.toFixed(1)}, "end": ${en.toFixed(1)}, "mediaType": "${c.mediaType || "image"}", "layout": "${c.layout || "fullscreen"}", "aspectRatio": "${ar}", "description": "...", "transition": "${c.transition || "dissolve"}", "mask": "${c.mask || "none"}", "motion": "${c.motion || "ken-burns"}"\n}`
+              };
+            }
+            if (kind === "popup") {
+              const p = (state.popupCues && state.popupCues[idx]) || null;
+              if (!p) return null;
+              const st = Number(p.start || 0), en = Number(p.end || st + 2), dur = Math.max(0.1, en - st);
+              if (p.isDynamicGfx && p.dynId && window.DynamicEngine && window.DynamicEngine.state) {
+                const g = window.DynamicEngine.state.gfxList.find((x) => x && x.id === p.dynId);
+                if (g) {
+                  return {
+                    tag: `AI GFX · ${g.id}`,
+                    meta: `${st.toFixed(1)}s → ${en.toFixed(1)}s (${dur.toFixed(1)}s) · ${g.name || g.id}`,
+                    isBroll: false,
+                    dynId: g.id,
+                    prompt: `Recreate ONLY this single high-end animated Canvas 2D graphic for my ${ratio} video:\n- Time: ${st.toFixed(1)}s → ${en.toFixed(1)}s (exact duration: ${dur.toFixed(1)}s)\n- Previous Graphic: ${g.name || p.title || p.text || g.id}\n- Rules: Modern editorial look, thin 1px–2px hairlines, rich high-contrast palette (NO faded colors, NO MS Paint clip-art), pure stateless Canvas 2D (ctx, t, dur, w, h, params), staggered In/Idle/Out motion, ctx.measureText padding.\n\nReturn ONLY this single valid JSON object (single-line escaped customCanvasJs):\n{\n  "id": "${g.id}", "name": "...", "start": ${st.toFixed(1)}, "end": ${en.toFixed(1)}, "anchorX": ${g.anchorX != null ? g.anchorX : 0.5}, "anchorY": ${g.anchorY != null ? g.anchorY : 0.5}, "params": { "label": "..." }, "customCanvasJs": "..."\n}`
+                  };
+                }
+              }
+              return {
+                tag: `TEXT #${idx + 1}`,
+                meta: `${st.toFixed(1)}s → ${en.toFixed(1)}s (${dur.toFixed(1)}s) · ${p.title || p.text || "TEXT"}`,
+                isBroll: false,
+                prompt: `Recreate ONLY this single text popup for my ${ratio} video:\n- Time: ${st.toFixed(1)}s → ${en.toFixed(1)}s (exact duration: ${dur.toFixed(1)}s)\n- Current Text: ${p.title || p.text || ""}\n\nReturn ONLY this single valid JSON object:\n{\n  "start": ${st.toFixed(1)}, "end": ${en.toFixed(1)}, "title": "...", "text": "...", "style": "${p.style || "editorial"}", "anim": "${p.anim || "pop"}", "position": "${p.position || "bottom"}", "textColor": "...", "bgColor": "...", "highlightColor": "..."\n}`
+              };
+            }
+            return null;
+          }
+
+          window.openRecreateClip = function (kind, idx) {
+            const info = buildClipPrompt(kind, idx);
+            if (!info) return;
+            currentTarget = { kind, idx, dynId: info.dynId || "" };
+            currentPrompt = info.prompt;
+            modal.querySelector("#recClipTag").textContent = info.tag;
+            modal.querySelector("#recClipMeta").textContent = info.meta;
+            modal.querySelector("#recJsonInp").value = "";
+            const upBtn = modal.querySelector("#recUploadMediaBtn");
+            upBtn.style.display = info.isBroll ? "inline-flex" : "none";
+            upBtn.onclick = () => {
+              window._replaceTargetCue = { kind: "broll", idx };
+              const fInp = document.getElementById("slotReplaceInput");
+              if (fInp) fInp.click();
+              closeModal();
+            };
+            modal.classList.add("open");
+          };
+
+          modal.querySelector("#recCopyPromptBtn").onclick = async () => {
+            const ok = (typeof copyTextReliable === "function") ? await copyTextReliable(currentPrompt) : false;
+            if (typeof showToast === "function") showToast(ok ? "Clip recreate prompt copied ✓" : "Copy failed");
+          };
+
+          modal.querySelector("#recApplyBtn").onclick = () => {
+            if (!currentTarget) return;
+            const raw = modal.querySelector("#recJsonInp").value.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+            if (!raw) { if (typeof showToast === "function") showToast("Pehle replacement JSON paste karein"); return; }
+            try {
+              const obj = JSON.parse(raw);
+              if (!obj || typeof obj !== "object") throw new Error("Object expected");
+              if (currentTarget.kind === "broll" && state.brollCues[currentTarget.idx]) {
+                state.brollCues[currentTarget.idx] = { ...state.brollCues[currentTarget.idx], ...obj };
+              } else if (currentTarget.kind === "popup" && state.popupCues[currentTarget.idx]) {
+                if (currentTarget.dynId && window.DynamicEngine && window.DynamicEngine.state) {
+                  const list = window.DynamicEngine.state.gfxList;
+                  const gi = list.findIndex((x) => x && x.id === currentTarget.dynId);
+                  if (gi >= 0) {
+                    list[gi] = {
+                      ...list[gi],
+                      ...obj,
+                      id: currentTarget.dynId,
+                      anchorX: obj.anchorX != null ? Number(obj.anchorX) : (obj.x != null ? Number(obj.x) : list[gi].anchorX),
+                      anchorY: obj.anchorY != null ? Number(obj.anchorY) : (obj.y != null ? Number(obj.y) : list[gi].anchorY),
+                    };
+                    if (window.DynamicEngine.state.compiledGfx) window.DynamicEngine.state.compiledGfx.delete(currentTarget.dynId);
+                    if (typeof window.DynamicEngine.saveDynState === "function") window.DynamicEngine.saveDynState();
+                  }
+                }
+                const normLbl = String(obj.title || obj.text || (obj.params && (obj.params.label || obj.params.title || obj.params.text)) || state.popupCues[currentTarget.idx].title || "");
+                state.popupCues[currentTarget.idx] = {
+                  ...state.popupCues[currentTarget.idx],
+                  ...(currentTarget.dynId ? { start: obj.start != null ? Number(obj.start) : state.popupCues[currentTarget.idx].start, end: obj.end != null ? Number(obj.end) : state.popupCues[currentTarget.idx].end } : obj),
+                  title: normLbl,
+                  text: normLbl,
+                };
+              }
+              if (typeof scheduleAutosave === "function") scheduleAutosave();
+              if (typeof renderTimeline === "function") renderTimeline();
+              if (typeof renderOverlayAt === "function") renderOverlayAt((document.getElementById("mainVideo") || {}).currentTime || 0);
+              if (typeof showToast === "function") showToast("Single clip replaced ✓");
+              closeModal();
+            } catch (err) {
+              if (typeof showToast === "function") showToast("Invalid JSON: " + (err && err.message ? err.message : err));
+            }
+          };
+
+          // Inject "♻ Recreate" button into #winCueEditor header whenever cue editor opens
+          const wceHead = document.querySelector("#winCueEditor .win-head");
+          if (wceHead && !document.getElementById("wceRecreateBtn")) {
+            const rBtn = document.createElement("button");
+            rBtn.type = "button";
+            rBtn.className = "btn";
+            rBtn.id = "wceRecreateBtn";
+            rBtn.style.cssText = "margin-right:6px;padding:4px 8px;font-size:11px;border-color:var(--accent-line);color:var(--accent-2);";
+            rBtn.textContent = "♻ Recreate";
+            rBtn.onclick = () => {
+              if (state.selectedCue && (state.selectedCue.kind === "broll" || state.selectedCue.kind === "popup")) {
+                window.openRecreateClip(state.selectedCue.kind, state.selectedCue.idx);
+              } else if (typeof showToast === "function") {
+                showToast("B-Roll, Text ya AI GFX clip select karein");
+              }
+            };
+            const closeX = wceHead.querySelector('[data-close-win="winCueEditor"]');
+            if (closeX) wceHead.insertBefore(rBtn, closeX);
+            else wceHead.appendChild(rBtn);
+          }
+        })();
+
+
         window._getPopupCues = function () { return Array.isArray(state.popupCues) ? state.popupCues : null; };
         function drawPopups(ctx2d, vx, vy, vw, vh, t) {
           const dynActiveNow = Boolean(window.DynamicEngine && typeof window.DynamicEngine.hasActiveGfxAt === "function" && window.DynamicEngine.hasActiveGfxAt(t));
@@ -13787,8 +13990,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               : baseScale;
             const baseX = item.x != null ? Number(item.x) : 0.5;
             const baseY = item.y != null ? Number(item.y) : 0.5;
-            const offX = ((manual && typeof manual.xPct === "number") ? (manual.xPct - 0.5) : (baseX - 0.5)) * w;
-            const offY = ((manual && typeof manual.yPct === "number") ? (manual.yPct - 0.5) : (baseY - 0.5)) * h;
+            const effX = (manual && typeof manual.xPct === "number") ? manual.xPct : baseX;
+            const effY = (manual && typeof manual.yPct === "number") ? manual.yPct : baseY;
+            const offX = (effX - baseX) * w;
+            const offY = (effY - baseY) * h;
+            const anchorX = (item.anchorX != null ? Number(item.anchorX) : baseX) * w;
+            const anchorY = (item.anchorY != null ? Number(item.anchorY) : baseY) * h;
             // Build effective params with manual text / color overrides
             const effParams = Object.assign({}, item.params || {});
             if (manual) {
@@ -13804,9 +14011,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }
             ctx.save();
             ctx.globalAlpha = opacity;
-            ctx.translate(w * 0.5 + offX, h * 0.5 + offY);
+            ctx.translate(anchorX + offX, anchorY + offY);
             ctx.scale(sc, sc);
-            ctx.translate(-w * 0.5, -h * 0.5);
+            ctx.translate(-anchorX, -anchorY);
             // Auto-clamp maxWidth on fillText / strokeText so AI text never overflows frame edges
             const _origFillText = ctx.fillText.bind(ctx);
             const _origStrokeText = ctx.strokeText.bind(ctx);
@@ -13875,8 +14082,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   behindSpeaker: Boolean(g.behindSpeaker),
                   opacity: g.opacity != null ? Number(g.opacity) : 1,
                   scale: g.scale != null ? Number(g.scale) : 1,
-                  x: g.x != null ? Number(g.x) : 0.5,
-                  y: g.y != null ? Number(g.y) : 0.5,
+                  x: g.x != null ? Number(g.x) : (g.anchorX != null ? Number(g.anchorX) : 0.5),
+                  y: g.y != null ? Number(g.y) : (g.anchorY != null ? Number(g.anchorY) : 0.5),
+                  anchorX: g.anchorX != null ? Number(g.anchorX) : (g.x != null ? Number(g.x) : 0.5),
+                  anchorY: g.anchorY != null ? Number(g.anchorY) : (g.y != null ? Number(g.y) : 0.5),
                 });
                 added++;
               }
@@ -14405,12 +14614,15 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           appendCreativeContract,
           ingestDynamicPayload,
           playDynamicSfx,
+          saveDynState,
           renderDynamicGfxOnCanvas,
           openDynamicParamsModal,
           mergeJsonParts,
         };
       })();
-    </script>
+    
+
+</script>
 
   </body>
 </html>
