@@ -2354,10 +2354,12 @@ VIDEO METADATA:
 ${partHeader}${dnaNote}${scriptBlock}
 ${sharedDesignRules}
 
-### B-ROLL & PRESENTATION RULES
-- Allowed \`layout\`: ${layoutList} | Split sizes: ${splitRule}.
-- For multi-item coin/mini-cards: use \`"mediaType": "png"\`, \`"layout": "overlay"\`, uniform **4:5** \`"aspectRatio"\`, same \`end\` timestamp, same shape lock (\`"circle"\` or \`"rounded"\`) on overlapping cards, zero inner white borders.
-- Every \`broll[]\` entry MUST include \`"description"\` (ready-to-use visual prompt), \`"aspectRatio"\`, \`"mediaType"\`, and \`"layout"\` so the Material Box displays them!
+### IMAGE-ONLY B-ROLL & ADVANCED PRESENTATION RULES
+- **IMAGE B-ROLL ONLY (NO VIDEO B-ROLL!):** NEVER emit \`"mediaType": "video"\`! Use ONLY \`"mediaType": "image"\` or \`"mediaType": "png"\`. Any heavy illustration/scene that pure Canvas 2D code cannot draw cleanly MUST be emitted as a **detailed image prompt** in \`broll[]\` & Step 3 — the app animates the uploaded image automatically (Ken Burns, spring pop, float, slide, zoom, spotlight)!
+- **USE ADVANCED VARIETY (NOT JUST SPLIT + CARD):** Actively mix **\`fullscreen\` image B-Roll + A-Roll PiP** (speaker in corner circle/rounded frame), **\`pip\`**, **\`split-top/bottom/left/right\`**, **\`card-square\`**, and **multi-item PNG card grids** (2–4 staggered items, \`"mediaType": "png"\`, \`"layout": "overlay"\`, uniform **4:5** \`"aspectRatio"\`, same \`end\` timestamp, same shape lock \`"circle"\` or \`"rounded"\`, zero inner white borders)! Invent fresh presentation transitions & layouts per beat.
+- **Talking-Head Lip-Sync Safety:** Keep \`arollClips[].speed = 1.0\` on spoken dialogue (NO speed ramps on speech — prevents audio/lip-sync drift!).
+- **Readable Text & Zero Placeholders:** NEVER render \`dynamicGfx.name\` as visible text (always use real spoken Hindi/Hinglish/English copy). Use clean sans-serif (\`Inter\`, \`Poppins\`, \`Montserrat\`) for ALL pills/body/stepper labels; reserve script/italic strictly for 1 hero accent word. NEVER invent fake handles like \`@YourChannel\` unless provided by the user. End any \`dynamicGfx\` cleanly BEFORE a split-screen starts (zero tail overlap!).
+- Every \`broll[]\` entry MUST include \`"description"\` (detailed ready-to-use image prompt), \`"aspectRatio"\`, \`"mediaType"\`, and \`"layout"\`!
 - Always include at least 1 \`musicTracks[]\` entry with \`name\`, \`start\`, \`end\`, \`clipStart\`, \`clipEnd\`, \`volume\`, \`source\` so the Material Box shows the Background Music upload slot!
 
 ### COMPACT EXACT JSON SCHEMA
@@ -5681,7 +5683,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             });
           }
 
-          const popupLanes = packTrackLanes(state.popupCues.map((item, idx) => ({ item, idx })));
+          const visiblePopupEntries = state.popupCues.map((item, idx) => ({ item, idx })).filter(({ item }) => {
+            if (item && item.isDynamicGfx) return true;
+            if (window.DynamicEngine && typeof window.DynamicEngine.isRangeCoveredByGfx === "function") {
+              return !window.DynamicEngine.isRangeCoveredByGfx(Number(item.start || 0), Number(item.end != null ? item.end : Number(item.start || 0) + 1));
+            }
+            return true;
+          });
+          const popupLanes = packTrackLanes(visiblePopupEntries);
           if (!popupLanes.length) {
             createTrackRow("T1", [], "popup", (p) => p.title || p.text || "TEXT", false);
           } else {
@@ -13267,13 +13276,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
-                const activeDynGfx = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
-                  ? window.DynamicEngine.state.gfxList.filter((g) => {
-                      const gs = Number(g.start || 0);
-                      const ge = Number(g.end != null ? g.end : gs + 3);
-                      return midSrcT >= gs && midSrcT <= ge;
-                    })
-                  : [];
+                const activeDynGfx = (window.DynamicEngine && typeof window.DynamicEngine.hasActiveGfxAt === "function" && window.DynamicEngine.hasActiveGfxAt(midSrcT)) ? [true] : [];
                 if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeDynGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
                 exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
@@ -14001,13 +14004,27 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (manual) {
               const mText = String(manual.title || manual.text || "").trim();
               if (mText) {
-                if ("label" in effParams || (!("text" in effParams) && !("title" in effParams))) effParams.label = mText;
+                if ("label" in effParams || (!("text" in effParams) && !("title" in effParams) && !("headline" in effParams))) effParams.label = mText;
                 if ("text" in effParams) effParams.text = mText;
                 if ("title" in effParams) effParams.title = mText;
+                if ("headline" in effParams) effParams.headline = mText;
               }
-              if (manual.highlightColor) effParams.accent = manual.highlightColor;
-              if (manual.textColor) effParams.textColor = manual.textColor;
-              if (manual.bgColor) effParams.bgColor = manual.bgColor;
+              if (manual.highlightColor) {
+                effParams.accent = manual.highlightColor;
+                if ("color" in effParams) effParams.color = manual.highlightColor;
+                if ("primary" in effParams) effParams.primary = manual.highlightColor;
+              }
+              if (manual.textColor) {
+                effParams.textColor = manual.textColor;
+                if ("ink" in effParams) effParams.ink = manual.textColor;
+                if ("fg" in effParams) effParams.fg = manual.textColor;
+              }
+              if (manual.bgColor) {
+                effParams.bgColor = manual.bgColor;
+                if ("bg" in effParams) effParams.bg = manual.bgColor;
+                if ("surface" in effParams) effParams.surface = manual.bgColor;
+                if ("cardColor" in effParams) effParams.cardColor = manual.bgColor;
+              }
             }
             ctx.save();
             ctx.globalAlpha = opacity;
@@ -14608,6 +14625,28 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const st = m && m.start != null ? Number(m.start) : Number(g.start || 0);
               const en = m && m.end != null ? Number(m.end) : Number(g.end != null ? g.end : st + 3);
               if (tSec >= st && tSec <= en) return true;
+            }
+            return false;
+          },
+          isRangeCoveredByGfx: function (st, en) {
+            if (!dyn.gfxList.length) return false;
+            const cues = (typeof window._getPopupCues === "function") ? window._getPopupCues() : null;
+            const cueMap = {};
+            let hasAnyDynCue = false;
+            if (Array.isArray(cues)) {
+              for (let k = 0; k < cues.length; k++) {
+                const c = cues[k];
+                if (c && c.isDynamicGfx && c.dynId) { cueMap[c.dynId] = c; hasAnyDynCue = true; }
+              }
+            }
+            for (let i = 0; i < dyn.gfxList.length; i++) {
+              const g = dyn.gfxList[i];
+              if (!g) continue;
+              const m = cueMap[g.id] || null;
+              if (hasAnyDynCue && !m) continue;
+              const gs = m && m.start != null ? Number(m.start) : Number(g.start || 0);
+              const ge = m && m.end != null ? Number(m.end) : Number(g.end != null ? g.end : gs + 3);
+              if (st >= gs - 0.12 && en <= ge + 0.12) return true;
             }
             return false;
           },
