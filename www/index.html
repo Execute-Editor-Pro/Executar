@@ -171,14 +171,15 @@
 
       .tl-body-grid{display:flex;align-items:stretch;background:#060608;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
       .tl-rail{
-        width:44px;flex-shrink:0;background:#070709;border-right:1px solid rgba(255,255,255,.06);
-        display:flex;flex-direction:column;gap:4px;padding-top:23px;padding-bottom:3px;z-index:18;
+        width:52px;flex-shrink:0;background:#070709;border-right:1px solid rgba(255,255,255,.06);
+        display:flex;flex-direction:column;gap:4px;padding-top:23px;padding-bottom:3px;z-index:18;box-sizing:border-box;
       }
       .tl-rail-row{
-        height:33px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-        font-size:8px;font-weight:700;letter-spacing:.04em;color:var(--txt-3);
+        height:33px;flex-shrink:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+        font-size:7.5px;font-weight:700;letter-spacing:.03em;color:var(--txt-3);white-space:nowrap;overflow:hidden;line-height:1.1;
       }
-      .tl-rail-row.audio-trk{height:22px;flex-direction:row;gap:3px}
+      .tl-rail-row > span{max-width:48px;overflow:hidden;text-overflow:clip;white-space:nowrap;text-align:center}
+      .tl-rail-row.audio-trk{height:22px;flex-shrink:0;box-sizing:border-box;flex-direction:row;gap:3px}
       .tl-rail-ctrls{display:flex;gap:2px}
       .tl-viewport{
         position:relative;flex:1;min-width:0;background:#050507;overflow:hidden;
@@ -216,10 +217,10 @@
       #tlDynamicTracks{display:flex;flex-direction:column;gap:4px;padding:3px 0}
 
       .tl-track{
-        position:relative;height:33px;border-radius:6px;
+        position:relative;height:33px;flex-shrink:0;box-sizing:border-box;border-radius:6px;
         background:#121216;border:1px solid rgba(255,255,255,.06);overflow:hidden;
       }
-      .tl-track.audio-trk{height:22px;background:#0d0d10}
+      .tl-track.audio-trk{height:22px;flex-shrink:0;box-sizing:border-box;background:#0d0d10}
       .tl-track-badge{
         position:sticky;left:4px;top:50%;transform:translateY(-50%);
         z-index:12;display:inline-flex;align-items:center;gap:2px;font-size:8px;font-weight:800;letter-spacing:.05em;
@@ -2299,8 +2300,9 @@
 6. **Smart Hybrid Visuals (Real Objects → Step 3 B-Roll):** Whenever a scene needs a realistic photo/object/scene/texture (trophy, knight, food bowls, sleeping pillow, newspaper texture), do NOT draw it crudely in Canvas code — put it in **Step 3 B-Roll** with exact \`aspectRatio\` and \`description\` so the user uploads it and the app animates it cleanly!
 7. **Zero JSON Length Compromise:** NEVER simplify or shorten graphics to save lines — split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
 8. **TIP Pill Duration, Camera Zoom, SFX, Typography & BGM Rules:**
-   - **Minimum Pill Duration (TIP 1..10+):** For ANY count of tips (\`TIP 1\` through \`TIP 10+\`), EVERY pill MUST stay on screen for **>= 2.4s** with snappy transitions (**<= 0.18s** in / **<= 0.18s** out) so it finishes revealing and stays clearly readable before exiting!
-   - **Strict Layer Order (\`zIndex\` + \`layer\`):** EVERY \`dynamicGfx[]\` item MUST set \`"zIndex"\` and \`"layer"\`: **\`0\` / \`"bg"\`** (backgrounds/cutaways/grids), **\`1\` / \`"anim"\`** (shapes/charts/icons/lines), **\`2\` / \`"text"\`** (headlines/TIP pills/CTAs/handles). Use globally unique IDs across all parts (\`p1_bg_01\`, \`p1_anim_01\`, \`p1_text_01\`).
+   - **Multi-Layer Frame Choreography (\`sceneId\` + \`zIndex\` + Independent Timing):** When one visual frame uses 3, 4, or N simultaneous elements (background + shapes/animations + text/pills), keep EVERY element as its **own separate \`dynamicGfx[]\` object** (never merged into 1 block, so each can be selected/recolored on its own timeline track!). Tag all sibling layers of the same visual frame with the **exact same \`"sceneId"\`** (e.g. \`"hook_01"\`, \`"tip_01"\`, \`"stepper_01"\`) and explicit \`"zIndex"\` + \`"layer"\`: **\`0\` / \`"bg"\`** (background/cutaway/grid) → **\`1\` / \`"anim"\`** (shapes/lines/charts/icons) → **\`2\` / \`"text"\`** (headlines/TIP pills/CTAs/handles). Use globally unique IDs across all parts (\`p1_bg_01\`, \`p1_anim_01\`, \`p1_text_01\`).
+   - **Choreographed \`start\` & \`end\` Per Layer (NO Premature Disappearing!):** Sibling layers in the same \`sceneId\` MAY have **different \`start\` AND different \`end\` times** to match animation choreography (e.g., background enters first and stays for the full visual beat it supports; animations enter next and hold as needed; foreground text/pills enter sequentially and exit gracefully). **NEVER** accidentally make a supporting background/accent layer a tiny 0.4s–0.8s blip while the scene text is still talking!
+   - **Step / TIP Pill Readability Floor (TIP 1..10+):** Individual step pills (\`TIP 1\` through \`TIP 10+\`) can vary in duration to match the spoken line, **never too short to read** — keep EVERY pill on screen **>= 2.0s–2.4s** with snappy transitions (**<= 0.18s** in / **<= 0.18s** out) so it finishes revealing cleanly before exiting!
    - **Fresh Typography Presentation:** Rotate creative styles per beat (3-font contrast stack, word-by-word highlight bounce, split-color reveal, tracked kicker + bold display headline, masked slide-up, underline sweep, quote frame, hollow ghost echo — never repeat back-to-back).
    - **PNG Card Backgrounds:** Always give every PNG card a clean, subject-matched **solid/soft-gradient background** (never hollow empty transparent edges!).
    - **Exact \`cameraZoom.effect\` Names:** \`"push-in"\` | \`"punch-in"\` | \`"punch-out"\` | \`"pull-out"\` | \`"zoom-in"\` | \`"zoom-out"\` | \`"ken-burns"\` (\`intensity: 1.08–1.22\`).
@@ -2334,7 +2336,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
-- \`dynamicGfx[]\`: \`{ id, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`zIndex\`: 0=bg, 1=anim, 2=text; unique \`id\`; single-line escaped JS!)
+- \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
 #### STEP 1: Editing DNA & Beat Cut Sheet (Plain Text — NO Code Block)
@@ -2378,7 +2380,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`musicTracks[]\`: \`{ name, source, start, end, clipStart, clipEnd, volume }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
-- \`dynamicGfx[]\`: \`{ id, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`zIndex\`: 0=bg, 1=anim, 2=text; unique \`id\`; single-line escaped JS!)
+- \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
 #### STEP 1: Editing DNA & Cut Sheet (Plain Readable Text — NO Code Block)
@@ -5364,7 +5366,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           state.textTracks = maxTTrack;
 
           const tlRail = $("tlRail");
-          if (tlRail) tlRail.replaceChildren();
+          if (tlRail) {
+            tlRail.replaceChildren();
+            const rulerEl = $("tlRuler");
+            const rulerH = rulerEl ? rulerEl.getBoundingClientRect().height : 20;
+            if (rulerH > 0) tlRail.style.paddingTop = `${Math.round(rulerH + 6)}px`;
+          }
           tlDynamicTracks.replaceChildren();
 
           const createTrackRow = (badgeText, items, kind, getLabel, isPoint) => {
@@ -14172,6 +14179,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   params: (g.params && typeof g.params === "object") ? { ...g.params } : {},
                   paramsSchema: Array.isArray(g.paramsSchema) ? g.paramsSchema : [],
                   behindSpeaker: Boolean(g.behindSpeaker),
+                  sceneId: String(g.sceneId || g.groupId || "").trim(),
                   zIndex: gZ,
                   layer: gLayer || (gZ === 0 ? "bg" : gZ === 2 ? "text" : "anim"),
                   track: g.track != null ? Number(g.track) : gZ,
@@ -14639,6 +14647,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       highlightColor: (dg.params && dg.params.accent) ? String(dg.params.accent) : "",
                       bgColor: (dg.params && dg.params.bgColor) ? String(dg.params.bgColor) : "",
                       opacity: dg.opacity != null ? Number(dg.opacity) : 1,
+                      sceneId: String(dg.sceneId || dg.groupId || "").trim(),
                       zIndex: dg.zIndex != null && Number.isFinite(Number(dg.zIndex)) ? Number(dg.zIndex) : ((dg.layer === "bg" || dg.behindSpeaker) ? 0 : (dg.layer === "text" ? 2 : 1)),
                       layer: dg.layer || dg.role || ((dg.behindSpeaker || dg.zIndex === 0) ? "bg" : (dg.zIndex === 2 ? "text" : "anim")),
                       track: dg.track != null ? Number(dg.track) : undefined,
