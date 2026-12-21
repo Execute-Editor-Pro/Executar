@@ -2298,7 +2298,14 @@
 5. **High-End Reference Techniques (Pure Canvas 2D):** Rotate creatively across: **3-font editorial contrast** (ultra-bold condensed caps + light tracked caps + italic serif accents), **ghost hollow 1px stacked echo text**, **split-fill letters / vertical glitch slice**, **3x3 staggered motion tile grids**, **expanding 1px concentric arcs**, **01→02→03 dotted process steppers**, **slate/teal animated bar/line charts with curved labels**, **pop-art sunburst + halftone dot punch cuts**, and **minimal @Handle Subscribe → Subscribed ✓ cursor-click morph**.
 6. **Smart Hybrid Visuals (Real Objects → Step 3 B-Roll):** Whenever a scene needs a realistic photo/object/scene/texture (trophy, knight, food bowls, sleeping pillow, newspaper texture), do NOT draw it crudely in Canvas code — put it in **Step 3 B-Roll** with exact \`aspectRatio\` and \`description\` so the user uploads it and the app animates it cleanly!
 7. **Zero JSON Length Compromise:** NEVER simplify or shorten graphics to save lines — split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
-8. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` with staggered In (0–0.45s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.25s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
+8. **TIP Pill Duration, Camera Zoom, SFX, Typography & BGM Rules:**
+   - **Minimum Pill Duration:** Every \`TIP 01\` / section pill MUST stay on screen for **>= 2.2s** (snappy 0.20s in / 0.18s out) so it is clearly readable before fading out!
+   - **Fresh Typography Presentation:** Rotate creative styles per beat (3-font contrast stack, word-by-word highlight bounce, split-color reveal, tracked kicker + bold display headline, masked slide-up, underline sweep, quote frame, hollow ghost echo — never repeat back-to-back).
+   - **PNG Card Backgrounds:** Always give every PNG card a clean, subject-matched **solid/soft-gradient background** (never hollow empty transparent edges!).
+   - **Exact \`cameraZoom.effect\` Names:** \`"push-in"\` | \`"punch-in"\` | \`"punch-out"\` | \`"pull-out"\` | \`"zoom-in"\` | \`"zoom-out"\` | \`"ken-burns"\` (\`intensity: 1.08–1.22\`).
+   - **Exact Built-In \`sfx[].type\` Names:** \`"pop"\`, \`"whoosh"\`, \`"whoosh-fast"\`, \`"swoosh-up"\`, \`"cinematic-whoosh"\`, \`"ding-bright"\`, \`"sparkle"\`, \`"subdrop"\`, \`"bass-drop"\`, \`"riser-short"\`, \`"shutter"\`, \`"click"\`, \`"tick"\`, \`"boom-deep"\` (or provide \`customSfxJs\`).
+   - **Dynamic Multi-BGM Mood Mix:** Assign distinct \`musicTracks[]\` mood segments (with per-track \`fadeIn\`, \`fadeOut\`, \`crossfadeSec\`, \`volume\`) matching video energy shifts (Hook / Tips / Caution / Outro).
+9. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` with staggered In (0–0.45s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.25s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
 9. **NO Double Text + Graphic Overlap:** Never emit a \`popups[]\` entry during an active \`dynamicGfx[]\` window! Match every B-Roll strictly to what is being spoken at that exact second.
 10. **Color Grade:** ${gradeRule}
 11. **Safe Area:** ${safeBands}`;
@@ -5684,9 +5691,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }
 
           const visiblePopupEntries = state.popupCues.map((item, idx) => ({ item, idx })).filter(({ item }) => {
-            if (item && item.isDynamicGfx) return true;
-            if (window.DynamicEngine && typeof window.DynamicEngine.isRangeCoveredByGfx === "function") {
-              return !window.DynamicEngine.isRangeCoveredByGfx(Number(item.start || 0), Number(item.end != null ? item.end : Number(item.start || 0) + 1));
+            if (!item || item.isDynamicGfx) return true;
+            if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
+              const xLbl = String(item.title || item.text || "").trim().toLowerCase();
+              const xs = Number(item.start || 0), xe = Number(item.end != null ? item.end : xs + 1);
+              const dup = window.DynamicEngine.state.gfxList.some((g) => {
+                if (!g) return false;
+                const gs = Number(g.start || 0), ge = Number(g.end != null ? g.end : gs + 3);
+                const gLbl = String((g.params && (g.params.label || g.params.title || g.params.text)) || g.name || "").trim().toLowerCase();
+                return xs >= gs - 0.15 && xe <= ge + 0.15 && gLbl && xLbl && gLbl === xLbl;
+              });
+              if (dup) return false;
             }
             return true;
           });
@@ -9131,7 +9146,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           const p = Math.max(0, Math.min(1, (t - c.start) / dur));
           const smoothP = p * p * (3 - 2 * p);
           const maxSc = Math.max(1.0, Math.min(1.35, Number(c.intensity) || 1.12));
-          const eff = c.effect || "push-in";
+          const rawEff = String(c.effect || "push-in").toLowerCase();
+          const eff = rawEff === "zoom-in" ? "push-in" : rawEff === "zoom-out" || rawEff === "push-out" ? "punch-out" : rawEff === "ken-burns" ? "push-in" : rawEff;
           if (eff === "static") return 1;
           let sc = 1;
           if (eff === "punch-in") {
@@ -9210,6 +9226,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if ((!mask || mask === "none" || mask === "fullscreen") && (customRad == null || customRad <= 0.5)) return;
           buildMaskPath(ctx2d, mask, x, y, w, h, customRad);
           ctx2d.clip();
+          if (cropObj && (cropObj.mediaType === "png" || cropObj.layout === "card-square" || cropObj.layout === "overlay") && cropObj.cardBg !== false) {
+            ctx2d.save();
+            ctx2d.fillStyle = cropObj.bgColor || "#FAF7F2";
+            ctx2d.fillRect(x, y, w, h);
+            ctx2d.restore();
+          }
         }
         function getSharedFxCanvas(w, h) {
           if (!window._sharedFxCanvas) window._sharedFxCanvas = document.createElement("canvas");
@@ -10208,7 +10230,17 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             if (t < x.start || t > x.end) return false;
             if (!String(x.title || x.text || "").trim().length) return false;
             if (x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId)) return false;
-            if (dynActiveNow && !x.isDynamicGfx) return false;
+            if (dynActiveNow && !x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state) {
+              const xLbl = String(x.title || x.text || "").trim().toLowerCase();
+              const isDup = window.DynamicEngine.state.gfxList.some((g) => {
+                if (!g) return false;
+                const gs = Number(g.start || 0), ge = Number(g.end != null ? g.end : gs + 3);
+                if (t < gs || t > ge) return false;
+                const gLbl = String((g.params && (g.params.label || g.params.title || g.params.text)) || g.name || "").trim().toLowerCase();
+                return gLbl && xLbl && (gLbl === xLbl || gLbl.includes(xLbl) || xLbl.includes(gLbl));
+              });
+              if (isDup) return false;
+            }
             return true;
           }).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
@@ -12841,8 +12873,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                     : Math.max(0, kfVol * dynNorm);
                   mGain.gain.setTargetAtTime(tgt, tAt, isDucked ? 0.06 : 0.14);
                 }
-                const fadeInLen = hasPrevSeam ? xfadeOut : (Number(state.musicFadeIn) || 0);
-                const fadeOutLen = hasNextSeam ? xfadeOut : (Number(state.musicFadeOut) || 0);
+                const mcXfade = Number(mc.crossfadeSec);
+                const effXfade = Number.isFinite(mcXfade) && mcXfade > 0 ? mcXfade : xfadeOut;
+                const fadeInLen = hasPrevSeam ? effXfade : (mc.fadeIn != null && Number.isFinite(Number(mc.fadeIn)) ? Number(mc.fadeIn) : (Number(state.musicFadeIn) || 0));
+                const fadeOutLen = hasNextSeam ? effXfade : (mc.fadeOut != null && Number.isFinite(Number(mc.fadeOut)) ? Number(mc.fadeOut) : (Number(state.musicFadeOut) || 0));
                 mFadeGain.gain.setValueAtTime(fadeInLen > 0 ? 0.001 : 1.0, mcOutStart);
                 if (fadeInLen > 0) mFadeGain.gain.linearRampToValueAtTime(1.0, Math.min(mcOutEnd, mcOutStart + fadeInLen));
                 if (fadeOutLen > 0 && mcOutDur > fadeOutLen) {
@@ -14086,7 +14120,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             gArr.forEach((g, idx) => {
               if (!g || typeof g !== "object") return;
               if (g.customCanvasJs || g.renderJs || g.svgCode || g.dynamicSvg) {
-                const id = g.id || ("dgfx_" + idx + "_" + Math.random().toString(36).slice(2, 6));
+                const id = String(g.id || ("dgfx_" + (idx + 1))).trim();
                 dyn.gfxList.push({
                   id,
                   name: g.name || g.label || id,
