@@ -3426,7 +3426,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           state.popupCues.forEach(clampSpan);
           ["top", "bottom"].forEach((posKey) => {
             const grp = state.popupCues
-              .filter((p) => (p.position || "bottom") === posKey)
+              .filter((p) => !p.isDynamicGfx && (p.position || "bottom") === posKey)
               .sort((a, b) => a.start - b.start);
             for (let i = 0; i < grp.length - 1; i++) {
               if (grp[i].end > grp[i + 1].start - 0.05) {
