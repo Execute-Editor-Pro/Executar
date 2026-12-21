@@ -2299,7 +2299,8 @@
 6. **Smart Hybrid Visuals (Real Objects → Step 3 B-Roll):** Whenever a scene needs a realistic photo/object/scene/texture (trophy, knight, food bowls, sleeping pillow, newspaper texture), do NOT draw it crudely in Canvas code — put it in **Step 3 B-Roll** with exact \`aspectRatio\` and \`description\` so the user uploads it and the app animates it cleanly!
 7. **Zero JSON Length Compromise:** NEVER simplify or shorten graphics to save lines — split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
 8. **TIP Pill Duration, Camera Zoom, SFX, Typography & BGM Rules:**
-   - **Minimum Pill Duration:** Every \`TIP 01\` / section pill MUST stay on screen for **>= 2.2s** (snappy 0.20s in / 0.18s out) so it is clearly readable before fading out!
+   - **Minimum Pill Duration (TIP 1..10+):** For ANY count of tips (\`TIP 1\` through \`TIP 10+\`), EVERY pill MUST stay on screen for **>= 2.4s** with snappy transitions (**<= 0.18s** in / **<= 0.18s** out) so it finishes revealing and stays clearly readable before exiting!
+   - **Strict Layer Order (\`zIndex\` + \`layer\`):** EVERY \`dynamicGfx[]\` item MUST set \`"zIndex"\` and \`"layer"\`: **\`0\` / \`"bg"\`** (backgrounds/cutaways/grids), **\`1\` / \`"anim"\`** (shapes/charts/icons/lines), **\`2\` / \`"text"\`** (headlines/TIP pills/CTAs/handles). Use globally unique IDs across all parts (\`p1_bg_01\`, \`p1_anim_01\`, \`p1_text_01\`).
    - **Fresh Typography Presentation:** Rotate creative styles per beat (3-font contrast stack, word-by-word highlight bounce, split-color reveal, tracked kicker + bold display headline, masked slide-up, underline sweep, quote frame, hollow ghost echo — never repeat back-to-back).
    - **PNG Card Backgrounds:** Always give every PNG card a clean, subject-matched **solid/soft-gradient background** (never hollow empty transparent edges!).
    - **Exact \`cameraZoom.effect\` Names:** \`"push-in"\` | \`"punch-in"\` | \`"punch-out"\` | \`"pull-out"\` | \`"zoom-in"\` | \`"zoom-out"\` | \`"ken-burns"\` (\`intensity: 1.08–1.22\`).
@@ -2333,7 +2334,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
-- \`dynamicGfx[]\`: \`{ id, name, start, end, behindSpeaker, params, paramsSchema, customCanvasJs }\` (single-line escaped JS!)
+- \`dynamicGfx[]\`: \`{ id, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`zIndex\`: 0=bg, 1=anim, 2=text; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
 #### STEP 1: Editing DNA & Beat Cut Sheet (Plain Text — NO Code Block)
@@ -2377,7 +2378,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`musicTracks[]\`: \`{ name, source, start, end, clipStart, clipEnd, volume }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
-- \`dynamicGfx[]\`: \`{ id, name, start, end, behindSpeaker, params, paramsSchema, customCanvasJs }\` (unique \`id\`, single-line escaped JS!)
+- \`dynamicGfx[]\`: \`{ id, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`zIndex\`: 0=bg, 1=anim, 2=text; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
 #### STEP 1: Editing DNA & Cut Sheet (Plain Readable Text — NO Code Block)
@@ -5667,14 +5668,21 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
           const packTrackLanes = (entries) => {
             const lanes = [];
-            const sorted = entries.slice().sort((a, b) => Number(a.item.start || 0) - Number(b.item.start || 0));
+            const sorted = entries.slice().sort((a, b) => {
+              const za = Number(a.item.zIndex != null ? a.item.zIndex : (a.item.layer === "bg" ? 0 : a.item.layer === "text" ? 2 : 1));
+              const zb = Number(b.item.zIndex != null ? b.item.zIndex : (b.item.layer === "bg" ? 0 : b.item.layer === "text" ? 2 : 1));
+              if (za !== zb) return za - zb;
+              return Number(a.item.start || 0) - Number(b.item.start || 0);
+            });
             sorted.forEach((entry) => {
               const st = Number(entry.item.start || 0);
               const en = Math.max(st + 0.05, Number(entry.item.end != null ? entry.item.end : st + 1));
               let placed = false;
               for (const ln of lanes) {
-                const lastEnd = Math.max(Number(ln[ln.length - 1].item.start || 0) + 0.05, Number(ln[ln.length - 1].item.end != null ? ln[ln.length - 1].item.end : Number(ln[ln.length - 1].item.start || 0) + 1));
-                if (st >= lastEnd - 0.02) { ln.push(entry); placed = true; break; }
+                const lastItem = ln[ln.length - 1].item;
+                const lastSt = Number(lastItem.start || 0);
+                const lastEnd = Math.max(lastSt + 0.05, Number(lastItem.end != null ? lastItem.end : lastSt + 1));
+                if (st >= lastEnd + 0.01) { ln.push(entry); placed = true; break; }
               }
               if (!placed) lanes.push([entry]);
             });
@@ -5710,7 +5718,10 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             createTrackRow("T1", [], "popup", (p) => p.title || p.text || "TEXT", false);
           } else {
             popupLanes.forEach((ln, tx) => {
-              createTrackRow(`T${tx + 1}`, ln, "popup", (p) => p.title || p.text || "TEXT", false);
+              const roleTag = ln.every((e) => e.item.layer === "bg" || e.item.zIndex === 0) ? "BG"
+                : ln.every((e) => e.item.layer === "anim" || e.item.zIndex === 1) ? "ANIM"
+                : ln.every((e) => e.item.layer === "text" || e.item.zIndex === 2) ? "TXT" : "";
+              createTrackRow(roleTag ? `T${tx + 1} ${roleTag}` : `T${tx + 1}`, ln, "popup", (p) => p.title || p.text || "TEXT", false);
             });
           }
 
@@ -14004,18 +14015,38 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           try { ctx.imageSmoothingQuality = "high"; } catch (e) {}
           ctx.lineCap = "round";
           ctx.lineJoin = "round";
+          const inferDynZ = (it, man) => {
+            if (man && man.zIndex != null && Number.isFinite(Number(man.zIndex))) return Number(man.zIndex);
+            if (it && it.zIndex != null && Number.isFinite(Number(it.zIndex))) return Number(it.zIndex);
+            const ly = String((man && man.layer) || (it && it.layer) || "").toLowerCase();
+            if (ly === "bg" || ly === "background" || ly === "backdrop") return 0;
+            if (ly === "anim" || ly === "mid" || ly === "shape" || ly === "chart" || ly === "icon" || ly === "fx") return 1;
+            if (ly === "text" || ly === "fg" || ly === "foreground" || ly === "headline" || ly === "pill" || ly === "tip" || ly === "badge" || ly === "ui") return 2;
+            const sig = String((it && (it.id + " " + (it.name || ""))) || "").toLowerCase();
+            if (/(^|[_\-\s])(bg|background|backdrop|cutaway|panel_bg|card_bg|sunburst|halftone|grid_bg|canvas_bg)([_\-\s]|$)/.test(sig)) return 0;
+            if (/(^|[_\-\s])(text|txt|title|headline|subhead|tip|pill|badge|label|caption|cta|handle|subscribe|stat|number|counter|word|quote)([_\-\s]|$)/.test(sig)) return 2;
+            if (it && it.behindSpeaker) return 0;
+            return 1;
+          };
+          const activeBatch = [];
           for (let i = 0; i < dyn.gfxList.length; i++) {
             const item = dyn.gfxList[i];
             if (!item) continue;
             const isBehind = Boolean(item.behindSpeaker);
             if (behindOnly === true && !isBehind) continue;
             if (behindOnly === false && isBehind) continue;
-            // Sync manual edits / deletions from existing T1 popupCue inspector so manual overrides AI in preview AND export
+            // Sync manual edits / deletions from existing T1+ popupCue inspector so manual overrides AI in preview AND export
             const manual = cueMap[item.id] || null;
             if (hasAnyDynCue && !manual) continue; // User deleted this AI graphic from timeline
             const st = manual && manual.start != null ? Number(manual.start) : Number(item.start || 0);
             const en = manual && manual.end != null ? Number(manual.end) : Number(item.end != null ? item.end : st + 3);
             if (tSec < st || tSec > en) continue;
+            activeBatch.push({ item, manual, st, en, z: inferDynZ(item, manual), ord: i });
+          }
+          // Guarantee layered order: background (0) -> animation/shapes (1) -> text/pills/UI (2)
+          activeBatch.sort((a, b) => (a.z !== b.z) ? (a.z - b.z) : (a.ord - b.ord));
+          for (let bi = 0; bi < activeBatch.length; bi++) {
+            const { item, manual, st, en } = activeBatch[bi];
             const localT = tSec - st;
             const dur = Math.max(0.05, en - st);
             const opacity = (manual && manual.opacity != null)
@@ -14117,10 +14148,20 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             : Array.isArray(data.graphics) ? data.graphics
             : [];
           if (gArr.length) {
+            const usedDynIds = new Set(dyn.gfxList.map((x) => x && x.id).filter(Boolean));
             gArr.forEach((g, idx) => {
               if (!g || typeof g !== "object") return;
               if (g.customCanvasJs || g.renderJs || g.svgCode || g.dynamicSvg) {
-                const id = String(g.id || ("dgfx_" + (idx + 1))).trim();
+                const baseId = String(g.id || ("dgfx_" + (idx + 1))).trim();
+                let id = baseId;
+                let suffix = 2;
+                while (usedDynIds.has(id)) { id = `${baseId}_${suffix++}`; }
+                usedDynIds.add(id);
+                g.id = id;
+                const gLayer = g.layer || g.role || "";
+                const gZ = g.zIndex != null && Number.isFinite(Number(g.zIndex))
+                  ? Number(g.zIndex)
+                  : (gLayer === "bg" || gLayer === "background" ? 0 : gLayer === "text" || gLayer === "fg" ? 2 : (g.behindSpeaker ? 0 : 1));
                 dyn.gfxList.push({
                   id,
                   name: g.name || g.label || id,
@@ -14131,6 +14172,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   params: (g.params && typeof g.params === "object") ? { ...g.params } : {},
                   paramsSchema: Array.isArray(g.paramsSchema) ? g.paramsSchema : [],
                   behindSpeaker: Boolean(g.behindSpeaker),
+                  zIndex: gZ,
+                  layer: gLayer || (gZ === 0 ? "bg" : gZ === 2 ? "text" : "anim"),
+                  track: g.track != null ? Number(g.track) : gZ,
                   opacity: g.opacity != null ? Number(g.opacity) : 1,
                   scale: g.scale != null ? Number(g.scale) : 1,
                   x: g.x != null ? Number(g.x) : (g.anchorX != null ? Number(g.anchorX) : 0.5),
@@ -14595,6 +14639,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                       highlightColor: (dg.params && dg.params.accent) ? String(dg.params.accent) : "",
                       bgColor: (dg.params && dg.params.bgColor) ? String(dg.params.bgColor) : "",
                       opacity: dg.opacity != null ? Number(dg.opacity) : 1,
+                      zIndex: dg.zIndex != null && Number.isFinite(Number(dg.zIndex)) ? Number(dg.zIndex) : ((dg.layer === "bg" || dg.behindSpeaker) ? 0 : (dg.layer === "text" ? 2 : 1)),
+                      layer: dg.layer || dg.role || ((dg.behindSpeaker || dg.zIndex === 0) ? "bg" : (dg.zIndex === 2 ? "text" : "anim")),
+                      track: dg.track != null ? Number(dg.track) : undefined,
                     });
                   }
                 });
