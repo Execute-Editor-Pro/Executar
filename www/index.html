@@ -2302,17 +2302,18 @@
 8. **TIP Pill Duration, Camera Zoom, SFX, Typography & BGM Rules:**
    - **Multi-Layer Frame Choreography (\`sceneId\` + \`zIndex\` + Independent Timing):** When one visual frame uses 3, 4, or N simultaneous elements (background + shapes/animations + text/pills), keep EVERY element as its **own separate \`dynamicGfx[]\` object** (never merged into 1 block, so each can be selected/recolored on its own timeline track!). Tag all sibling layers of the same visual frame with the **exact same \`"sceneId"\`** (e.g. \`"hook_01"\`, \`"tip_01"\`, \`"stepper_01"\`) and explicit \`"zIndex"\` + \`"layer"\`: **\`0\` / \`"bg"\`** (background/cutaway/grid) → **\`1\` / \`"anim"\`** (shapes/lines/charts/icons) → **\`2\` / \`"text"\`** (headlines/TIP pills/CTAs/handles). Use globally unique IDs across all parts (\`p1_bg_01\`, \`p1_anim_01\`, \`p1_text_01\`).
    - **Choreographed \`start\` & \`end\` Per Layer (NO Premature Disappearing!):** Sibling layers in the same \`sceneId\` MAY have **different \`start\` AND different \`end\` times** to match animation choreography (e.g., background enters first and stays for the full visual beat it supports; animations enter next and hold as needed; foreground text/pills enter sequentially and exit gracefully). **NEVER** accidentally make a supporting background/accent layer a tiny 0.4s–0.8s blip while the scene text is still talking!
-   - **Step / TIP Pill Readability Floor (TIP 1..10+):** Individual step pills (\`TIP 1\` through \`TIP 10+\`) can vary in duration to match the spoken line, **never too short to read** — keep EVERY pill on screen **>= 2.0s–2.4s** with snappy transitions (**<= 0.18s** in / **<= 0.18s** out) so it finishes revealing cleanly before exiting!
+   - **Exact Word Timing & Zero Transition for TIP / Short Cues (\`<= 1.8s\`):** NO forced minimum duration! Every \`TIP 1..10+\` pill and short-duration word/label cue (\`<= 1.8s\`) MUST match its **exact spoken word-to-word \`start\`/\`end\`** with **ZERO fade/slide transition (\`0.00s\` in / \`0.00s\` out — instant crisp hard cut on/off!)** so it shows 100% clearly the instant the word starts and vanishes cleanly before the next word!
    - **Fresh Typography Presentation:** Rotate creative styles per beat (3-font contrast stack, word-by-word highlight bounce, split-color reveal, tracked kicker + bold display headline, masked slide-up, underline sweep, quote frame, hollow ghost echo — never repeat back-to-back).
    - **PNG Card Backgrounds:** Always give every PNG card a clean, subject-matched **solid/soft-gradient background** (never hollow empty transparent edges!).
    - **Exact \`cameraZoom.effect\` Names:** \`"push-in"\` | \`"punch-in"\` | \`"punch-out"\` | \`"pull-out"\` | \`"zoom-in"\` | \`"zoom-out"\` | \`"ken-burns"\` (\`intensity: 1.08–1.22\`).
    - **Exact Built-In \`sfx[].type\` Names:** \`"pop"\`, \`"whoosh"\`, \`"whoosh-fast"\`, \`"swoosh-up"\`, \`"cinematic-whoosh"\`, \`"ding-bright"\`, \`"sparkle"\`, \`"subdrop"\`, \`"bass-drop"\`, \`"riser-short"\`, \`"shutter"\`, \`"click"\`, \`"tick"\`, \`"boom-deep"\` (or provide \`customSfxJs\`).
    - **Dynamic Multi-BGM Mood Mix:** Assign distinct \`musicTracks[]\` mood segments (with per-track \`fadeIn\`, \`fadeOut\`, \`crossfadeSec\`, \`volume\`) matching video energy shifts (Hook / Tips / Caution / Outro).
-9. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` with staggered In (0–0.45s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.25s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
+9. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` — for **short cues/TIP pills (\`dur <= 1.8s\`) use instant \`0.00s\` on/off (NO fade delay!)**; for longer beats (\`dur > 1.8s\`) use staggered In (0–0.32s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.18s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
 9. **NO Double Text + Graphic Overlap:** Never emit a \`popups[]\` entry during an active \`dynamicGfx[]\` window! Match every B-Roll strictly to what is being spoken at that exact second.
 10. **Color Grade:** ${gradeRule}
 11. **Safe Area:** ${safeBands}
-12. **Frame-Accurate Cut & SFX Lock:** Output exact timestamps aligned to the spoken syllable/cut (use \`0.05s\` or \`0.1s\` precision — NO sloppy rounding!). Lock every transition \`sfx[].time\` to the **exact \`start\` timestamp** of its matching \`broll\`, \`dynamicGfx\`, or \`arollClip\` cut (\`0.00s\` drift).`;
+12. **Editable Text & Colors (ZERO Hardcoding):** Inside \`customCanvasJs\`, NEVER hardcode visible strings or hex colors! ALWAYS read text from \`params.label\` / \`params.title\` / \`params.subtitle\` and colors from \`params.accent\` / \`params.textColor\` / \`params.bgColor\` so manual edits in the inspector work live!
+13. **Word-Level Timestamp & Precise Cut Lock (MANDATORY):** FIRST extract word-by-word timestamps (\`[start] word\`) from the spoken audio in Step 1. Then lock EVERY \`arollClips\`, \`broll\`, \`cameraZoom\`, \`dynamicGfx\`, and \`sfx\` timestamp **word-to-word** to the exact spoken trigger word (\`0.05s\` precision, NO rough rounding or guessing!). Every transition \`sfx[].time\` MUST equal the **exact \`start\` timestamp** of its matching cut/B-Roll/graphic (\`0.00s\` drift).`;
 
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
@@ -2384,9 +2385,9 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
-#### STEP 1: Editing DNA & Cut Sheet (Plain Readable Text — NO Code Block)
+#### STEP 1: Word-Level Transcript Timestamps & Cut Sheet (Plain Readable Text — NO Code Block)
 Line 1: \`Editing DNA: <Style Name> | <Cream Base + Rich Accent Hex> | <Motion Feel>\`
-List kept cuts (\`start -> end\`), speed ramps, beat markers, and pacing notes.
+**FIRST, transcribe the ENTIRE spoken dialogue with EXACT WORD-LEVEL TIMESTAMPS** (to \`0.05s\` precision, e.g. \`[0.00] Pregnancy [0.42] mein [0.58] gale [0.85] mein [1.02] jalan...\`), then list every kept cut (\`start -> end\`), key trigger words, and pacing beats directly anchored to those exact word timestamps!
 
 #### STEP 2: Background Music (BGM) Plan (Plain Readable Text)
 Mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, and free stock search keywords.
@@ -8791,8 +8792,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         function getBrollTransHalf(bCue) {
           if (!bCue || (bCue.transition || "fade") === "cut") return 0;
           const cueDur = Math.max(0, (bCue.end != null ? bCue.end : (bCue.start + 3)) - (bCue.start || 0));
-          if (cueDur < 0.8) return 0;
-          return Math.min(0.38, cueDur * 0.24);
+          if (cueDur < 0.6) return 0;
+          return Math.min(0.22, cueDur * 0.16);
         }
         function getUnifiedBrollTransition(bCue, t, vw, vh) {
           if (!bCue) return null;
@@ -10289,15 +10290,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           }).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
           activePopups.forEach((p, stackIdx) => {
           const elapsed = Math.max(0, t - p.start);
-          const popDur = Math.max(0.25, (p.end || (p.start + 2)) - p.start);
-          const anim = Math.min(1, elapsed / Math.min(0.34, popDur * 0.4));
-          const ease = 1 - Math.pow(1 - anim, 4);
-          const popRem = Math.max(0, (p.end || (p.start + popDur)) - t);
-          const popOutDur = Math.min(0.20, popDur * 0.28);
-          const popOutP = popOutDur > 0.01 && popRem < popOutDur ? Math.max(0, Math.min(1, popRem / popOutDur)) : 1;
-          const popOutAlpha = popOutP * popOutP * (3 - 2 * popOutP);
-          const styleType = p.style || "badge";
+          const popDur = Math.max(0.10, (p.end || (p.start + 2)) - p.start);
           const animType = p.anim || "pop";
+          const isInstantPop = animType === "none" || animType === "cut" || popDur <= 1.8;
+          const anim = isInstantPop ? 1 : Math.min(1, elapsed / Math.min(0.28, popDur * 0.30));
+          const ease = isInstantPop ? 1 : (1 - Math.pow(1 - anim, 4));
+          const popRem = Math.max(0, (p.end || (p.start + popDur)) - t);
+          const popOutDur = isInstantPop ? 0 : Math.min(0.18, popDur * 0.20);
+          const popOutP = popOutDur > 0.01 && popRem < popOutDur ? Math.max(0, Math.min(1, popRem / popOutDur)) : 1;
+          const popOutAlpha = isInstantPop ? 1 : (popOutP * popOutP * (3 - 2 * popOutP));
+          const styleType = p.style || "badge";
           const pKf = interpolateKeyframes(p, t);
           const sizeMul = pKf ? Number(pKf.scale || 1) : (Number(p.fontSize) || 1);
           const iconKind = p.socialPlatform || "";
@@ -12811,12 +12813,16 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const keptClips = (state.arollClips && state.arollClips.length
               ? [...state.arollClips].sort((a, b) => a.start - b.start)
               : [{ start: 0, end: rawDur }]
-            ).map((c) => ({
-              start: Math.max(0, c.start),
-              end: Math.min(rawDur, c.end),
-              speed: Math.max(0.25, Math.min(3.0, Number(c.speed) || 1)),
-              volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
-            })).filter((c) => c.end > c.start + 0.02);
+            ).map((c) => {
+              const rawSp = Math.max(0.25, Math.min(3.0, Number(c.speed) || 1));
+              const lockSp = (editModeSel && editModeSel.value !== "music_video" && Math.abs(rawSp - 1.0) <= 0.04) ? 1.0 : rawSp;
+              return {
+                start: Math.max(0, c.start),
+                end: Math.min(rawDur, c.end),
+                speed: lockSp,
+                volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
+              };
+            }).filter((c) => c.end > c.start + 0.02);
             const outDur = Math.max(0.1, keptClips.reduce((acc, c) => acc + (c.end - c.start) / c.speed, 0));
             const mapSrcToOut = (srcT) => {
               let outAcc = 0;
@@ -13270,7 +13276,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
 
               const ptsSet = new Set([0, outDur]);
               const addPt = (v) => { if (Number.isFinite(v) && v >= 0 && v <= outDur) ptsSet.add(Number(v.toFixed(3))); };
-              const motionStep = 0.10;
+              const motionStep = 0.05;
               state.brollCues.forEach((b) => {
                 const fo = resolveMediaForCue(b);
                 if ((!fo || fo.isImage) && !nativeImgCueSet.has(b)) {
@@ -13316,7 +13322,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               const rawPts = [...ptsSet].sort((a, b) => a - b);
               const pts = [];
               for (const p of rawPts) {
-                if (!pts.length || p - pts[pts.length - 1] >= 0.02 || p === outDur) pts.push(p);
+                if (!pts.length || p - pts[pts.length - 1] >= 0.008 || p === outDur) pts.push(p);
               }
               if (pts.length && pts[pts.length - 1] < outDur - 0.001) pts.push(outDur);
               const ovCvs = document.createElement("canvas");
@@ -13328,9 +13334,12 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                 const maxPt = pts.length ? pts[pts.length - 1] : 0;
                 const extraPts = [];
                 window.DynamicEngine.state.gfxList.forEach((g) => {
-                  const gs = Math.max(0, Number(g.start || 0));
-                  const ge = Math.min(maxPt || Number(g.end || gs + 3), Number(g.end != null ? g.end : gs + 3));
-                  const step = 0.04; // ~25 fps silky-smooth animation slices (active graphic window only)
+                  const rawGs = Math.max(0, Number(g.start || 0));
+                  const rawGe = Math.max(rawGs + 0.05, Number(g.end != null ? g.end : rawGs + 3));
+                  const gs = Math.max(0, mapSrcToOut(rawGs));
+                  const ge = Math.min(maxPt || mapSrcToOut(rawGe), mapSrcToOut(rawGe));
+                  if (ge <= gs) return;
+                  const step = 0.04; // ~25 fps silky-smooth animation slices mapped to output timeline
                   for (let tt = gs; tt <= ge; tt += step) extraPts.push(Number(tt.toFixed(3)));
                   extraPts.push(Number(ge.toFixed(3)));
                 });
@@ -13351,7 +13360,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               state.topProgBar = false;
               for (let si = 0; si < pts.length - 1; si++) {
                 if (state.abortFlag) break;
-                const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.025)
+                const s = (overlaysList.length && Math.abs(pts[si] - overlaysList[overlaysList.length - 1].end) < 0.008)
                   ? overlaysList[overlaysList.length - 1].end
                   : pts[si];
                 const e = pts[si + 1];
@@ -14103,31 +14112,40 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             const offY = (effY - baseY) * h;
             const anchorX = (item.anchorX != null ? Number(item.anchorX) : baseX) * w;
             const anchorY = (item.anchorY != null ? Number(item.anchorY) : baseY) * h;
-            // Build effective params with manual text / color overrides
+            // Build effective params with full manual text / subtitle / color overrides
             const effParams = Object.assign({}, item.params || {});
+            const mText = manual ? String(manual.title || manual.text || "").trim() : "";
+            const mSub = manual ? String(manual.subtitle || "").trim() : "";
+            const mTxtClr = manual && manual.textColor ? String(manual.textColor) : "";
+            const mHiClr = manual && manual.highlightColor ? String(manual.highlightColor) : "";
+            const mBgClr = manual && manual.bgColor ? String(manual.bgColor) : "";
             if (manual) {
-              const mText = String(manual.title || manual.text || "").trim();
               if (mText) {
-                if ("label" in effParams || (!("text" in effParams) && !("title" in effParams) && !("headline" in effParams))) effParams.label = mText;
-                if ("text" in effParams) effParams.text = mText;
-                if ("title" in effParams) effParams.title = mText;
-                if ("headline" in effParams) effParams.headline = mText;
+                ["label", "text", "title", "headline", "heading", "line1", "copy", "word", "num", "stat", "badge"].forEach((k) => {
+                  if (k in effParams) effParams[k] = mText;
+                });
+                if (!("label" in effParams) && !("text" in effParams) && !("title" in effParams) && !("headline" in effParams)) effParams.label = mText;
               }
-              if (manual.highlightColor) {
-                effParams.accent = manual.highlightColor;
-                if ("color" in effParams) effParams.color = manual.highlightColor;
-                if ("primary" in effParams) effParams.primary = manual.highlightColor;
+              if (mSub) {
+                ["subtitle", "sub", "subhead", "line2", "kicker"].forEach((k) => {
+                  if (k in effParams) effParams[k] = mSub;
+                });
+                if (!("subtitle" in effParams) && !("sub" in effParams)) effParams.subtitle = mSub;
               }
-              if (manual.textColor) {
-                effParams.textColor = manual.textColor;
-                if ("ink" in effParams) effParams.ink = manual.textColor;
-                if ("fg" in effParams) effParams.fg = manual.textColor;
+              if (mHiClr) {
+                ["accent", "accentColor", "color", "primary", "primaryColor", "pillColor", "secondary", "strokeColor", "borderColor"].forEach((k) => {
+                  if (k === "accent" || k in effParams) effParams[k] = mHiClr;
+                });
               }
-              if (manual.bgColor) {
-                effParams.bgColor = manual.bgColor;
-                if ("bg" in effParams) effParams.bg = manual.bgColor;
-                if ("surface" in effParams) effParams.surface = manual.bgColor;
-                if ("cardColor" in effParams) effParams.cardColor = manual.bgColor;
+              if (mTxtClr) {
+                ["textColor", "textClr", "ink", "fg", "fill"].forEach((k) => {
+                  if (k === "textColor" || k in effParams) effParams[k] = mTxtClr;
+                });
+              }
+              if (mBgClr) {
+                ["bgColor", "bg", "bgHex", "surface", "cardColor"].forEach((k) => {
+                  if (k === "bgColor" || k in effParams) effParams[k] = mBgClr;
+                });
               }
             }
             ctx.save();
@@ -14135,20 +14153,56 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             ctx.translate(anchorX + offX, anchorY + offY);
             ctx.scale(sc, sc);
             ctx.translate(-anchorX, -anchorY);
-            // Auto-clamp maxWidth on fillText / strokeText so AI text never overflows frame edges
+            // Auto-clamp maxWidth + apply manual textColor override even when customCanvasJs hardcodes fillStyle
             const _origFillText = ctx.fillText.bind(ctx);
             const _origStrokeText = ctx.strokeText.bind(ctx);
             const safeMaxW = Math.max(24, w * 0.86);
             ctx.fillText = function (txt, x, y, maxW) {
               const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
+              if (mTxtClr) {
+                const _prevF = ctx.fillStyle;
+                ctx.fillStyle = mTxtClr;
+                const _r = _origFillText(txt, x, y, mw);
+                ctx.fillStyle = _prevF;
+                return _r;
+              }
               return _origFillText(txt, x, y, mw);
             };
             ctx.strokeText = function (txt, x, y, maxW) {
               const mw = (typeof maxW === "number" && maxW > 0) ? Math.min(maxW, safeMaxW) : safeMaxW;
+              if (mTxtClr) {
+                const _prevS = ctx.strokeStyle;
+                ctx.strokeStyle = mTxtClr;
+                const _r = _origStrokeText(txt, x, y, mw);
+                ctx.strokeStyle = _prevS;
+                return _r;
+              }
               return _origStrokeText(txt, x, y, mw);
             };
             try {
-              const fn = compileGfxFn(item);
+              let fn = compileGfxFn(item);
+              if (fn && manual && item.customCanvasJs && (mHiClr || mBgClr)) {
+                const origP = item.params || {};
+                const origAcc = String(origP.accent || origP.accentColor || origP.color || origP.primary || "").trim();
+                const origBg = String(origP.bgColor || origP.bg || origP.surface || origP.cardColor || "").trim();
+                const needAccSwap = mHiClr && /^#[0-9a-f]{3,8}$/i.test(origAcc) && origAcc.toLowerCase() !== mHiClr.toLowerCase();
+                const needBgSwap = mBgClr && /^#[0-9a-f]{3,8}$/i.test(origBg) && origBg.toLowerCase() !== mBgClr.toLowerCase();
+                if (needAccSwap || needBgSwap) {
+                  const ovKey = `${item.id}|${needAccSwap ? mHiClr : ""}|${needBgSwap ? mBgClr : ""}`;
+                  if (!dyn._overrideCache) dyn._overrideCache = new Map();
+                  if (dyn._overrideCache.has(ovKey)) {
+                    fn = dyn._overrideCache.get(ovKey);
+                  } else {
+                    let patchedJs = String(item.customCanvasJs);
+                    if (needAccSwap) patchedJs = patchedJs.replace(new RegExp(origAcc, "gi"), mHiClr);
+                    if (needBgSwap) patchedJs = patchedJs.replace(new RegExp(origBg, "gi"), mBgClr);
+                    try {
+                      const ovFn = compileGfxFn({ id: ovKey, customCanvasJs: patchedJs });
+                      if (ovFn) { dyn._overrideCache.set(ovKey, ovFn); fn = ovFn; }
+                    } catch (e) {}
+                  }
+                }
+              }
               if (fn) {
                 fn(ctx, localT, dur, w, h, effParams);
               } else if (item.svgCode || item.dynamicSvg) {
