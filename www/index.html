@@ -1560,18 +1560,25 @@
     
     <!-- POPUP WINDOW 7: Copy Style from Video & Long-Term Style Library -->
     <div class="win-backdrop" id="winStyleLib">
-      <div class="win-card">
+      <div class="win-card" style="max-width:520px;">
         <div class="win-head">
-          <div class="win-title">Style DNA Library <span class="win-tag">Local + KV</span></div>
+          <div class="win-title">Style DNA Library <span class="win-tag">Visual + Motion</span></div>
           <button class="btn" data-close-win="winStyleLib" type="button">✕</button>
         </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn btn-accent" id="styleAutoModeBtn" type="button" style="flex:1;min-width:140px;">Auto (Gemini Decide)</button>
+          <button class="btn" id="copyExtractStylePromptBtn" type="button" style="flex:1;min-width:160px;">📋 Copy Extract Style Prompt</button>
+        </div>
         <div class="form-grid">
-          <div class="form-field"><label>Style Name</label><input class="form-inp" id="newStyleNameInp" placeholder="e.g. Viral Reels Look" /></div>
+          <div class="form-field"><label>Style Name (optional for JSON)</label><input class="form-inp" id="newStyleNameInp" placeholder="e.g. Cream Editorial / Pop-Art" /></div>
+          <div class="form-field full"><label>Paste Style DNA JSON (from Reference Video)</label><textarea class="form-inp" id="pasteStyleJsonInp" rows="3" placeholder='{"name":"...","palette":{...},"typography":{...},"motionLanguage":{...}}'></textarea></div>
         </div>
-        <div class="win-actions-bar">
-          <button class="btn" id="saveCurrentStyleLibBtn" type="button">+ Save Current Look</button>
+        <div class="win-actions-bar" style="gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-accent" id="saveJsonStyleBtn" type="button">+ Save JSON Style</button>
+          <button class="btn" id="saveCurrentStyleLibBtn" type="button">+ Save Active AI Style</button>
         </div>
-        <div id="styleLibList" style="display:flex;flex-direction:column;gap:6px;max-height:36vh;overflow-y:auto;"></div>
+        <div class="row-sub" style="margin:2px 0 6px;font-size:10px;opacity:.75;">Saves visual, typography &amp; motion DNA only (BGM, SFX timing &amp; color grade stay fresh per video).</div>
+        <div id="styleLibList" style="display:flex;flex-direction:column;gap:6px;max-height:34vh;overflow-y:auto;"></div>
       </div>
     </div>
 
@@ -2264,8 +2271,8 @@
             ? `\nCONSISTENCY LOCK FROM PART 1:\n${JSON.stringify(state.partStyleLock)}\n`
             : "";
           const dnaNote = consistencyLock + (state.activeStyleDna
-            ? `\nREFERENCE STYLE DNA ("${state.activeStyleDna.name || "Saved Style"}"):\n${JSON.stringify(state.activeStyleDna)}\n`
-            : "");
+            ? `\nACTIVE STYLE DNA ("${state.activeStyleDna.name || "Saved Style"}") — VISUAL & MOTION ONLY:\n${JSON.stringify(state.activeStyleDna)}\nFollow this Style DNA palette, typography, backgrounds, motionLanguage, and presentationStyle. Build any unsupported presentation/animation technique via Canvas 2D \`customCanvasJs\`, and emit any needed \`externalAssetTemplates\` as **image-only Step 3 B-Roll prompts** so the app animates them after upload. Decide **BGM, SFX timing, and camera colorGrade freshly** from this video's actual visuals & speaker voice!\n`
+            : `\nSTYLE MODE: AUTO — Decide the freshest, best-matched visual/motion editing style for this video's topic & speaker energy.\n`);
           const aiGradeOn = Boolean(state.aiColorGradeEnabled);
           const gradeRule = aiGradeOn
             ? `Choose matching "colorGrade" ("cinematic" | "punchy" | "warm" | "bw" | "none").`
@@ -2334,7 +2341,7 @@ ${sharedDesignRules}
 ### COMPACT EXACT JSON SCHEMA
 Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
-- \`musicTracks[]\`: \`{ name, source, start, end, clipStart, clipEnd, volume }\`
+- \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
@@ -2379,7 +2386,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
 - \`broll[]\`: \`{ brollIndex, start, end, mediaType, layout, aspectRatio, description, transition, mask, motion, overlayScale, colorGrade, source, sourceUrl, highlights }\`
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
-- \`musicTracks[]\`: \`{ name, source, start, end, clipStart, clipEnd, volume }\`
+- \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
 - \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
@@ -3162,7 +3169,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
               } else {
                 showToast(`${isAppendPart ? "Merged Part " + partNum + ": " : "Applied "} ${newBrolls.length} Media, ${newPopups.length} Text, ${newSfx.length} SFX`);
               }
-              if (state.brollCues.some((b) => !resolveMediaForCue(b)) || (state.musicClips || []).some((m) => !m.decodedAudio && !state.decodedMusic)) {
+              if (state.brollCues.some((b) => !resolveMediaForCue(b)) || (state.musicClips || []).some((m) => !m.decodedAudio && (state.musicClips.length > 1 || !state.decodedMusic))) {
                 setTimeout(() => openMaterialUploadCard(), 150);
               }
             };
@@ -3567,6 +3574,13 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           state.brollFiles = [];
           state.selectedCue = null; state.exportBlob = null; state.exportUrl = "";
           state.undoStack = []; state.redoStack = [];
+          try {
+            if (window.DynamicEngine && typeof window.DynamicEngine.clearDynState === "function") window.DynamicEngine.clearDynState();
+            localStorage.removeItem("executor_dynamic_state_v1");
+            localStorage.removeItem("executor_parts_queue_v1");
+            localStorage.removeItem("executorActiveProjectId");
+            localStorage.setItem("executor_workspace_reset_v1", "1");
+          } catch {}
           if (mainVideo) { try { mainVideo.pause(); mainVideo.removeAttribute("src"); mainVideo.load(); } catch {} }
           if (exportPreviewVideo) { try { exportPreviewVideo.pause(); exportPreviewVideo.removeAttribute("src"); exportPreviewVideo.classList.remove("show"); } catch {} }
           if (emptyState) emptyState.classList.remove("hidden");
@@ -3594,7 +3608,9 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             arollRelPath: state.arollRelPath || "",
             musicRelPath: state.musicRelPath || "",
             musicName: state.musicName || "",
-            musicClips: state.musicClips || [],
+            musicClips: (state.musicClips || []).map((mc) => { if (!mc || typeof mc !== "object") return mc; const { decodedAudio, ...rest } = mc; return rest; }),
+            dynGfxList: (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) ? window.DynamicEngine.state.gfxList : [],
+            dynSfxMap: (window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.sfxMap) ? window.DynamicEngine.state.sfxMap : {},
             recipeText: recipeInput.value,
             userScript: userScriptInp ? userScriptInp.value : "",
             srtText: srtTextarea ? srtTextarea.value : "",
@@ -3652,6 +3668,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           const projPayload = buildProjectPayload();
           if (isCapNative() && (state.arollRelPath || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
             try {
+              localStorage.removeItem("executor_workspace_reset_v1");
               localStorage.setItem("executorActiveProjectId", state.projectId);
               await writeNativeDocFile(`ExecutorPro/Projects/${state.projectId}/project.json`, JSON.stringify(projPayload), true);
             } catch (e) { console.warn("Native project.json save:", e); }
@@ -3888,13 +3905,45 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                     detectMusicBeats();
                     if (mCtx.close) await mCtx.close().catch(() => {});
                   }
-                } catch {}
+                } catch (mErr) {
+                  console.warn("Saved BGM reload failed:", mErr);
+                  if (typeof showToast === "function") showToast("Saved BGM reload nahi ho paya — Media se re-upload karein");
+                }
               }
+            }
+            if (Array.isArray(state.musicClips) && state.musicClips.some((mc) => mc && mc.nativeRelPath && !mc.decodedAudio)) {
+              try {
+                const AC2 = window.AudioContext || window.webkitAudioContext;
+                if (AC2) {
+                  const mCtx2 = new AC2();
+                  for (const mc of state.musicClips) {
+                    if (!mc || !mc.nativeRelPath || mc.decodedAudio) continue;
+                    const mr = await resolveNativeDocUrl(mc.nativeRelPath);
+                    if (mr && mr.webUrl) {
+                      const ab2 = await (await fetch(mr.webUrl)).arrayBuffer();
+                      mc.decodedAudio = await mCtx2.decodeAudioData(ab2);
+                      if (!state.decodedMusic) state.decodedMusic = mc.decodedAudio;
+                    }
+                  }
+                  if (mCtx2.close) await mCtx2.close().catch(() => {});
+                }
+              } catch (mcErr) { console.warn("Per-clip BGM restore:", mcErr); }
             }
             if (!state.decodedMusic && (d.musicName || (Array.isArray(state.musicClips) && state.musicClips.length))) {
               try {
                 await autoAttachSavedMusicForRecipe({ musicTracks: (state.musicClips && state.musicClips.length ? state.musicClips : [{ start: 0, end: Math.max(1, state.duration || 30), trackName: d.musicName || "" }]).map((mc) => ({ ...mc, name: mc.trackName || d.musicName || "" })) });
               } catch {}
+            }
+            if (window.DynamicEngine && window.DynamicEngine.state) {
+              if (Array.isArray(d.dynGfxList)) {
+                window.DynamicEngine.state.gfxList = d.dynGfxList;
+                if (window.DynamicEngine.state.compiledGfx && window.DynamicEngine.state.compiledGfx.clear) window.DynamicEngine.state.compiledGfx.clear();
+              }
+              if (d.dynSfxMap && typeof d.dynSfxMap === "object") {
+                window.DynamicEngine.state.sfxMap = d.dynSfxMap;
+                if (window.DynamicEngine.state.compiledSfx && window.DynamicEngine.state.compiledSfx.clear) window.DynamicEngine.state.compiledSfx.clear();
+              }
+              if (typeof window.DynamicEngine.saveDynState === "function") window.DynamicEngine.saveDynState();
             }
             if (Array.isArray(state.popupCues)) {
               state.popupCues.forEach((p) => { if (p && p.isDynamicGfx && (!p.opacity || p.opacity === 0)) p.opacity = 1; });
@@ -4020,6 +4069,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
         (async function restoreAutosave() {
           if (!isCapNative()) return;
           try {
+            if (localStorage.getItem("executor_workspace_reset_v1") === "1") return;
             const pid = localStorage.getItem("executorActiveProjectId");
             if (pid) {
               const fs = window.Capacitor.Plugins.Filesystem;
@@ -5000,37 +5050,84 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
         function saveStyleLibLocal() {
           localStorage.setItem("executorStyleLibrary", JSON.stringify(state.styleLibrary));
         }
+        function sanitizeStyleDna(raw) {
+          if (!raw || typeof raw !== "object") return null;
+          const clean = { ...raw };
+          ["musicMood", "musicTracks", "musicClips", "musicVolume", "bgm", "sfx", "sfxStyle", "colorGrade", "vignette", "brightness", "contrast", "saturation", "warmth", "arollClips", "broll", "popups", "dynamicGfx", "cameraZoom"].forEach((k) => { delete clean[k]; });
+          if (!clean.id) clean.id = makeUid();
+          if (!clean.name || !String(clean.name).trim()) clean.name = `Style ${state.styleLibrary.length + 1}`;
+          return clean;
+        }
+        function getExtractStyleDnaPrompt() {
+          return `Analyze ONLY the **visual, typography, layout, animation & presentation style** of this attached reference video.
+DO NOT copy its words, script, topic, timestamps, cuts, aspect ratio, color grading (camera lighting/skin tone), SFX timing, or background music (BGM)!
+
+Return ONE valid JSON code block (\`\`\`json ... \`\`\`) containing reusable Style DNA:
+\`\`\`json
+{
+  "name": "Short descriptive style name",
+  "visualMood": "e.g. bold editorial kinetic / minimal modern / pop-art punch",
+  "palette": {
+    "base": "#hex",
+    "surface": "#hex",
+    "darkBg": "#hex",
+    "accent1": "#hex",
+    "accent2": "#hex",
+    "ink": "#hex",
+    "borderWidthPx": 1.5
+  },
+  "typography": {
+    "headlineFont": "exact style/font pairing",
+    "bodyFont": "clean sans font",
+    "accentFont": "italic serif or accent style",
+    "weightContrast": "ultra-bold caps vs light tracked",
+    "caseStyle": "uppercase/mixed rules"
+  },
+  "backgrounds": ["list reusable cutaway styles: subtle grid, halftone dots, diagonal stripes, matte solid, transparent talking-head rules"],
+  "motionLanguage": ["list exact animations: staggered cubic in, hollow 1px echo text, split-fill reveal, animated bar/line chart, dotted 01->02->03 stepper, sunburst punch, cursor-morph CTA, easing feel"],
+  "presentationStyle": {
+    "layouts": ["fullscreen cutaway, split, pip, card-square, rounded multi-PNG card"],
+    "transitions": ["cut, slide, whip-pan, zoom, fade"],
+    "shadowStyle": "soft shadow blur/opacity"
+  },
+  "customStyleRules": "Any unique animation/presentation technique NOT built into basic editors — instruct AI to build it via Canvas 2D customCanvasJs",
+  "externalAssetTemplates": ["Optional image-only B-Roll asset types needed for this style (textures, illustrations, realistic objects) that AI should emit as Step 3 image prompts so the app animates them after upload"]
+}
+\`\`\`
+Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields, NO video-specific words or timestamps.`;
+        }
         function applyStyleDna(dna) {
-          if (!dna) return;
-          state.activeStyleDna = dna;
-          if (dna.colorGrade) { state.colorGrade = dna.colorGrade; if (colorGradeSelect) colorGradeSelect.value = dna.colorGrade; }
-          if (typeof dna.vignette === "number") { state.vignette = dna.vignette; if (vignetteSlider) vignetteSlider.value = dna.vignette; }
-          if (state.popupCues.length) {
-            pushHistory();
-            state.popupCues.forEach((p) => {
-              if (dna.textColor) p.textColor = dna.textColor;
-              if (dna.bgColor) p.bgColor = dna.bgColor;
-              if (dna.font) p.font = dna.font;
-              if (dna.anim) p.anim = dna.anim;
-              if (dna.popupPosition) p.position = dna.popupPosition;
-            });
+          state.activeStyleDna = dna || null;
+          if ($("styleAutoModeBtn")) {
+            $("styleAutoModeBtn").textContent = state.activeStyleDna ? "Auto (Gemini Decide)" : "Auto (Gemini Decide) ✓";
+            $("styleAutoModeBtn").classList.toggle("btn-accent", !state.activeStyleDna);
           }
           renderTimeline();
           renderOverlayAt(mainVideo.currentTime || 0);
-          showToast(`Applied Style: ${dna.name || "Style DNA"}`);
+          scheduleAutosave();
+          showToast(state.activeStyleDna ? `Style DNA Active: ${state.activeStyleDna.name || "Custom Style"}` : "Style Mode: Auto (Gemini khud decide karega) ✓");
         }
         function renderStyleLibList() {
           if (!styleLibList) return;
+          if ($("styleAutoModeBtn")) {
+            $("styleAutoModeBtn").textContent = state.activeStyleDna ? "Auto (Gemini Decide)" : "Auto (Gemini Decide) ✓";
+            $("styleAutoModeBtn").classList.toggle("btn-accent", !state.activeStyleDna);
+          }
           styleLibList.replaceChildren();
           if (!state.styleLibrary.length) {
-            styleLibList.innerHTML = '<div class="row-sub">No saved styles yet. Pick a reference video or save your current look!</div>';
+            styleLibList.innerHTML = '<div class="row-sub">No saved styles yet. Copy Extract Style Prompt, paste Gemini JSON, or save your active AI edit style!</div>';
             return;
           }
           state.styleLibrary.forEach((st) => {
             const row = document.createElement("div");
             row.className = "cue-item";
             const activeMark = state.activeStyleDna && state.activeStyleDna.id === st.id ? " ✓" : "";
-            row.innerHTML = `<div style="min-width:0;overflow:hidden;"><div class="row-title">${escapeHtml(st.name || "Style")}${activeMark}</div><div class="row-sub">${escapeHtml(st.colorGrade || "none")} · ${escapeHtml(st.font || "Inter")} · ${escapeHtml(st.anim || "pop")}</div></div>`;
+            const subInfo = [
+              st.visualMood || (st.typography && st.typography.headlineFont) || st.font || "Editorial",
+              st.palette && st.palette.accent1 ? st.palette.accent1 : (st.bgColor || ""),
+              Array.isArray(st.externalAssetTemplates) && st.externalAssetTemplates.length ? `${st.externalAssetTemplates.length} asset tpl` : "",
+            ].filter(Boolean).join(" · ");
+            row.innerHTML = `<div style="min-width:0;overflow:hidden;"><div class="row-title">${escapeHtml(st.name || "Style")}${activeMark}</div><div class="row-sub">${escapeHtml(subInfo)}</div></div>`;
             const btns = document.createElement("div");
             btns.style.display = "flex"; btns.style.gap = "4px";
             const useBtn = document.createElement("button");
@@ -5053,21 +5150,64 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           renderStyleLibList();
           $("winStyleLib").classList.add("open");
         });
+        if ($("styleAutoModeBtn")) {
+          $("styleAutoModeBtn").addEventListener("click", () => {
+            applyStyleDna(null);
+            renderStyleLibList();
+          });
+        }
+        if ($("copyExtractStylePromptBtn")) {
+          $("copyExtractStylePromptBtn").addEventListener("click", async () => {
+            const ok = await copyTextReliable(getExtractStyleDnaPrompt());
+            showToast(ok ? "Extract Style Prompt copied! Attach reference video in Gemini." : "Copy failed — try manually");
+          });
+        }
+        if ($("saveJsonStyleBtn")) {
+          $("saveJsonStyleBtn").addEventListener("click", () => {
+            const rawTxt = ($("pasteStyleJsonInp") ? $("pasteStyleJsonInp").value : "").trim();
+            if (!rawTxt) { showToast("Pehle Style DNA JSON paste karein!"); return; }
+            try {
+              const stripped = rawTxt.replace(/^\s*\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`\s*$/i, "").trim();
+              const parsed = JSON.parse(stripped);
+              const customNm = (newStyleNameInp && newStyleNameInp.value.trim()) ? newStyleNameInp.value.trim() : "";
+              if (customNm) parsed.name = customNm;
+              const st = sanitizeStyleDna(parsed);
+              if (!st) throw new Error("Invalid Style DNA object");
+              state.styleLibrary.push(st);
+              saveStyleLibLocal();
+              applyStyleDna(st);
+              if ($("pasteStyleJsonInp")) $("pasteStyleJsonInp").value = "";
+              if (newStyleNameInp) newStyleNameInp.value = "";
+              renderStyleLibList();
+              showToast(`Saved Style: ${st.name} ✓`);
+            } catch (err) {
+              showToast("Invalid Style JSON: " + (err.message || err));
+            }
+          });
+        }
         if (saveCurrentStyleLibBtn) {
           saveCurrentStyleLibBtn.addEventListener("click", async () => {
-            const nm = (newStyleNameInp.value || "").trim() || `Style ${state.styleLibrary.length + 1}`;
             const firstPop = state.popupCues[0] || {};
-            const st = {
+            const lock = (state.partStyleLock && typeof state.partStyleLock === "object") ? state.partStyleLock : {};
+            const nm = (newStyleNameInp.value || "").trim() || lock.styleName || `Style ${state.styleLibrary.length + 1}`;
+            const st = sanitizeStyleDna({
               id: makeUid(),
               name: nm,
-              colorGrade: state.colorGrade || "none",
-              vignette: state.vignette || 0,
-              textColor: firstPop.textColor || "#ffffff",
-              bgColor: firstPop.bgColor || "#0f1016",
-              font: firstPop.font || "Inter",
-              anim: firstPop.anim || "pop",
-              popupPosition: firstPop.position || "bottom",
-            };
+              visualMood: lock.vibe || lock.visualMood || "Custom AI Edit",
+              palette: lock.palette || {
+                accent1: firstPop.highlightColor || "#C84B31",
+                ink: firstPop.textColor || "#FFFFFF",
+                surface: firstPop.bgColor || "#FAF6EE",
+              },
+              typography: lock.typography || {
+                headlineFont: firstPop.font || "Inter",
+                bodyFont: "Inter",
+              },
+              motionLanguage: lock.motionLanguage || [firstPop.anim || "pop"],
+              presentationStyle: lock.presentationStyle || { popupPosition: firstPop.position || "bottom" },
+              customStyleRules: lock.customStyleRules || "",
+              externalAssetTemplates: Array.isArray(lock.externalAssetTemplates) ? lock.externalAssetTemplates : [],
+            });
             state.styleLibrary.unshift(st);
             saveStyleLibLocal();
             renderStyleLibList();
@@ -5748,7 +5888,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           if (state.decodedMusic || (state.musicClips && state.musicClips.length)) {
             const bgmLanes = packTrackLanes((state.musicClips || []).map((item, idx) => ({ item, idx })));
             bgmLanes.forEach((ln, bi) => {
-              createTrackRow(bgmLanes.length > 1 ? `BGM${bi + 1}` : "BGM", ln, "music", (m) => `🎵 ${m.trackName || state.musicName || "Upload Music"} (${(m.end - m.start).toFixed(1)}s${m.decodedAudio || state.decodedMusic ? "" : " · Tap Upload"})`, false);
+              createTrackRow(bgmLanes.length > 1 ? `BGM${bi + 1}` : "BGM", ln, "music", (m) => `🎵 ${m.trackName || state.musicName || "Upload Music"} (${(m.end - m.start).toFixed(1)}s${m.decodedAudio || ((state.musicClips || []).length <= 1 && state.decodedMusic) ? "" : " · Tap Upload"})`, false);
             });
           }
           const sfxLanes = [];
@@ -6738,7 +6878,8 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             mHdr.textContent = "🎵 Background Music Slots (Auto-Cut)";
             rowsEl.appendChild(mHdr);
             state.musicClips.forEach((mc, mi) => {
-              const hasAudio = Boolean(mc.decodedAudio || state.decodedMusic);
+              const isMultiBgm = state.musicClips.length > 1;
+              const hasAudio = Boolean(mc.decodedAudio || (!isMultiBgm && state.decodedMusic));
               const mRow = document.createElement("div");
               mRow.className = "plan-slot";
               const cutInfo = (mc.clipStart != null && mc.clipEnd != null) ? `Auto-cut ${fmt(mc.clipStart)} → ${fmt(mc.clipEnd)}` : `Offset ${fmt(mc.offset || 0)}`;
@@ -6748,8 +6889,9 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   <span class="plan-badge ${hasAudio ? "confirmed" : "missing"}">${hasAudio ? "Uploaded ✓" : "Upload Needed"}</span>
                 </div>
                 <div class="row-title">🎵 ${escapeHtml(mc.trackName || state.musicName || `Background Track #${mi + 1}`)}</div>
-                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.sourceUrl ? ` · <a href="${escapeHtml(mc.sourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent-2);text-decoration:underline;">Free Link ↗</a>` : ""}${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
-                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
+                <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+                  ${(() => { const u = String(mc.downloadUrl || mc.sourceUrl || mc.url || "").trim(); return /^https?:\/\//i.test(u) ? `<a class="btn" href="${escapeHtml(u)}" target="_blank" rel="noopener" style="height:26px;display:inline-flex;align-items:center;text-decoration:none;color:var(--accent-2);border-color:var(--accent-2);">⬇ Download Link ↗</a>` : ""; })()}
                   <button class="btn mat-m-copy" type="button" style="height:26px;">Copy Name</button>
                   <button class="btn mat-m-play" type="button" style="height:26px;${hasAudio ? "" : "display:none;"}">▶ Preview</button>
                   <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasAudio ? "🔄 Replace" : "📁 Upload Music"}<input type="file" accept="audio/*" class="mat-m-file" hidden /></label>
@@ -6760,7 +6902,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
               };
               const playBtnEl = mRow.querySelector(".mat-m-play");
               if (playBtnEl) playBtnEl.onclick = () => {
-                const buf = mc.decodedAudio || state.decodedMusic;
+                const buf = mc.decodedAudio || (state.musicClips.length <= 1 ? state.decodedMusic : null);
                 if (!buf) return;
                 const ctx = ensurePreviewAudio();
                 if (!ctx) return;
@@ -6785,14 +6927,14 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
                   mc.decodedAudio = buf;
                   mc.musicFileName = f.name;
                   if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
-                  if (!state.decodedMusic) {
-                    state.decodedMusic = buf;
+                  if (state.musicClips.length <= 1 || !state.decodedMusic) {
+                    if (state.musicClips.length <= 1) state.decodedMusic = buf;
                     state.musicName = f.name;
                     if (musicLabel) musicLabel.textContent = `Music: ${f.name}`;
                   }
                   if (isCapNative()) {
                     const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(f.name, "audio.mp3")}`;
-                    try { await writeNativeDocFile(rel, f, false); state.musicRelPath = rel; } catch {}
+                    try { await writeNativeDocFile(rel, f, false); mc.nativeRelPath = rel; state.musicRelPath = rel; } catch {}
                     try { await saveMusicToGlobalLibrary(mc.trackName || f.name, f); } catch {}
                   } else {
                     try { await saveMusicToGlobalLibrary(mc.trackName || f.name, f); } catch {}
@@ -13939,8 +14081,23 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
             }));
           } catch (e) { console.warn("saveDynState:", e); }
         }
+        function clearDynState() {
+          dyn.gfxList = [];
+          dyn.sfxMap = {};
+          dyn.compiledGfx.clear();
+          dyn.compiledSfx.clear();
+          dyn.svgImgCache.clear();
+          if (dyn._overrideCache && dyn._overrideCache.clear) dyn._overrideCache.clear();
+          dyn.partsQueue = [];
+          try {
+            localStorage.removeItem(DYN_STORE_KEY);
+            localStorage.removeItem("executor_parts_queue_v1");
+            if (typeof updatePartsQueueUI === "function") updatePartsQueueUI();
+          } catch (e) {}
+        }
         function loadDynState() {
           try {
+            if (localStorage.getItem("executor_workspace_reset_v1") === "1") return;
             const raw = localStorage.getItem(DYN_STORE_KEY);
             if (!raw) return;
             const parsed = JSON.parse(raw);
@@ -14830,6 +14987,7 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           ingestDynamicPayload,
           playDynamicSfx,
           saveDynState,
+          clearDynState,
           renderDynamicGfxOnCanvas,
           openDynamicParamsModal,
           mergeJsonParts,
