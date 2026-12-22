@@ -1381,6 +1381,12 @@
               <option value="music_video">Music Video (No Dialogue)</option>
             </select>
           </div>
+          <div class="form-field">
+            <label>Editing Style</label>
+            <select class="form-sel" id="promptStyleSel">
+              <option value="">Auto (Gemini Decide)</option>
+            </select>
+          </div>
           <div class="form-field" id="mvTypeWrap" style="display:none;">
             <label>Music Video Type</label>
             <select class="form-sel" id="mvTypeSel">
@@ -1566,8 +1572,7 @@
           <button class="btn" data-close-win="winStyleLib" type="button">✕</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          <button class="btn btn-accent" id="styleAutoModeBtn" type="button" style="flex:1;min-width:140px;">Auto (Gemini Decide)</button>
-          <button class="btn" id="copyExtractStylePromptBtn" type="button" style="flex:1;min-width:160px;">📋 Copy Extract Style Prompt</button>
+          <button class="btn btn-accent" id="copyExtractStylePromptBtn" type="button" style="flex:1;min-width:180px;">📋 Copy Extract Style Prompt</button>
         </div>
         <div class="form-grid">
           <div class="form-field"><label>Style Name (optional for JSON)</label><input class="form-inp" id="newStyleNameInp" placeholder="e.g. Cream Editorial / Pop-Art" /></div>
@@ -2304,7 +2309,7 @@
 3. **Rich Multi-Color Clean Palette (NOT Cream-Only!):** Use a clean, refined, topic-matched multi-color palette combining warm **cream/ivory** (#FAF6EE) with **rich high-contrast hues** (deep matte charcoal #111318, terracotta/burnt orange #C84B31, slate teal #1B4D5C, sage green #2F6F5E, soft blush #F6E4E1, midnight navy #132033, crisp white). **NO** faded, washed-out, or muddy colors.
 4. **Thin Refined Lines & No MS Paint Clip-Art:** Delicate **1px–2px hairline borders** & soft shadows (shadowBlur: 24, opacity 0.18–0.28). **NO** thick chunky borders (>2.5px) or crude blobs/stick shapes pretending to be realistic objects!
 5. **High-End Reference Techniques (Pure Canvas 2D):** Rotate creatively across: **3-font editorial contrast** (ultra-bold condensed caps + light tracked caps + italic serif accents), **ghost hollow 1px stacked echo text**, **split-fill letters / vertical glitch slice**, **3x3 staggered motion tile grids**, **expanding 1px concentric arcs**, **01→02→03 dotted process steppers**, **slate/teal animated bar/line charts with curved labels**, **pop-art sunburst + halftone dot punch cuts**, and **minimal @Handle Subscribe → Subscribed ✓ cursor-click morph**.
-6. **Smart Hybrid Visuals (Real Objects → Step 3 B-Roll):** Whenever a scene needs a realistic photo/object/scene/texture (trophy, knight, food bowls, sleeping pillow, newspaper texture), do NOT draw it crudely in Canvas code — put it in **Step 3 B-Roll** with exact \`aspectRatio\` and \`description\` so the user uploads it and the app animates it cleanly!
+6. **Smart Hybrid Visuals & Animation B-Roll (\`dynamicGfx[].assets[]\`):** Whenever a scene needs realistic photos/objects/textures (trophy, food bowls, newspaper texture, icon art), do NOT draw them crudely in Canvas code! Instead, build a **composite animation** inside \`dynamicGfx[]\` with an optional \`"assets"\` array: \`[{ "key": "trophy", "aspectRatio": "1:1", "mediaType": "png", "prompt": "..." }]\`. The app shows each asset inside **Material Box → 🎬 Animation B-Roll Slots** with its exact ratio & \`Copy Prompt\`; after upload, the app injects it into \`params.assets.<key>\` so your \`customCanvasJs\` animates it cleanly (\`const img = params.assets && params.assets.trophy; if (img) ctx.drawImage(...);\`, with a clean fallback shape if not uploaded yet). Also list these prompts in **Step 3** with their \`slotId\` (\`<gfxId>_<key>\`) and \`aspectRatio\`!
 7. **Zero JSON Length Compromise:** NEVER simplify or shorten graphics to save lines — split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
 8. **TIP Pill Duration, Camera Zoom, SFX, Typography & BGM Rules:**
    - **Multi-Layer Frame Choreography (\`sceneId\` + \`zIndex\` + Independent Timing):** When one visual frame uses 3, 4, or N simultaneous elements (background + shapes/animations + text/pills), keep EVERY element as its **own separate \`dynamicGfx[]\` object** (never merged into 1 block, so each can be selected/recolored on its own timeline track!). Tag all sibling layers of the same visual frame with the **exact same \`"sceneId"\`** (e.g. \`"hook_01"\`, \`"tip_01"\`, \`"stepper_01"\`) and explicit \`"zIndex"\` + \`"layer"\`: **\`0\` / \`"bg"\`** (background/cutaway/grid) → **\`1\` / \`"anim"\`** (shapes/lines/charts/icons) → **\`2\` / \`"text"\`** (headlines/TIP pills/CTAs/handles). Use globally unique IDs across all parts (\`p1_bg_01\`, \`p1_anim_01\`, \`p1_text_01\`).
@@ -2345,7 +2350,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
-- \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
+- \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, assets, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
 #### STEP 1: Editing DNA & Beat Cut Sheet (Plain Text — NO Code Block)
@@ -2389,7 +2394,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
 - \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
-- \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
+- \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, assets, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
 #### STEP 1: Word-Level Transcript Timestamps & Cut Sheet (Plain Readable Text — NO Code Block)
@@ -3611,6 +3616,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             musicClips: (state.musicClips || []).map((mc) => { if (!mc || typeof mc !== "object") return mc; const { decodedAudio, ...rest } = mc; return rest; }),
             dynGfxList: (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) ? window.DynamicEngine.state.gfxList : [],
             dynSfxMap: (window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.sfxMap) ? window.DynamicEngine.state.sfxMap : {},
+            dynAssetDataMap: (window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.assetDataMap) ? window.DynamicEngine.state.assetDataMap : {},
             recipeText: recipeInput.value,
             userScript: userScriptInp ? userScriptInp.value : "",
             srtText: srtTextarea ? srtTextarea.value : "",
@@ -3942,6 +3948,10 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
               if (d.dynSfxMap && typeof d.dynSfxMap === "object") {
                 window.DynamicEngine.state.sfxMap = d.dynSfxMap;
                 if (window.DynamicEngine.state.compiledSfx && window.DynamicEngine.state.compiledSfx.clear) window.DynamicEngine.state.compiledSfx.clear();
+              }
+              if (d.dynAssetDataMap && typeof d.dynAssetDataMap === "object") {
+                window.DynamicEngine.state.assetDataMap = d.dynAssetDataMap;
+                if (typeof window.DynamicEngine.hydrateAssetImages === "function") window.DynamicEngine.hydrateAssetImages();
               }
               if (typeof window.DynamicEngine.saveDynState === "function") window.DynamicEngine.saveDynState();
             }
@@ -5047,8 +5057,45 @@ Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.to
           });
         }
 
+        function syncPromptStyleDropdown() {
+          const sel = $("promptStyleSel");
+          if (!sel) return;
+          const activeId = state.activeStyleDna && state.activeStyleDna.id ? String(state.activeStyleDna.id) : "";
+          sel.replaceChildren();
+          const autoOpt = document.createElement("option");
+          autoOpt.value = "";
+          autoOpt.textContent = "Auto (Gemini Decide)";
+          sel.appendChild(autoOpt);
+          let foundActive = false;
+          (state.styleLibrary || []).forEach((st) => {
+            if (!st || !st.id) return;
+            const o = document.createElement("option");
+            o.value = String(st.id);
+            o.textContent = String(st.name || "Saved Style");
+            if (String(st.id) === activeId) foundActive = true;
+            sel.appendChild(o);
+          });
+          if (activeId && foundActive) {
+            sel.value = activeId;
+          } else {
+            sel.value = "";
+            if (activeId && !foundActive) state.activeStyleDna = null;
+          }
+        }
+        if ($("promptStyleSel")) {
+          $("promptStyleSel").addEventListener("change", (ev) => {
+            const val = ev.target.value;
+            if (!val) {
+              applyStyleDna(null);
+            } else {
+              const hit = (state.styleLibrary || []).find((x) => x && String(x.id) === val) || null;
+              applyStyleDna(hit);
+            }
+          });
+        }
         function saveStyleLibLocal() {
           localStorage.setItem("executorStyleLibrary", JSON.stringify(state.styleLibrary));
+          syncPromptStyleDropdown();
         }
         function sanitizeStyleDna(raw) {
           if (!raw || typeof raw !== "object") return null;
@@ -5102,6 +5149,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             $("styleAutoModeBtn").textContent = state.activeStyleDna ? "Auto (Gemini Decide)" : "Auto (Gemini Decide) ✓";
             $("styleAutoModeBtn").classList.toggle("btn-accent", !state.activeStyleDna);
           }
+          syncPromptStyleDropdown();
           renderTimeline();
           renderOverlayAt(mainVideo.currentTime || 0);
           scheduleAutosave();
@@ -5137,6 +5185,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             delBtn.className = "btn btn-danger-soft"; delBtn.style.height = "24px"; delBtn.textContent = "×";
             delBtn.onclick = async () => {
               state.styleLibrary = state.styleLibrary.filter((x) => x.id !== st.id);
+              if (state.activeStyleDna && String(state.activeStyleDna.id) === String(st.id)) state.activeStyleDna = null;
               saveStyleLibLocal();
               renderStyleLibList();
             };
@@ -5145,6 +5194,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             styleLibList.appendChild(row);
           });
         }
+        syncPromptStyleDropdown();
         presetMenuTile.addEventListener("click", () => {
           closeAllStudioWindows();
           renderStyleLibList();
@@ -6871,7 +6921,58 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           $("winMaterialCard").classList.add("open");
           rowsEl.replaceChildren();
           const mSlots = (state.musicClips || []).filter((mc) => mc.trackName || mc.source || !mc.decodedAudio);
-          if ($("matCardCountTag")) $("matCardCountTag").textContent = `${state.brollCues.length} visuals · ${mSlots.length} music`;
+          const animAssets = (window.DynamicEngine && typeof window.DynamicEngine.getAssetEntries === "function") ? window.DynamicEngine.getAssetEntries() : [];
+          if ($("matCardCountTag")) $("matCardCountTag").textContent = `${state.brollCues.length} visuals · ${animAssets.length} anim broll · ${mSlots.length} music`;
+          if (animAssets.length) {
+            const aHdr = document.createElement("div");
+            aHdr.style.cssText = "font-size:11px;font-weight:800;color:var(--accent-2);margin:4px 0;";
+            aHdr.textContent = "🎬 Animation B-Roll Slots (Composite Canvas + Image)";
+            rowsEl.appendChild(aHdr);
+            animAssets.forEach((entry) => {
+              const aRow = document.createElement("div");
+              aRow.className = "plan-slot";
+              const ratioTxt = entry.aspectRatio || "1:1";
+              aRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">${escapeHtml(entry.slotKey)} · ${fmt(entry.start)} → ${fmt(entry.end)} · Ratio: ${escapeHtml(ratioTxt)}</span>
+                  <span class="plan-badge ${entry.uploaded ? "confirmed" : "missing"}">${entry.uploaded ? "Uploaded ✓" : "Upload Needed"}</span>
+                </div>
+                <div class="row-title">🎬 ${escapeHtml(entry.gfxName || entry.gfxId)} → <b>${escapeHtml(entry.key)}</b> (${escapeHtml(entry.mediaType || "image")})</div>
+                <div class="row-sub">${escapeHtml(entry.prompt || "Upload image asset for this animation")}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
+                  <button class="btn mat-anim-copy" type="button" style="height:26px;">Copy Prompt</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${entry.uploaded ? "🔄 Replace" : "📁 Upload Image"}<input type="file" accept="image/*" class="mat-anim-file" hidden /></label>
+                </div>`;
+              aRow.querySelector(".mat-anim-copy").onclick = async () => {
+                const ok = await copyTextReliable(`[${entry.slotKey}] (${ratioTxt}, ${entry.mediaType || "image"}) ${entry.prompt || ""}`.trim());
+                showToast(ok ? `Copied ${entry.key} prompt (${ratioTxt})` : "Copy failed");
+              };
+              aRow.querySelector(".mat-anim-file").onchange = async (ev) => {
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                try {
+                  const dataUrl = await new Promise((res, rej) => {
+                    const fr = new FileReader();
+                    fr.onload = () => res(String(fr.result || ""));
+                    fr.onerror = rej;
+                    fr.readAsDataURL(f);
+                  });
+                  if (window.DynamicEngine && typeof window.DynamicEngine.setAssetData === "function") {
+                    window.DynamicEngine.setAssetData(entry.slotKey, dataUrl, f.name);
+                  }
+                  scheduleAutosave();
+                  renderOverlayAt(mainVideo.currentTime || 0);
+                  openMaterialUploadCard();
+                  showToast(`Animation B-Roll "${entry.key}" ready ✓`);
+                } catch (err) {
+                  console.warn("Anim asset upload:", err);
+                  showToast("Image load failed");
+                }
+              };
+              rowsEl.appendChild(aRow);
+            });
+          }
           if (mSlots.length) {
             const mHdr = document.createElement("div");
             mHdr.style.cssText = "font-size:11px;font-weight:800;color:var(--accent);margin:2px 0 4px;";
@@ -14078,12 +14179,59 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             localStorage.setItem(DYN_STORE_KEY, JSON.stringify({
               gfxList: dyn.gfxList || [],
               sfxMap: dyn.sfxMap || {},
+              assetDataMap: dyn.assetDataMap || {},
             }));
           } catch (e) { console.warn("saveDynState:", e); }
+        }
+        function setAssetData(slotKey, dataUrl, fileName) {
+          if (!slotKey || !dataUrl) return;
+          dyn.assetDataMap[slotKey] = { dataUrl, fileName: fileName || slotKey };
+          const img = new Image();
+          img.onload = () => { if (typeof window._dynForceRedraw === "function") window._dynForceRedraw(); };
+          img.src = dataUrl;
+          dyn.assetMap[slotKey] = img;
+          saveDynState();
+        }
+        function hydrateAssetImages() {
+          Object.entries(dyn.assetDataMap || {}).forEach(([k, v]) => {
+            const url = (v && typeof v === "object") ? v.dataUrl : (typeof v === "string" ? v : "");
+            if (!url || dyn.assetMap[k]) return;
+            const img = new Image();
+            img.onload = () => { if (typeof window._dynForceRedraw === "function") window._dynForceRedraw(); };
+            img.src = url;
+            dyn.assetMap[k] = img;
+          });
+        }
+        function getAssetEntries() {
+          const out = [];
+          (dyn.gfxList || []).forEach((g) => {
+            if (!g || !Array.isArray(g.assets) || !g.assets.length) return;
+            g.assets.forEach((a, ai) => {
+              if (!a || typeof a !== "object") return;
+              const key = String(a.key || `asset_${ai + 1}`).trim();
+              const slotKey = String(a.slotId || `${g.id}_${key}`).trim();
+              const loaded = Boolean(dyn.assetDataMap[slotKey] || dyn.assetMap[slotKey]);
+              out.push({
+                gfxId: g.id,
+                gfxName: g.name || g.id,
+                start: Number(g.start || 0),
+                end: Number(g.end != null ? g.end : Number(g.start || 0) + 3),
+                key,
+                slotKey,
+                aspectRatio: a.aspectRatio || "1:1",
+                mediaType: a.mediaType || "image",
+                prompt: a.prompt || a.description || "",
+                uploaded: loaded,
+              });
+            });
+          });
+          return out;
         }
         function clearDynState() {
           dyn.gfxList = [];
           dyn.sfxMap = {};
+          dyn.assetMap = {};
+          dyn.assetDataMap = {};
           dyn.compiledGfx.clear();
           dyn.compiledSfx.clear();
           dyn.svgImgCache.clear();
@@ -14103,12 +14251,15 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const parsed = JSON.parse(raw);
             if (Array.isArray(parsed.gfxList)) dyn.gfxList = parsed.gfxList;
             if (parsed.sfxMap && typeof parsed.sfxMap === "object") dyn.sfxMap = parsed.sfxMap;
+            if (parsed.assetDataMap && typeof parsed.assetDataMap === "object") { dyn.assetDataMap = parsed.assetDataMap; hydrateAssetImages(); }
           } catch (e) { console.warn("loadDynState:", e); }
         }
 
         const dyn = {
           gfxList: [],
           sfxMap: {},
+          assetMap: {},
+          assetDataMap: {},
           compiledGfx: new Map(),
           compiledSfx: new Map(),
           svgImgCache: new Map(),
@@ -14271,6 +14422,17 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const anchorY = (item.anchorY != null ? Number(item.anchorY) : baseY) * h;
             // Build effective params with full manual text / subtitle / color overrides
             const effParams = Object.assign({}, item.params || {});
+            if (Array.isArray(item.assets) && item.assets.length) {
+              const assetObj = {};
+              item.assets.forEach((a, ai) => {
+                if (!a || typeof a !== "object") return;
+                const aKey = String(a.key || `asset_${ai + 1}`).trim();
+                const sKey = String(a.slotId || `${item.id}_${aKey}`).trim();
+                const im = dyn.assetMap && dyn.assetMap[sKey];
+                if (im && im.complete && im.naturalWidth > 0) assetObj[aKey] = im;
+              });
+              effParams.assets = assetObj;
+            }
             const mText = manual ? String(manual.title || manual.text || "").trim() : "";
             const mSub = manual ? String(manual.subtitle || "").trim() : "";
             const mTxtClr = manual && manual.textColor ? String(manual.textColor) : "";
@@ -14421,6 +14583,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   svgCode: g.svgCode || g.dynamicSvg || "",
                   params: (g.params && typeof g.params === "object") ? { ...g.params } : {},
                   paramsSchema: Array.isArray(g.paramsSchema) ? g.paramsSchema : [],
+                  assets: Array.isArray(g.assets) ? g.assets : [],
                   behindSpeaker: Boolean(g.behindSpeaker),
                   sceneId: String(g.sceneId || g.groupId || "").trim(),
                   zIndex: gZ,
@@ -14988,6 +15151,9 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           playDynamicSfx,
           saveDynState,
           clearDynState,
+          setAssetData,
+          hydrateAssetImages,
+          getAssetEntries,
           renderDynamicGfxOnCanvas,
           openDynamicParamsModal,
           mergeJsonParts,
