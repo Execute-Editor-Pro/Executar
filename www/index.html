@@ -2077,6 +2077,7 @@
           musicFadeIn: 1.0,
           musicFadeOut: 1.5,
           musicClips: [],
+          musicEffects: [],
           musicOffset: 0,
           duckRatio: 0.28,
           clrBright: 1.0,
@@ -2325,7 +2326,7 @@
 10. **Color Grade:** ${gradeRule}
 11. **Safe Area:** ${safeBands}
 12. **Editable Text & Colors (ZERO Hardcoding):** Inside \`customCanvasJs\`, NEVER hardcode visible strings or hex colors! ALWAYS read text from \`params.label\` / \`params.title\` / \`params.subtitle\` and colors from \`params.accent\` / \`params.textColor\` / \`params.bgColor\` so manual edits in the inspector work live!
-13. **Word-Level Timestamp & Precise Cut Lock (MANDATORY):** FIRST extract word-by-word timestamps (\`[start] word\`) from the spoken audio in Step 1. Then lock EVERY \`arollClips\`, \`broll\`, \`cameraZoom\`, \`dynamicGfx\`, and \`sfx\` timestamp **word-to-word** to the exact spoken trigger word (\`0.05s\` precision, NO rough rounding or guessing!). Every transition \`sfx[].time\` MUST equal the **exact \`start\` timestamp** of its matching cut/B-Roll/graphic (\`0.00s\` drift).`;
+13. **Word-Level Timestamp & Precise Cut Lock (MANDATORY):** FIRST extract word-by-word timestamps (\`[start] word\`) from the spoken audio in Step 1. Then lock EVERY \`arollClips\`, \`broll\`, \`cameraZoom\`, \`dynamicGfx\`, and \`sfx\` timestamp **word-to-word** to the exact spoken trigger word (\`0.05s\` precision, NO rough rounding or guessing!). Every transition \`sfx[].time\` MUST equal the **exact \`start\` timestamp** of its matching cut/B-Roll/graphic (\`0.00s\` drift).\n14. **Cinematic Sound Design & Music Mixing (Story Feel!):** Visuals explain the story, **sound makes viewers FEEL it**. Follow the emotional arc **Hook → Context → Tension → Reveal → CTA**:\n   - **Riser Anticipation (\`endAt\`):** For \`riser\`/\`swell\`/\`reverse-whoosh\`, set \`endAt\` equal to the EXACT trigger word/cut timestamp so the riser **PEAKS** right at the reveal!\n   - **SFX Role Hierarchy (NO Spam!):** Set \`layer\`: \`"micro"\` (subtle ticks/pills), \`"transition"\` (whoosh/paper/card slides), or \`"impact"\` (boom/subdrop on key emotional beats). Use \`pan\` (\`-1.0\` left → \`+1.0\` right) on directional slides/whip-pans!\n   - **Dramatic BGM Drops & Filter Sweeps (\`musicEffects[]\`):** Use \`"drop"\` or \`"mute"\` (0.4s–1.8s) right before shocking stats/punchlines, \`"lowpass"\` (\`freq: 380–520\`) during suspense/story tension, and \`"swell"\` on emotional peaks/outro. (The app auto-applies vocal-pocket EQ ducking & a master limiter.)`;
 
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
@@ -2344,12 +2345,13 @@ NO-DIALOGUE / MUSIC VIDEO RULES:
 ${sharedDesignRules}
 
 ### COMPACT EXACT JSON SCHEMA
-Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
+Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`musicEffects\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
 - \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
-- \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
+- \`musicEffects[]\`: \`{ start, end, type: "drop"|"mute"|"lowpass"|"swell", freq, gain, fade }\` (dramatic silence drops, muffled tension sweeps & emotional swells)
+- \`sfx[]\`: \`{ time, endAt, type, volume, pan, layer: "micro"|"transition"|"impact", customSfxJs }\` (use \`endAt\` for risers so they PEAK on the exact word/cut!)
 - \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, assets, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
@@ -2387,13 +2389,14 @@ ${sharedDesignRules}
 - Always include at least 1 \`musicTracks[]\` entry with \`name\`, \`start\`, \`end\`, \`clipStart\`, \`clipEnd\`, \`volume\`, \`source\` so the Material Box shows the Background Music upload slot!
 
 ### COMPACT EXACT JSON SCHEMA
-Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\`, \`cameraZoom\`, \`musicTracks\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
+Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\`, \`cameraZoom\`, \`musicTracks\`, \`musicEffects\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
 - \`broll[]\`: \`{ brollIndex, start, end, mediaType, layout, aspectRatio, description, transition, mask, motion, overlayScale, colorGrade, source, sourceUrl, highlights }\`
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
-- \`sfx[]\`: \`{ time, type, volume, customSfxJs }\`
+- \`musicEffects[]\`: \`{ start, end, type: "drop"|"mute"|"lowpass"|"swell", freq, gain, fade }\` (dramatic silence drops, muffled tension sweeps & emotional swells)
+- \`sfx[]\`: \`{ time, endAt, type, volume, pan, layer: "micro"|"transition"|"impact", customSfxJs }\` (use \`endAt\` for risers so they PEAK on the exact word/cut!)
 - \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, assets, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
 
 ### STRICT 4-STEP OUTPUT FORMAT
@@ -2559,6 +2562,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           state.brollCues = [];
           state.popupCues = [];
           state.sfxCues = [];
+          state.musicEffects = [];
           state.cameraCues = [];
           state.captionCues = [];
           state.editPlan = null;
@@ -3057,6 +3061,22 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                 state.popupCues = newPopups;
                 state.sfxCues = newSfx;
                 state.cameraCues = newCams;
+              }
+              if (Array.isArray(data.musicEffects)) {
+                const newMfx = data.musicEffects
+                  .filter((fx) => fx && Number.isFinite(Number(fx.start)) && Number(fx.end) > Number(fx.start))
+                  .map((fx) => ({
+                    start: Math.max(0, Number(fx.start)),
+                    end: Number(fx.end),
+                    type: String(fx.type || "drop").toLowerCase(),
+                    freq: Number.isFinite(Number(fx.freq)) ? Math.max(120, Math.min(18000, Number(fx.freq))) : 420,
+                    gain: Number.isFinite(Number(fx.gain)) ? Math.max(0, Math.min(2.0, Number(fx.gain))) : (String(fx.type || "").toLowerCase() === "mute" ? 0.0 : String(fx.type || "").toLowerCase() === "swell" ? 1.32 : 0.06),
+                    fade: Number.isFinite(Number(fx.fade)) ? Math.max(0.02, Math.min(1.5, Number(fx.fade))) : 0.16
+                  }));
+                if (isAppendPart) state.musicEffects.push(...newMfx);
+                else state.musicEffects = newMfx;
+              } else if (!isAppendPart) {
+                state.musicEffects = [];
               }
               if (Array.isArray(data.arollClips) && data.arollClips.length) {
                 state.arollClips = data.arollClips
@@ -3642,6 +3662,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             musicFadeIn: state.musicFadeIn,
             musicFadeOut: state.musicFadeOut,
             musicOffset: state.musicOffset,
+            musicEffects: state.musicEffects || [],
             duckRatio: state.duckRatio,
             voiceEq: state.voiceEq,
             vignette: state.vignette,
@@ -3795,6 +3816,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           if (d.partStyleLock) state.partStyleLock = d.partStyleLock;
           if (d.activeStyleDna) state.activeStyleDna = d.activeStyleDna;
           if (Array.isArray(d.musicClips)) state.musicClips = d.musicClips;
+          if (Array.isArray(d.musicEffects)) state.musicEffects = d.musicEffects;
           state.arollRelPath = d.arollRelPath || "";
           state.musicRelPath = d.musicRelPath || "";
           state.musicName = d.musicName || "";
@@ -8593,23 +8615,98 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         });
         addCamCueBtn.addEventListener("click", () => addCueAtPlayhead("cam"));
 
-        // 9 Built-in Studio SFX Synthesizer
-        function scheduleSynthSfx(audioCtx, destNode, type, atTime, vol = 1.0) {
-          const sfxV = Math.max(0, Number(vol));
+        // Cinematic SFX Helpers (Layer Hierarchy + Riser endAt Anchor + Music Effects Evaluator)
+        function estimateSfxDuration(type, explicitDur) {
+          if (Number.isFinite(Number(explicitDur)) && Number(explicitDur) > 0.05) return Number(explicitDur);
+          const tk = String(type || "").toLowerCase();
+          if (/riser-long/.test(tk)) return 1.35;
+          if (/rise|riser|swell|reverse-whoosh|build-up|warp/.test(tk)) return 0.65;
+          if (/boom|subdrop|bass-drop|drop-heavy|slam|hit|thud/.test(tk)) return 0.68;
+          if (/whoosh|swoosh|whip|slide|paper/.test(tk)) return 0.48;
+          if (/bell|chime|ding/.test(tk)) return 0.62;
+          return 0.25;
+        }
+        function resolveSfxStartTime(s) {
+          if (!s) return 0;
+          if (s.endAt != null && Number.isFinite(Number(s.endAt))) {
+            const dur = estimateSfxDuration(s.type, s.duration);
+            return Math.max(0, Number((Number(s.endAt) - dur).toFixed(3)));
+          }
+          return Math.max(0, Number(s.time || 0));
+        }
+        function evalMusicEffectsAt(t) {
+          const fxs = state.musicEffects;
+          if (!Array.isArray(fxs) || !fxs.length) return { gainMult: 1.0, lpFreq: 20000 };
+          let gainMult = 1.0;
+          let lpFreq = 20000;
+          for (let i = 0; i < fxs.length; i++) {
+            const fx = fxs[i];
+            if (!fx || !Number.isFinite(fx.start) || !Number.isFinite(fx.end) || fx.end <= fx.start) continue;
+            const fade = Math.min(Math.max(0.02, Number(fx.fade) || 0.16), (fx.end - fx.start) * 0.45);
+            if (t < fx.start - fade || t > fx.end + fade) continue;
+            let w = 1.0;
+            if (t < fx.start) w = Math.max(0, (t - (fx.start - fade)) / fade);
+            else if (t > fx.end) w = Math.max(0, 1 - (t - fx.end) / fade);
+            const ty = String(fx.type || "drop").toLowerCase();
+            if (ty === "lowpass" || ty === "muffle") {
+              const targetF = Number.isFinite(Number(fx.freq)) ? Number(fx.freq) : 420;
+              const curF = targetF + (20000 - targetF) * (1 - w);
+              if (curF < lpFreq) lpFreq = curF;
+            } else if (ty === "swell") {
+              const targetG = Number.isFinite(Number(fx.gain)) ? Number(fx.gain) : 1.32;
+              gainMult *= 1 + (targetG - 1) * w;
+            } else {
+              const targetG = Number.isFinite(Number(fx.gain)) ? Number(fx.gain) : (ty === "mute" ? 0.0 : 0.06);
+              const gVal = 1 + (targetG - 1) * w;
+              if (gVal < gainMult) gainMult = gVal;
+            }
+          }
+          return { gainMult: Math.max(0, Math.min(2.0, gainMult)), lpFreq: Math.max(120, Math.min(20000, lpFreq)) };
+        }
+
+        // Multi-Layer Studio SFX Synthesizer (Stereo Pan + Layer Hierarchy + Anti-Robotic Jitter)
+        let _sfxLastType = "";
+        let _sfxRepeatCount = 0;
+        function scheduleSynthSfx(audioCtx, destNode, type, atTime, vol = 1.0, opts = null) {
+          let sfxV = Math.max(0, Number(vol));
+          if (opts && opts.layer) {
+            const ly = String(opts.layer).toLowerCase();
+            if (ly === "micro") sfxV *= 0.34;
+            else if (ly === "transition") sfxV *= 0.62;
+            else if (ly === "impact") sfxV *= 0.96;
+          }
           if (sfxV <= 0.001) return;
+          const tKey = String(type || "").toLowerCase();
+          if (tKey === _sfxLastType) _sfxRepeatCount = (_sfxRepeatCount + 1) % 7;
+          else { _sfxLastType = tKey; _sfxRepeatCount = 0; }
+          const jitterOn = !opts || opts.autoJitter !== false;
+          const pitchJ = (jitterOn && /pop|click|snap|tick|paper|shutter|ding|coin/.test(tKey))
+            ? (1 + ((((_sfxRepeatCount * 37) % 11) - 5) * 0.011))
+            : 1.0;
+          const gainJ = jitterOn ? (1 + ((((_sfxRepeatCount * 19) % 7) - 3) * 0.02)) : 1.0;
+          sfxV *= gainJ;
+
+          let outNode = destNode;
+          if (opts && Number.isFinite(Number(opts.pan)) && Math.abs(Number(opts.pan)) > 0.02 && audioCtx && typeof audioCtx.createStereoPanner === "function") {
+            const pNode = audioCtx.createStereoPanner();
+            pNode.pan.setValueAtTime(Math.max(-1, Math.min(1, Number(opts.pan))), Math.max(0, atTime));
+            pNode.connect(outNode);
+            outNode = pNode;
+          }
           if (Math.abs(sfxV - 1.0) > 0.01 && audioCtx && typeof audioCtx.createGain === "function") {
             const gWrap = audioCtx.createGain();
             gWrap.gain.value = sfxV;
-            gWrap.connect(destNode);
-            destNode = gWrap;
+            gWrap.connect(outNode);
+            outNode = gWrap;
           }
-          const tKey = String(type || "").toLowerCase();
+          destNode = outNode;
           if (window.DynamicEngine && window.DynamicEngine.playDynamicSfx(audioCtx, destNode, tKey, atTime, sfxV)) return;
           const customBuf = state.decodedSfxMap && (state.decodedSfxMap[tKey] || state.decodedSfxMap[tKey.replace(/\.[^.]+$/, "")]);
           if (customBuf) {
             try {
               const src = audioCtx.createBufferSource();
               src.buffer = customBuf;
+              if (Math.abs(pitchJ - 1.0) > 0.002) src.playbackRate.setValueAtTime(pitchJ, Math.max(0, atTime));
               src.connect(destNode);
               src.start(Math.max(0, atTime));
               return;
@@ -8656,79 +8753,106 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const src = audioCtx.createBufferSource(); src.buffer = buf; return src;
           };
           if (resolvedType === "whoosh" || resolvedType === "swoosh") {
-            const dur = resolvedType === "swoosh" ? 0.42 : 0.52;
+            const dur = resolvedType === "swoosh" ? 0.42 : 0.54;
             const n = makeNoise(dur);
-            const f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = resolvedType === "swoosh" ? 3.2 : 1.8;
-            f.frequency.setValueAtTime(resolvedType === "swoosh" ? 380 : 220, atTime);
-            f.frequency.exponentialRampToValueAtTime(resolvedType === "swoosh" ? 3200 : 1800, atTime + dur * 0.44);
-            f.frequency.exponentialRampToValueAtTime(280, atTime + dur);
+            const f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = resolvedType === "swoosh" ? 3.2 : 1.7;
+            f.frequency.setValueAtTime((resolvedType === "swoosh" ? 380 : 210) * pitchJ, atTime);
+            f.frequency.exponentialRampToValueAtTime((resolvedType === "swoosh" ? 3400 : 2000) * pitchJ, atTime + dur * 0.44);
+            f.frequency.exponentialRampToValueAtTime(260, atTime + dur);
             const g = audioCtx.createGain();
-            g.gain.setValueAtTime(0.001, atTime); g.gain.linearRampToValueAtTime(0.42, atTime + dur * 0.44); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            g.gain.setValueAtTime(0.001, atTime); g.gain.linearRampToValueAtTime(0.42, atTime + dur * 0.42); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
             n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur);
+            const n2 = makeNoise(dur * 0.85), hp2 = audioCtx.createBiquadFilter(), g2 = audioCtx.createGain();
+            hp2.type = "highpass"; hp2.frequency.value = 3200;
+            g2.gain.setValueAtTime(0.001, atTime); g2.gain.linearRampToValueAtTime(0.11, atTime + dur * 0.42); g2.gain.exponentialRampToValueAtTime(0.001, atTime + dur * 0.85);
+            n2.connect(hp2); hp2.connect(g2); g2.connect(destNode); n2.start(atTime); n2.stop(atTime + dur * 0.85);
           } else if (resolvedType === "pop") {
             const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-            osc.type = "sine"; osc.frequency.setValueAtTime(520, atTime); osc.frequency.exponentialRampToValueAtTime(140, atTime + 0.09);
-            g.gain.setValueAtTime(0.45, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.09);
-            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.1);
+            osc.type = "sine"; osc.frequency.setValueAtTime(540 * pitchJ, atTime); osc.frequency.exponentialRampToValueAtTime(145 * pitchJ, atTime + 0.085);
+            g.gain.setValueAtTime(0.42, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.09);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.095);
           } else if (resolvedType === "paper") {
-            const n = makeNoise(0.46);
-            const f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.frequency.setValueAtTime(1400, atTime); f.frequency.exponentialRampToValueAtTime(3600, atTime + 0.22); f.Q.value = 1.4;
+            const n = makeNoise(0.44);
+            const f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.frequency.setValueAtTime(1350 * pitchJ, atTime); f.frequency.exponentialRampToValueAtTime(3800 * pitchJ, atTime + 0.18); f.Q.value = 1.6;
             const g = audioCtx.createGain();
-            g.gain.setValueAtTime(0.001, atTime); g.gain.linearRampToValueAtTime(0.34, atTime + 0.20); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.46);
-            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.46);
+            g.gain.setValueAtTime(0.001, atTime); g.gain.linearRampToValueAtTime(0.32, atTime + 0.14); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.44);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.44);
+            const n2 = makeNoise(0.18), bp2 = audioCtx.createBiquadFilter(), g2 = audioCtx.createGain();
+            bp2.type = "highpass"; bp2.frequency.value = 2600 * pitchJ;
+            g2.gain.setValueAtTime(0.12, atTime + 0.04); g2.gain.exponentialRampToValueAtTime(0.001, atTime + 0.22);
+            n2.connect(bp2); bp2.connect(g2); g2.connect(destNode); n2.start(atTime + 0.04); n2.stop(atTime + 0.22);
           } else if (resolvedType === "rip") {
-            const n = makeNoise(0.22);
-            const f = audioCtx.createBiquadFilter(); f.type = "highpass"; f.frequency.setValueAtTime(2200, atTime);
+            const n = makeNoise(0.24);
+            const f = audioCtx.createBiquadFilter(); f.type = "highpass"; f.frequency.setValueAtTime(2100 * pitchJ, atTime);
             const g = audioCtx.createGain();
-            g.gain.setValueAtTime(0.45, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.22);
-            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.22);
+            g.gain.setValueAtTime(0.44, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.24);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.24);
           } else if (resolvedType === "shutter") {
-            const n = makeNoise(0.06);
-            const f = audioCtx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 2800;
-            const g = audioCtx.createGain();
-            g.gain.setValueAtTime(0.5, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.05);
-            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.06);
+            [0, 0.055].forEach((dOff, i) => {
+              const d = i === 0 ? 0.032 : 0.045;
+              const n = makeNoise(d), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+              f.type = "highpass"; f.frequency.value = (i === 0 ? 3100 : 2300) * pitchJ;
+              g.gain.setValueAtTime(i === 0 ? 0.46 : 0.34, atTime + dOff); g.gain.exponentialRampToValueAtTime(0.001, atTime + dOff + d);
+              n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime + dOff); n.stop(atTime + dOff + d);
+            });
           } else if (resolvedType === "bell") {
             [880, 1320, 1760].forEach((freq, idx) => {
               const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-              osc.type = "sine"; osc.frequency.setValueAtTime(freq, atTime);
-              g.gain.setValueAtTime(0.20 / (idx + 1), atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.75);
-              osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.76);
+              osc.type = "sine"; osc.frequency.setValueAtTime(freq * pitchJ, atTime);
+              g.gain.setValueAtTime(0.20 / (idx + 1), atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.78);
+              osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.80);
             });
           } else if (resolvedType === "subdrop") {
             const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-            osc.type = "sine"; osc.frequency.setValueAtTime(110, atTime); osc.frequency.exponentialRampToValueAtTime(34, atTime + 0.65);
-            g.gain.setValueAtTime(0.58, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.68);
-            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.68);
+            osc.type = "sine"; osc.frequency.setValueAtTime(102, atTime); osc.frequency.exponentialRampToValueAtTime(28, atTime + 0.72);
+            g.gain.setValueAtTime(0.62, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.76);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.78);
+            const h2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+            h2.type = "triangle"; h2.frequency.setValueAtTime(204, atTime); h2.frequency.exponentialRampToValueAtTime(56, atTime + 0.35);
+            g2.gain.setValueAtTime(0.14, atTime); g2.gain.exponentialRampToValueAtTime(0.001, atTime + 0.38);
+            h2.connect(g2); g2.connect(destNode); h2.start(atTime); h2.stop(atTime + 0.40);
           } else if (resolvedType === "sparkle") {
             [1200, 1600, 2100, 2600].forEach((freq, idx) => {
               const t0 = atTime + idx * 0.045;
               const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-              osc.type = "triangle"; osc.frequency.setValueAtTime(freq, t0);
-              g.gain.setValueAtTime(0.16, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
-              osc.connect(g); g.connect(destNode); osc.start(t0); osc.stop(t0 + 0.26);
+              osc.type = "triangle"; osc.frequency.setValueAtTime(freq * pitchJ, t0);
+              g.gain.setValueAtTime(0.15, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.28);
+              osc.connect(g); g.connect(destNode); osc.start(t0); osc.stop(t0 + 0.30);
             });
           } else if (resolvedType === "click" || resolvedType === "snap") {
             const dur = resolvedType === "snap" ? 0.06 : 0.03;
             const n = makeNoise(dur), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
-            f.type = "highpass"; f.frequency.value = resolvedType === "snap" ? 1800 : 2800;
-            g.gain.setValueAtTime(0.5, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            f.type = "highpass"; f.frequency.value = (resolvedType === "snap" ? 1800 : 2800) * pitchJ;
+            g.gain.setValueAtTime(0.46, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
             n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur);
           } else if (resolvedType === "boom") {
             const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-            osc.type = "sine"; osc.frequency.setValueAtTime(115, atTime); osc.frequency.exponentialRampToValueAtTime(32, atTime + 0.55);
-            g.gain.setValueAtTime(0.75, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.65);
-            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.66);
+            osc.type = "sine"; osc.frequency.setValueAtTime(118, atTime); osc.frequency.exponentialRampToValueAtTime(30, atTime + 0.62);
+            g.gain.setValueAtTime(0.72, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.72);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.74);
+            const pOsc = audioCtx.createOscillator(), pg = audioCtx.createGain();
+            pOsc.type = "triangle"; pOsc.frequency.setValueAtTime(215, atTime); pOsc.frequency.exponentialRampToValueAtTime(62, atTime + 0.14);
+            pg.gain.setValueAtTime(0.32, atTime); pg.gain.exponentialRampToValueAtTime(0.001, atTime + 0.16);
+            pOsc.connect(pg); pg.connect(destNode); pOsc.start(atTime); pOsc.stop(atTime + 0.17);
+            const nb = makeNoise(0.26), lpf = audioCtx.createBiquadFilter(), ng = audioCtx.createGain();
+            lpf.type = "lowpass"; lpf.frequency.setValueAtTime(950, atTime); lpf.frequency.exponentialRampToValueAtTime(140, atTime + 0.26);
+            ng.gain.setValueAtTime(0.28, atTime); ng.gain.exponentialRampToValueAtTime(0.001, atTime + 0.26);
+            nb.connect(lpf); lpf.connect(ng); ng.connect(destNode); nb.start(atTime); nb.stop(atTime + 0.26);
           } else if (resolvedType === "rise") {
-            const dur = 0.65, n = makeNoise(dur), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
-            f.type = "bandpass"; f.Q.value = 4; f.frequency.setValueAtTime(220, atTime); f.frequency.exponentialRampToValueAtTime(2600, atTime + dur);
-            g.gain.setValueAtTime(0.01, atTime); g.gain.linearRampToValueAtTime(0.38, atTime + dur * 0.9); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            const dur = estimateSfxDuration(tKey, opts && opts.duration);
+            const n = makeNoise(dur), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+            f.type = "bandpass"; f.Q.value = 3.6; f.frequency.setValueAtTime(200, atTime); f.frequency.exponentialRampToValueAtTime(2900, atTime + dur);
+            g.gain.setValueAtTime(0.005, atTime); g.gain.linearRampToValueAtTime(0.36, atTime + dur * 0.92); g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
             n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur);
+            const rOsc = audioCtx.createOscillator(), rg = audioCtx.createGain();
+            rOsc.type = "sine"; rOsc.frequency.setValueAtTime(135, atTime); rOsc.frequency.exponentialRampToValueAtTime(720, atTime + dur);
+            rg.gain.setValueAtTime(0.003, atTime); rg.gain.linearRampToValueAtTime(0.14, atTime + dur * 0.92); rg.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+            rOsc.connect(rg); rg.connect(destNode); rOsc.start(atTime); rOsc.stop(atTime + dur + 0.01);
           } else if (resolvedType === "ding") {
             const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-            osc.type = "sine"; osc.frequency.setValueAtTime(1046.5, atTime);
-            g.gain.setValueAtTime(0.35, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.55);
-            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.56);
+            osc.type = "sine"; osc.frequency.setValueAtTime(1046.5 * pitchJ, atTime);
+            g.gain.setValueAtTime(0.32, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.58);
+            osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.60);
           } else if (resolvedType === "glitch") {
             const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
             osc.type = "sawtooth"; osc.frequency.setValueAtTime(880, atTime); osc.frequency.setValueAtTime(220, atTime + 0.04); osc.frequency.setValueAtTime(1320, atTime + 0.08);
@@ -12232,10 +12356,20 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (previewAudioCtx && previewAudioCtx.state === "suspended") {
             previewAudioCtx.resume().catch(() => {});
           }
+          if (previewAudioCtx && !window._previewMasterLim) {
+            const mLim = previewAudioCtx.createDynamicsCompressor();
+            mLim.threshold.value = -1.5;
+            mLim.knee.value = 3;
+            mLim.ratio.value = 12;
+            mLim.attack.value = 0.003;
+            mLim.release.value = 0.12;
+            mLim.connect(previewAudioCtx.destination);
+            window._previewMasterLim = mLim;
+          }
           if (previewAudioCtx && !previewSfxGain) {
             previewSfxGain = previewAudioCtx.createGain();
             previewSfxGain.gain.value = state.sfxVol != null ? Number(state.sfxVol) : 1.0;
-            previewSfxGain.connect(previewAudioCtx.destination);
+            previewSfxGain.connect(window._previewMasterLim || previewAudioCtx.destination);
           }
           if (previewAudioCtx && !previewVoiceConnected && mainVideo) {
             try {
@@ -12255,7 +12389,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               vSrc.connect(previewVoiceGain);
               previewVoiceGain.connect(previewVoiceComp);
               previewVoiceComp.connect(previewVoiceAnalyser);
-              previewVoiceAnalyser.connect(previewAudioCtx.destination);
+              previewVoiceAnalyser.connect(window._previewMasterLim || previewAudioCtx.destination);
               previewVoiceConnected = true;
               mainVideo.volume = 1;
             } catch (e) {
@@ -12325,12 +12459,18 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               g.gain.setValueAtTime(1.0, foStart);
               g.gain.linearRampToValueAtTime(0.001, playEndT);
             }
-            src.connect(duckGain);
+            const eqDip = ctx.createBiquadFilter();
+            eqDip.type = "peaking"; eqDip.frequency.value = 1200; eqDip.Q.value = 1.1; eqDip.gain.value = 0;
+            const fxFilter = ctx.createBiquadFilter();
+            fxFilter.type = "lowpass"; fxFilter.frequency.value = 20000; fxFilter.Q.value = 0.85;
+            src.connect(eqDip);
+            eqDip.connect(fxFilter);
+            fxFilter.connect(duckGain);
             duckGain.connect(g);
-            g.connect(ctx.destination);
+            g.connect(window._previewMasterLim || ctx.destination);
             const off = Math.max(0, (baseOff + Math.max(0, curT - effStart))) % Math.max(0.1, buf.duration || 1);
             src.start(playStartT, off, remDur);
-            previewMusicNodes.push({ src, g, duckGain, baseVol, norm, mc, buf, effStart, baseOff, duckMult: 1.0, isDucked: false, lastSpeechT: -999 });
+            previewMusicNodes.push({ src, g, duckGain, eqDip, fxFilter, baseVol, norm, mc, buf, effStart, baseOff, duckMult: 1.0, isDucked: false, lastSpeechT: -999 });
             if (idx === 0) { previewMusicSrc = src; previewMusicGain = duckGain; }
           });
           updatePreviewMusicDucking(curT, true);
@@ -12380,11 +12520,20 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               n.isDucked = false;
               n.duckMult = 1.0;
             }
-            const tgt = n.isDucked
+            const mfx = evalMusicEffectsAt(t);
+            const baseTgt = n.isDucked
               ? (curBase > 0.005 ? Math.max(0.032, curBase * dynNorm * duckRatio) : 0)
               : Math.max(0, curBase * dynNorm);
-            if (immediate) n.duckGain.gain.setValueAtTime(tgt, nowT);
-            else n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.14);
+            const tgt = Math.max(0, baseTgt * mfx.gainMult);
+            if (immediate) {
+              n.duckGain.gain.setValueAtTime(tgt, nowT);
+              if (n.eqDip) n.eqDip.gain.setValueAtTime(n.isDucked ? -6.5 : 0, nowT);
+              if (n.fxFilter) n.fxFilter.frequency.setValueAtTime(mfx.lpFreq, nowT);
+            } else {
+              n.duckGain.gain.setTargetAtTime(tgt, nowT, n.isDucked ? 0.06 : 0.12);
+              if (n.eqDip) n.eqDip.gain.setTargetAtTime(n.isDucked ? -6.5 : 0, nowT, n.isDucked ? 0.06 : 0.16);
+              if (n.fxFilter) n.fxFilter.frequency.setTargetAtTime(mfx.lpFreq, nowT, 0.05);
+            }
           });
         }
 
@@ -12432,7 +12581,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           }
           if (t < lastAudioT) return;
           const explicitTimesThisTick = [];
-          const checkFire = (key, cueTime, sfxType, clipVol = 1.0, isExplicit = false) => {
+          const checkFire = (key, cueTime, sfxType, clipVol = 1.0, isExplicit = false, opts = null) => {
             if (!sfxType || sfxType === "none" || firedAudioKeys.has(key)) return;
             if (cueTime >= lastAudioT - 0.008 && cueTime <= t + 0.012) {
               if (isExplicit) {
@@ -12442,19 +12591,19 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 firedAudioKeys.add(dupSig);
                 explicitTimesThisTick.push(cueTime);
                 lastCueAutoSfxT = Math.max(lastCueAutoSfxT, cueTime);
-                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol);
+                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol, opts);
               } else {
                 firedAudioKeys.add(key);
                 if (explicitTimesThisTick.some((et) => Math.abs(et - cueTime) <= 0.12)) return;
                 if (Math.abs(cueTime - lastCueAutoSfxT) <= 0.12) return;
                 lastCueAutoSfxT = cueTime;
-                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol);
+                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol, opts);
               }
             }
           };
-          state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, s.time, s.type, s.volume != null ? Number(s.volume) : 1.0, true));
-          state.brollCues.forEach((b, i) => { if (getBrollTransHalf(b) > 0 || b.mediaType === "png") checkFire(`b_${i}`, getBrollSfxTriggerTime(b), b.sfx, 1.0, false); });
-          state.popupCues.forEach((p, i) => checkFire(`p_${i}`, p.start, p.sfx, 1.0, false));
+          state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, resolveSfxStartTime(s), s.type, s.volume != null ? Number(s.volume) : 1.0, true, { pan: s.pan, layer: s.layer, duration: s.duration }));
+          state.brollCues.forEach((b, i) => { if (getBrollTransHalf(b) > 0 || b.mediaType === "png") checkFire(`b_${i}`, getBrollSfxTriggerTime(b), b.sfx, 1.0, false, { layer: "transition" }); });
+          state.popupCues.forEach((p, i) => checkFire(`p_${i}`, p.start, p.sfx, 1.0, false, { layer: "micro" }));
           lastAudioT = t;
         }
 
@@ -13095,6 +13244,9 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               try {
               const sr = mixSr;
               const off = new OfflineAudioContext(2, Math.max(1, Math.ceil(outDur * sr)), sr);
+              const expMasterLim = off.createDynamicsCompressor();
+              expMasterLim.threshold.value = -1.5; expMasterLim.knee.value = 3; expMasterLim.ratio.value = 12; expMasterLim.attack.value = 0.003; expMasterLim.release.value = 0.12;
+              expMasterLim.connect(off.destination);
               if (state.decodedVoice) {
                 const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 85;
                 const comp = off.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
@@ -13103,7 +13255,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 else if (state.voiceEq === "warm") { eqNode.type = "lowshelf"; eqNode.frequency.value = 220; eqNode.gain.value = 4.0; }
                 else { eqNode.type = "peaking"; eqNode.gain.value = 0; }
                 const vGain = off.createGain(); vGain.gain.value = state.voiceVol != null ? Number(state.voiceVol) : 1.0;
-                hp.connect(eqNode); eqNode.connect(comp); comp.connect(vGain); vGain.connect(off.destination);
+                hp.connect(eqNode); eqNode.connect(comp); comp.connect(vGain); vGain.connect(expMasterLim);
                 let outCursor = 0;
                 keptClips.forEach((c) => {
                   const segLen = c.end - c.start;
@@ -13139,6 +13291,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 if (mcOutDur <= 0.05) return;
                 const mSrc = off.createBufferSource();
                 mSrc.buffer = mBuf; mSrc.loop = true;
+                const mEqDip = off.createBiquadFilter(); mEqDip.type = "peaking"; mEqDip.frequency.value = 1200; mEqDip.Q.value = 1.1; mEqDip.gain.value = 0;
+                const mFxFilter = off.createBiquadFilter(); mFxFilter.type = "lowpass"; mFxFilter.frequency.value = 20000; mFxFilter.Q.value = 0.85;
                 const mGain = off.createGain();
                 const mFadeGain = off.createGain();
                 const mOff0 = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0)));
@@ -13167,10 +13321,14 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   } else if (!isTimeInAroll(srcT)) {
                     isDucked = false;
                   }
-                  const tgt = (isDucked && duckRatio < 0.99)
+                  const mfx = evalMusicEffectsAt(srcT);
+                  const baseTgt = (isDucked && duckRatio < 0.99)
                     ? (kfVol > 0.005 ? Math.max(0.032, kfVol * dynNorm * duckRatio) : 0)
                     : Math.max(0, kfVol * dynNorm);
-                  mGain.gain.setTargetAtTime(tgt, tAt, isDucked ? 0.06 : 0.14);
+                  const tgt = Math.max(0, baseTgt * mfx.gainMult);
+                  mGain.gain.setTargetAtTime(tgt, tAt, isDucked ? 0.06 : 0.12);
+                  mEqDip.gain.setTargetAtTime((isDucked && duckRatio < 0.99) ? -6.5 : 0, tAt, isDucked ? 0.06 : 0.16);
+                  mFxFilter.frequency.setTargetAtTime(mfx.lpFreq, tAt, 0.05);
                 }
                 const mcXfade = Number(mc.crossfadeSec);
                 const effXfade = Number.isFinite(mcXfade) && mcXfade > 0 ? mcXfade : xfadeOut;
@@ -13182,33 +13340,34 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   mFadeGain.gain.setValueAtTime(1.0, Math.max(mcOutStart, mcOutEnd - fadeOutLen));
                   mFadeGain.gain.linearRampToValueAtTime(0.001, mcOutEnd);
                 }
-                mSrc.connect(mGain); mGain.connect(mFadeGain); mFadeGain.connect(off.destination);
+                mSrc.connect(mEqDip); mEqDip.connect(mFxFilter); mFxFilter.connect(mGain); mGain.connect(mFadeGain); mFadeGain.connect(expMasterLim);
                 const mOff = Math.max(0, Number(mc.offset != null ? mc.offset : (state.musicOffset || 0))) % Math.max(0.1, mBuf.duration || 1);
                 mSrc.start(mcOutStart, mOff, mcOutDur);
               });
-              const sfxMaster = off.createGain(); sfxMaster.gain.value = sfxTrackMuted ? 0 : (state.sfxVol != null ? Number(state.sfxVol) : 1.0); sfxMaster.connect(off.destination);
+              const sfxMaster = off.createGain(); sfxMaster.gain.value = sfxTrackMuted ? 0 : (state.sfxVol != null ? Number(state.sfxVol) : 1.0); sfxMaster.connect(expMasterLim);
               const expScheduledTimes = [];
               state.sfxCues.forEach((s) => {
-                if (!s.type || s.type === "none" || !isTimeInAroll(s.time)) return;
-                const atT = Math.max(0, mapSrcToOut(s.time));
+                const effSfxT = resolveSfxStartTime(s);
+                if (!s.type || s.type === "none" || !isTimeInAroll(effSfxT)) return;
+                const atT = Math.max(0, mapSrcToOut(effSfxT));
                 expScheduledTimes.push(atT);
-                scheduleSynthSfx(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0);
+                scheduleSynthSfx(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0, { pan: s.pan, layer: s.layer, duration: s.duration });
               });
               const expAutoCues = [];
               state.brollCues.forEach((b) => {
                 if (b.sfx && b.sfx !== "none" && (getBrollTransHalf(b) > 0 || b.mediaType === "png") && isTimeInAroll(b.start)) {
-                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(getBrollSfxTriggerTime(b))), type: b.sfx });
+                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(getBrollSfxTriggerTime(b))), type: b.sfx, layer: "transition" });
                 }
               });
               state.popupCues.forEach((p) => {
                 if (p.sfx && p.sfx !== "none" && isTimeInAroll(p.start)) {
-                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(p.start)), type: p.sfx });
+                  expAutoCues.push({ atT: Math.max(0, mapSrcToOut(p.start)), type: p.sfx, layer: "micro" });
                 }
               });
               expAutoCues.sort((a, b) => a.atT - b.atT).forEach((ac) => {
                 if (expScheduledTimes.some((st) => Math.abs(st - ac.atT) <= 0.12)) return;
                 expScheduledTimes.push(ac.atT);
-                scheduleSynthSfx(off, sfxMaster, ac.type, ac.atT, 1.0);
+                scheduleSynthSfx(off, sfxMaster, ac.type, ac.atT, 1.0, { layer: ac.layer });
               });
               mixedAudioBuf = await off.startRendering();
               } catch (audErr) {
