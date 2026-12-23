@@ -427,7 +427,7 @@ public class GpuExportPlugin extends Plugin {
                     int outIdx = codec.dequeueOutputBuffer(info, 8000);
                     if (outIdx >= 0) {
                         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
-                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - 12000L || outputDone);
+                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - 12000L || (outputDone && lastPtsUs < 0));
                         if (render) {
                             synchronized (sync) { avail = false; }
                             codec.releaseOutputBuffer(outIdx, true);
@@ -518,6 +518,9 @@ public class GpuExportPlugin extends Plugin {
             String loadedBrImgPath = "";
             File arPcmTmp = null;
             int[] fboIds = new int[2];
+        int[] freezeFboArr = new int[1];
+        int[] freezeTexArr = new int[1];
+        boolean hasFreezeFrame = false;
             int[] fboTexIds = new int[2];
 
             try {
@@ -589,6 +592,16 @@ public class GpuExportPlugin extends Plugin {
                     GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIds[fi]);
                     GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, fboTexIds[fi], 0);
                 }
+                GLES20.glGenFramebuffers(1, freezeFboArr, 0);
+                GLES20.glGenTextures(1, freezeTexArr, 0);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, freezeTexArr[0]);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, freezeFboArr[0]);
+                GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, freezeTexArr[0], 0);
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
                 int[] brImgTexArr = new int[1];
                 GLES20.glGenTextures(1, brImgTexArr, 0);
@@ -751,6 +764,10 @@ public class GpuExportPlugin extends Plugin {
                 FloatBuffer fb = ByteBuffer.allocateDirect(FULL_QUAD.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
                 fb.put(FULL_QUAD).position(0);
 
+                boolean hasAnyHoldGap = false;
+                for (ClipSeg csCheck : clips) {
+                    if (csCheck != null && csCheck.isGap && csCheck.holdFrame) { hasAnyHoldGap = true; break; }
+                }
                 stage[0] = "gpu-frame-loop";
                 for (int fIdx = 0; fIdx < totalFrames && !cancelled; fIdx++) {
                     double outT = fIdx / (double) fps;
@@ -759,7 +776,7 @@ public class GpuExportPlugin extends Plugin {
                     float camSc = getCameraScaleAt(camCues, srcT);
 
                     boolean inGapSeg = (activeClip != null && activeClip.isGap);
-                    if (!inGapSeg || (activeClip.holdFrame && arDec.lastPtsUs < 0)) {
+                    if (activeClip != null && (!inGapSeg || (activeClip.holdFrame && !hasFreezeFrame))) {
                         arDec.decodeTo((long) (srcT * 1_000_000.0));
                     }
 
@@ -799,6 +816,15 @@ public class GpuExportPlugin extends Plugin {
                         }
                     }
 
+                    if (hasAnyHoldGap && activeClip != null && (!inGapSeg || !hasFreezeFrame) && arDec.lastPtsUs >= 0 && freezeFboArr[0] != 0) {
+                        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, freezeFboArr[0]);
+                        GLES20.glViewport(0, 0, w, h);
+                        GLES20.glClearColor(0f, 0f, 0f, 1f);
+                        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, 0f, 0f, camSc, false, 1f);
+                        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+                        hasFreezeFrame = true;
+                    }
                     GLES20.glViewport(0, 0, w, h);
                     GLES20.glClearColor(0f, 0f, 0f, 1f);
                     GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
@@ -1237,12 +1263,16 @@ public class GpuExportPlugin extends Plugin {
                         || (activeBrImg != null && (brImgAlpha < 0.995f || Math.abs(brImgDx) > 0.005f || Math.abs(brImgDy) > 0.005f))
                         || Math.abs(arTransDx) > 0.005f || Math.abs(arTransDy) > 0.005f || (activeOv != null && activeOv.arTrans);
                     if ("split-top".equals(lay) || "split-bottom".equals(lay)) {
-                        if (splitMoving) {
+                        if (splitMoving && !inGapSeg) {
                             drawOesQuad(progOes, fb, arDec, new float[]{-1f, -1f, 1f, 1f}, arDrawClip, w, h, splitYBias, 0f, 0f, camSc, false, 1f);
                         }
                         boolean arOnBottom = brollDrivesSplit ? "split-top".equals(lay) : "split-bottom".equals(lay);
                         float[] arRect = arOnBottom ? new float[]{-1f + arTransDx, -1f + arTransDy, 1f + arTransDx, 0f + arTransDy} : new float[]{-1f + arTransDx, 0f + arTransDy, 1f + arTransDx, 1f + arTransDy};
-                        drawOesQuadEx(progOes, fb, arDec, arRect, arDrawClip, w, h / 2, splitXBias, splitYBias, 0f, 0f, splitCamSc * arTransZoom, false, 1f);
+                        if (!inGapSeg) {
+                            drawOesQuadEx(progOes, fb, arDec, arRect, arDrawClip, w, h / 2, splitXBias, splitYBias, 0f, 0f, splitCamSc * arTransZoom, false, 1f);
+                        } else if (activeClip != null && activeClip.holdFrame && hasFreezeFrame) {
+                            draw2dOverlay(prog2d, fb, freezeTexArr[0]);
+                        }
                         if (activeBr != null && brDec != null) {
                             float[] brRect = arOnBottom ? new float[]{-1f + brDx, 0f + brDy, 1f + brDx, 1f + brDy} : new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 0f + brDy};
                             drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w, h / 2, 0.5f, 0f, 0f, brZoom, false, brAlpha);
@@ -1251,12 +1281,16 @@ public class GpuExportPlugin extends Plugin {
                             drawImgQuad(progImg, fb, brImgTexId, brImgW, brImgH, brRect, activeBrImg.clip, w, h / 2, 0.5f + brImgPanX, 0.5f, 0f, 0f, brImgZoom, brImgAlpha);
                         }
                     } else if ("split-left".equals(lay) || "split-right".equals(lay)) {
-                        if (splitMoving) {
+                        if (splitMoving && !inGapSeg) {
                             drawOesQuad(progOes, fb, arDec, new float[]{-1f, -1f, 1f, 1f}, arDrawClip, w, h, 0.5f, 0f, 0f, camSc, false, 1f);
                         }
                         boolean arOnRight = brollDrivesSplit ? "split-left".equals(lay) : "split-right".equals(lay);
                         float[] arRect = arOnRight ? new float[]{0f + arTransDx, -1f + arTransDy, 1f + arTransDx, 1f + arTransDy} : new float[]{-1f + arTransDx, -1f + arTransDy, 0f + arTransDx, 1f + arTransDy};
-                        drawOesQuadEx(progOes, fb, arDec, arRect, arDrawClip, w / 2, h, splitXBias, splitYBias, 0f, 0f, splitCamSc * arTransZoom, false, 1f);
+                        if (!inGapSeg) {
+                            drawOesQuadEx(progOes, fb, arDec, arRect, arDrawClip, w / 2, h, splitXBias, splitYBias, 0f, 0f, splitCamSc * arTransZoom, false, 1f);
+                        } else if (activeClip != null && activeClip.holdFrame && hasFreezeFrame) {
+                            draw2dOverlay(prog2d, fb, freezeTexArr[0]);
+                        }
                         if (activeBr != null && brDec != null) {
                             float[] brRect = arOnRight ? new float[]{-1f + brDx, -1f + brDy, 0f + brDx, 1f + brDy} : new float[]{0f + brDx, -1f + brDy, 1f + brDx, 1f + brDy};
                             drawOesQuad(progOes, fb, brDec, brRect, activeBr.clip, w / 2, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
@@ -1271,7 +1305,11 @@ public class GpuExportPlugin extends Plugin {
                         drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, activeBr.clip, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
                         drawArPipAfterOv = !inGapSeg;
                     } else if (activeBr != null && brDec != null && "card-square".equals(lay)) {
-                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                        if (!inGapSeg) {
+                            drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                        } else if (activeClip != null && activeClip.holdFrame && hasFreezeFrame) {
+                            draw2dOverlay(prog2d, fb, freezeTexArr[0]);
+                        }
                         boolean isVertCard = h > w;
                         float cardSc = Math.max(0.4f, Math.min(1.8f, (float) (activeBr.clip != null && activeBr.clip.scale > 0 ? activeBr.clip.scale : 1.0)));
                         float sidePx = (isVertCard ? (w * 0.58f) : (h * 0.44f)) * cardSc;
@@ -1284,8 +1322,12 @@ public class GpuExportPlugin extends Plugin {
                         float[] cRect = new float[]{ ndcCx - ndcW * 0.5f, ndcCy - ndcH * 0.5f, ndcCx + ndcW * 0.5f, ndcCy + ndcH * 0.5f };
                         drawOesQuad(progOes, fb, brDec, cRect, activeBr.clip, (int) Math.max(16, sidePx), (int) Math.max(16, sidePx), 0.5f, 12f, 0f, brZoom, false, brAlpha);
                     } else if ("pip-aroll".equals(ovArLay) || (activeClip != null && ("pip".equals(activeClip.layout) || "pip-circle".equals(activeClip.layout)))) {
-                        drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
-                        drawArPipAfterOv = true;
+                        if (!inGapSeg) {
+                            drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
+                            drawArPipAfterOv = true;
+                        } else if (activeClip != null && activeClip.holdFrame && hasFreezeFrame) {
+                            draw2dOverlay(prog2d, fb, freezeTexArr[0]);
+                        }
                     } else {
                         float arInDx = 0f, arInDy = 0f, arInSc = 1f, arInAl = 1f;
                         boolean arNearBrollJoin = false;
@@ -1327,7 +1369,11 @@ public class GpuExportPlugin extends Plugin {
                                     else if ("zoom".equals(atr)) { arInAl = e; arInSc = 0.85f + 0.15f * e; }
                                 }
                             }
-                            if (!inGapSeg || activeClip.holdFrame) {
+                            if (inGapSeg) {
+                                if (activeClip != null && activeClip.holdFrame && hasFreezeFrame) {
+                                    draw2dOverlay(prog2d, fb, freezeTexArr[0]);
+                                }
+                            } else if (activeClip != null) {
                                 float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
                                 float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
                                 drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
@@ -1518,6 +1564,8 @@ public class GpuExportPlugin extends Plugin {
                 if (brImgTexId != 0) { try { GLES20.glDeleteTextures(1, new int[]{brImgTexId}, 0); } catch (Exception ignored) {} }
                 if (fboTexIds[0] != 0 || fboTexIds[1] != 0) { try { GLES20.glDeleteTextures(2, fboTexIds, 0); } catch (Exception ignored) {} }
                 if (fboIds[0] != 0 || fboIds[1] != 0) { try { GLES20.glDeleteFramebuffers(2, fboIds, 0); } catch (Exception ignored) {} }
+                if (freezeFboArr[0] != 0) { try { GLES20.glDeleteFramebuffers(1, freezeFboArr, 0); } catch (Exception ignored) {} }
+                if (freezeTexArr[0] != 0) { try { GLES20.glDeleteTextures(1, freezeTexArr, 0); } catch (Exception ignored) {} }
                 if (vEnc != null) { try { vEnc.stop(); vEnc.release(); } catch (Exception ignored) {} }
                 if (aEnc != null) { try { aEnc.stop(); aEnc.release(); } catch (Exception ignored) {} }
                 if (muxer != null) { try { muxer.stop(); muxer.release(); } catch (Exception ignored) {} }
