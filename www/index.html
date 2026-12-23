@@ -2333,7 +2333,7 @@
           const builtInSkillsCatalog = `\n### APP BUILT-IN TECHNIQUES CATALOG (Prefer These — Faster, Cleaner & 100% Manually Editable!)
 Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` needed unless building something brand new!) and pass fresh topic-matched \`params\`:
 - **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\`
-- **2.5D/3D Techniques (USE THESE for hero hooks, reveals, maps & depth scenes!):** \`3d_map_flyover\` (\`pitch\`, \`zoomFrom\`, \`zoomTo\`) | \`3d_card_flip\` | \`3d_parallax_scene\` (\`depth\`) — aim for 1–2 3D hero scenes per video alongside 2D callouts!
+- **Universal Dynamic WebGL 3D Composer (\`"technique": "3d_scene"\` — BUILD ANY 3D OBJECT FROM SCRIPT!):** Pass \`params.scene: { camera: { dist, pitch, orbitSpeed }, objects: [{ type: "box"|"sphere"|"cylinder"|"cone"|"pyramid"|"torus"|"plane", pos:[x,y,z], rot:[rx,ry,rz], scale:[sx,sy,sz], color:"#hex", alpha:1, metallic:0.6, texKey:"optionalAssetKey", anim:{ spinY:1.2, bob:0.06, pulse:0.08, orbit:1.5, orbitR:0.9, grow:true, growY:true } }], backdropColor:"#132033", backdropBlur:true }\`. **ZERO BLACK SCREEN RULE:** Every tilted/fullscreen 3D scene MUST set \`backdropColor\` or \`backdropBlur:true\` (or pair a matching \`z:0\` background layer) so edges NEVER reveal black screen or raw A-Roll! **MULTI-ASSET 3D:** Declare 2–4 named slots inside \`dynamicGfx[].assets[]\` (\`key\`, \`aspectRatio\`, \`prompt\`) and reference each via \`texKey\` inside \`scene.objects[]\` to compile multiple uploaded images into ONE 3D scene. Ready-made shortcuts also available: \`3d_floating_card\` | \`3d_cube_showcase\` | \`3d_sphere_globe\` | \`3d_ring_orbit\` | \`3d_pillar_chart\`.
 - **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\`
 ${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`! During those gaps, place fullscreen \`broll[]\` / \`Animation B-Roll\` scenes + \`dynamicGfx[]\` + \`endAt\` risers + \`boom\`/\`shutter\` SFX + \`musicEffects[]\` swells/drops! (Total exported video duration automatically extends longer than raw A-Roll! **TIMESTAMP LOCK:** ALL \`broll[]\`, \`dynamicGfx[]\`, \`sfx[]\`, \`musicTracks[]\`, and \`musicEffects[]\` timestamps MUST be on the post-gap master output timeline \`outT\`, NOT raw A-Roll \`srcT\`!)` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
@@ -2511,7 +2511,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           if (!state.arollClips.length && state.duration > 0) state.arollClips = [{ start: 0, end: state.duration }];
           if (state.arollClips.length <= 1 && (state.brollCues.length || state.cameraCues.length)) autoSegmentArollAtCues();
           const ratio = getVideoAspectLabel();
-          timeLabel.textContent = `00:00.0 / ${fmt(state.duration)}`;
+          timeLabel.textContent = `00:00.0 / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
           ratioLabel.textContent = ratio.split(" ")[0];
           step1VideoStatus.textContent = `Loaded: ${ratio} · ${fmt(state.duration)}`;
           resizeOverlay();
@@ -5475,6 +5475,11 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         let _cachedTlWidth = 0;
         let _lastTlWidthMs = 0;
         function updateTimelinePlayhead(t) {
+          if (typeof _virtPlayActive !== "undefined" && !_virtPlayActive && typeof hasGapClips === "function" && hasGapClips()) {
+            _virtOutT = Math.max(0, Number(t) || 0);
+            const _cAt = (typeof getClipAtOutT === "function") ? getClipAtOutT(_virtOutT) : null;
+            _virtInGap = Boolean(_cAt && _cAt.isGap);
+          }
           const tlDur = getTimelineDuration();
           if (!tlDur || !tlScroll || !tlTracksWrap) return;
           const nowMs = performance.now();
@@ -5579,7 +5584,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               updateTimelinePlayhead(t);
             }
             scheduleScrubVideoSeek(t);
-            timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration || tlDur)}`;
+            timeLabel.textContent = `${fmt(t)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : (state.duration || tlDur))}`;
             resetPreviewAudioTriggers(t);
             renderOverlayAt(t);
           });
@@ -5681,7 +5686,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     const sk = String(a.slotId || `${dg.id}_${k}`).trim();
                     return Boolean((window.DynamicEngine.state.assetDataMap && window.DynamicEngine.state.assetDataMap[sk]) || (window.DynamicEngine.state.assetMap && window.DynamicEngine.state.assetMap[sk]));
                   }).length;
-                  _blkLbl = `${_blkLbl} [PNG ${okCnt}/${dg.assets.length}]`;
+                  _blkLbl = `${_blkLbl} [${String(dg.technique || "").startsWith("3d_") ? "3D PNG" : "PNG"} ${okCnt}/${dg.assets.length}]`;
                   if (okCnt < dg.assets.length) div.style.border = "1.5px dashed #f59e0b";
                 }
               }
@@ -5944,7 +5949,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                         : Math.max(0, Math.min(Number(item.end || 0) - 0.03, Number(item.start || 0) + 0.05));
                       curT = targetT;
                       mainVideo.currentTime = targetT;
-                      if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
+                      if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
                     }
                     if (editSelCueBtn) editSelCueBtn.disabled = false;
                     if (tlDelBtn) tlDelBtn.disabled = false;
@@ -6112,7 +6117,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 const targetT = clampTimeToSelectedCue(((ev.clientX - r.left) / Math.max(1, r.width)) * tlD);
                 mainVideo.currentTime = targetT;
                 updateTimelinePlayhead(targetT);
-                timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
+                timeLabel.textContent = `${fmt(targetT)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
                 renderOverlayAt(targetT);
               };
               tlRuler.addEventListener("pointerdown", (ev) => {
@@ -6144,7 +6149,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           window._exactFrameT = isFrameStep ? t : null;
           mainVideo.currentTime = t;
           updateTimelinePlayhead(t);
-          if (timeLabel) timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+          if (timeLabel) timeLabel.textContent = `${fmt(t)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
           renderOverlayAt(t);
         };
         const getAllClipBoundaries = () => {
@@ -7071,7 +7076,19 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             aHdr.style.cssText = "font-size:11px;font-weight:800;color:var(--accent-2);margin:4px 0;";
             aHdr.textContent = "🎬 Animation B-Roll Slots (Composite Canvas + Image)";
             rowsEl.appendChild(aHdr);
+            const _seenAnimGroups = new Set();
             animAssets.forEach((entry) => {
+              if (!_seenAnimGroups.has(entry.gfxId)) {
+                _seenAnimGroups.add(entry.gfxId);
+                const _grp = animAssets.filter((x) => x.gfxId === entry.gfxId);
+                const _ok = _grp.filter((x) => x.uploaded).length;
+                if (_grp.length > 1) {
+                  const gBar = document.createElement("div");
+                  gBar.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:4px 8px;margin:6px 0 3px;background:rgba(56,189,248,0.12);border-radius:6px;font-size:10px;font-weight:700;";
+                  gBar.innerHTML = `<span style="color:#e2e8f0;">🧊 Scene: ${escapeHtml(entry.gfxName || entry.gfxId)}</span><span class="plan-badge ${_ok === _grp.length ? "confirmed" : "missing"}">${_ok}/${_grp.length} Ready</span>`;
+                  rowsEl.appendChild(gBar);
+                }
+              }
               const aRow = document.createElement("div");
               aRow.className = "plan-slot";
               const ratioTxt = entry.aspectRatio || "1:1";
@@ -7494,7 +7511,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               const targetT = Math.min(state.duration || item.end, item.start + Math.min(0.25, (item.end - item.start) * 0.25));
               mainVideo.currentTime = targetT;
               updateTimelinePlayhead(targetT);
-              if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(state.duration)}`;
+              if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
             }
           };
 
@@ -8153,7 +8170,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 const jt = Math.max(0, Math.min(state.duration || he, (hs + he) * 0.5));
                 if (mainVideo) mainVideo.currentTime = jt;
                 if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(jt);
-                if (timeLabel) timeLabel.textContent = `${fmt(jt)} / ${fmt(state.duration || 0)}`;
+                if (timeLabel) timeLabel.textContent = `${fmt(jt)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : (state.duration || 0))}`;
                 if (typeof renderOverlayAt === "function") renderOverlayAt(jt);
               }
             };
@@ -9050,7 +9067,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const t = clampTimeToSelectedCue((Number(e.target.value) / 1000) * state.duration);
             mainVideo.currentTime = t;
             updateTimelinePlayhead(t);
-            if (timeLabel) timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+            if (timeLabel) timeLabel.textContent = `${fmt(t)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
             if ($("fsTimeLbl")) $("fsTimeLbl").textContent = `${fmt(t)} / ${fmt(state.duration)}`;
             renderOverlayAt(t);
           });
@@ -9522,6 +9539,43 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const sorted = sortArollClipsSafe(state.arollClips.filter((c) => !c.isGap));
           const next = sorted.find((c) => c.start > t + 0.02);
           return next ? next.start : null;
+        }
+        function autoRemapCuesIfStillRaw() {
+          if (!hasGapClips()) return;
+          const rawD = Number(state.duration || (mainVideo && mainVideo.duration) || 0);
+          const outD = getTimelineDur();
+          if (rawD <= 1 || outD <= rawD + 0.35) return;
+          let maxCueEnd = 0;
+          const scan = (arr) => (arr || []).forEach((c) => {
+            if (!c) return;
+            const e = Number(c.end != null ? c.end : c.time || 0);
+            if (e > maxCueEnd) maxCueEnd = e;
+          });
+          scan(state.brollCues);
+          scan(state.popupCues);
+          scan(state.cameraCues);
+          if (window.DynamicEngine && window.DynamicEngine.state) scan(window.DynamicEngine.state.gfxList);
+          // Only remap if cues look anchored to raw A-Roll duration instead of post-gap outT
+          if (maxCueEnd <= 0 || maxCueEnd > rawD + 0.35) return;
+          if (typeof mapSrcToOutLocal !== "function") return;
+          const remapSpan = (arr) => (arr || []).forEach((c) => {
+            if (!c) return;
+            if (c.start != null) c.start = Number(mapSrcToOutLocal(Number(c.start)).toFixed(3));
+            if (c.end != null) c.end = Math.max(Number(c.start || 0) + 0.05, Number(mapSrcToOutLocal(Number(c.end)).toFixed(3)));
+          });
+          remapSpan(state.brollCues);
+          remapSpan(state.popupCues);
+          remapSpan(state.cameraCues);
+          (state.sfxCues || []).forEach((s) => {
+            if (!s) return;
+            if (s.time != null) s.time = Number(mapSrcToOutLocal(Number(s.time)).toFixed(3));
+            if (s.endAt != null) s.endAt = Number(mapSrcToOutLocal(Number(s.endAt)).toFixed(3));
+          });
+          if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
+            remapSpan(window.DynamicEngine.state.gfxList);
+            if (typeof window.DynamicEngine.save === "function") window.DynamicEngine.save();
+          }
+          if (typeof showToast === "function") showToast(`⏱️ Auto-aligned editing cues to ${outD.toFixed(1)}s gap timeline`);
         }
         function shiftAllCuesAfter(cutOutT, deltaSec) {
           const d = Number(deltaSec) || 0;
@@ -12966,7 +13020,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               if (nxt != null) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
             }
           }
-          timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+          timeLabel.textContent = `${fmt(t)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
           if (typeof syncFsControls === "function") syncFsControls(t);
           triggerPreviewAudioAt(t);
           updatePreviewMusicDucking(t);
@@ -12984,8 +13038,12 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (hasGapClips()) {
               _virtPlayActive = true;
               _virtLastMs = performance.now();
-              _virtOutT = _virtInGap ? _virtOutT : mapSrcToOutLocal(mainVideo.currentTime || 0);
+              if (!_virtInGap && !(typeof _virtOutT === "number" && _virtOutT > 0.02)) {
+                _virtOutT = mapSrcToOutLocal(mainVideo.currentTime || 0);
+              }
               if (_virtOutT >= getTimelineDur() - 0.05) _virtOutT = 0;
+              const _startClipChk = getClipAtOutT(_virtOutT);
+              _virtInGap = Boolean(_startClipChk && _startClipChk.isGap);
               resetPreviewAudioTriggers(_virtOutT);
               startPreviewMusic(_virtOutT);
               const ac0 = getClipAtOutT(_virtOutT);
@@ -14750,12 +14808,15 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
         function getAssetEntries() {
           const out = [];
+          const seenSlotKeys = new Set();
           (dyn.gfxList || []).forEach((g) => {
             if (!g || !Array.isArray(g.assets) || !g.assets.length) return;
             g.assets.forEach((a, ai) => {
               if (!a || typeof a !== "object") return;
               const key = String(a.key || `asset_${ai + 1}`).trim();
-              const slotKey = String(a.slotId || `${g.id}_${key}`).trim();
+              let slotKey = String(a.slotId || `${g.id}_${key}`).trim();
+              if (seenSlotKeys.has(slotKey)) slotKey = `${g.id}_${key}_${ai + 1}`;
+              seenSlotKeys.add(slotKey);
               const loaded = Boolean(dyn.assetDataMap[slotKey] || dyn.assetMap[slotKey]);
               out.push({
                 gfxId: g.id,
@@ -14904,6 +14965,275 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           modal.appendChild(rstBtn);
           modal.style.display = "block";
         };
+
+        window.Executor3D = (function () {
+          let _glCanvas = null, _gl = null, _prog = null, _ok = null, _u = {};
+          let _geoCache = {};
+          let _texCache = new WeakMap();
+
+          function m4Identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); }
+          function m4Mul(a, b) {
+            const o = new Float32Array(16);
+            for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++)
+              o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+            return o;
+          }
+          function m4Perspective(fov, aspect, near, far) {
+            const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+            return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
+          }
+          function m4Translate(x, y, z) { const m = m4Identity(); m[12] = x; m[13] = y; m[14] = z; return m; }
+          function m4Scale(x, y, z) { const m = m4Identity(); m[0] = x; m[5] = y; m[10] = z; return m; }
+          function m4RotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]); }
+          function m4RotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]); }
+          function m4RotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1]); }
+          function hexToRgb(hex, fb) {
+            const h = String(hex || "").replace("#", "").trim();
+            if (/^[0-9a-f]{6}$/i.test(h)) return [parseInt(h.slice(0,2),16)/255, parseInt(h.slice(2,4),16)/255, parseInt(h.slice(4,6),16)/255];
+            return fb || [0.91, 0.72, 0.19];
+          }
+          function ensureGL(w, h) {
+            if (_ok === false) return false;
+            if (!_glCanvas) {
+              _glCanvas = document.createElement("canvas");
+              const opts = { alpha: true, antialias: true, preserveDrawingBuffer: true, depth: true };
+              _gl = _glCanvas.getContext("webgl", opts) || _glCanvas.getContext("experimental-webgl", opts);
+              if (!_gl) { _ok = false; return false; }
+              const vsSrc = "attribute vec3 aPos; attribute vec3 aNorm; attribute vec2 aUv; uniform mat4 uProj; uniform mat4 uModel; varying vec3 vNorm; varying vec2 vUv; varying vec3 vPos; void main(){ vec4 wp = uModel * vec4(aPos,1.0); vPos = wp.xyz; vNorm = mat3(uModel[0].xyz,uModel[1].xyz,uModel[2].xyz)*aNorm; vUv = aUv; gl_Position = uProj * wp; }";
+              const fsSrc = "precision mediump float; varying vec3 vNorm; varying vec2 vUv; varying vec3 vPos; uniform vec3 uColor; uniform float uUseTex; uniform sampler2D uTex; uniform float uAlpha; uniform float uMetallic; void main(){ vec3 n = normalize(vNorm); vec3 lDir = normalize(vec3(0.45,0.75,0.85)); vec3 vDir = normalize(-vPos); float diff = max(dot(n,lDir),0.0); vec3 hDir = normalize(lDir+vDir); float spec = pow(max(dot(n,hDir),0.0), mix(14.0,48.0,uMetallic)); float rim = pow(1.0-max(dot(n,vDir),0.0), 2.8); vec3 base = uUseTex > 0.5 ? texture2D(uTex,vUv).rgb : uColor; vec3 col = base*(0.28+0.72*diff) + vec3(1.0,0.96,0.92)*spec*mix(0.28,0.65,uMetallic) + base*rim*0.45; gl_FragColor = vec4(col, uAlpha); }";
+              const mk = (t, s) => { const sh = _gl.createShader(t); _gl.shaderSource(sh, s); _gl.compileShader(sh); return _gl.getShaderParameter(sh, _gl.COMPILE_STATUS) ? sh : null; };
+              const vs = mk(_gl.VERTEX_SHADER, vsSrc), fs = mk(_gl.FRAGMENT_SHADER, fsSrc);
+              if (!vs || !fs) { _ok = false; return false; }
+              _prog = _gl.createProgram();
+              _gl.attachShader(_prog, vs); _gl.attachShader(_prog, fs); _gl.linkProgram(_prog);
+              if (!_gl.getProgramParameter(_prog, _gl.LINK_STATUS)) { _ok = false; return false; }
+              _u = {
+                aPos: _gl.getAttribLocation(_prog, "aPos"), aNorm: _gl.getAttribLocation(_prog, "aNorm"), aUv: _gl.getAttribLocation(_prog, "aUv"),
+                uProj: _gl.getUniformLocation(_prog, "uProj"), uModel: _gl.getUniformLocation(_prog, "uModel"),
+                uColor: _gl.getUniformLocation(_prog, "uColor"), uUseTex: _gl.getUniformLocation(_prog, "uUseTex"),
+                uTex: _gl.getUniformLocation(_prog, "uTex"), uAlpha: _gl.getUniformLocation(_prog, "uAlpha"), uMetallic: _gl.getUniformLocation(_prog, "uMetallic"),
+              };
+              _ok = true;
+            }
+            const rw = Math.max(64, Math.min(1080, Math.round(w))), rh = Math.max(64, Math.min(1920, Math.round(h)));
+            if (_glCanvas.width !== rw || _glCanvas.height !== rh) { _glCanvas.width = rw; _glCanvas.height = rh; }
+            return true;
+          }
+          function buildGeo(key, data) {
+            if (_geoCache[key]) return _geoCache[key];
+            const mb = (arr, tgt) => { const b = _gl.createBuffer(); _gl.bindBuffer(tgt, b); _gl.bufferData(tgt, arr, _gl.STATIC_DRAW); return b; };
+            return (_geoCache[key] = { pos: mb(new Float32Array(data.pos), _gl.ARRAY_BUFFER), norm: mb(new Float32Array(data.norm), _gl.ARRAY_BUFFER), uv: mb(new Float32Array(data.uv), _gl.ARRAY_BUFFER), idx: mb(new Uint16Array(data.idx), _gl.ELEMENT_ARRAY_BUFFER), count: data.idx.length });
+          }
+          function getBoxGeo() {
+            const p = [-0.5,-0.5,0.5, 0.5,-0.5,0.5, 0.5,0.5,0.5, -0.5,0.5,0.5, 0.5,-0.5,-0.5, -0.5,-0.5,-0.5, -0.5,0.5,-0.5, 0.5,0.5,-0.5, -0.5,0.5,0.5, 0.5,0.5,0.5, 0.5,0.5,-0.5, -0.5,0.5,-0.5, -0.5,-0.5,-0.5, 0.5,-0.5,-0.5, 0.5,-0.5,0.5, -0.5,-0.5,0.5, 0.5,-0.5,0.5, 0.5,-0.5,-0.5, 0.5,0.5,-0.5, 0.5,0.5,0.5, -0.5,-0.5,-0.5, -0.5,-0.5,0.5, -0.5,0.5,0.5, -0.5,0.5,-0.5];
+            const n = [0,0,1,0,0,1,0,0,1,0,0,1, 0,0,-1,0,0,-1,0,0,-1,0,0,-1, 0,1,0,0,1,0,0,1,0,0,1,0, 0,-1,0,0,-1,0,0,-1,0,0,-1,0, 1,0,0,1,0,0,1,0,0,1,0,0, -1,0,0,-1,0,0,-1,0,0,-1,0,0];
+            const uv = [], idx = [];
+            for (let i = 0; i < 6; i++) { uv.push(0,1, 1,1, 1,0, 0,0); const o = i * 4; idx.push(o, o+1, o+2, o, o+2, o+3); }
+            return buildGeo("box", { pos: p, norm: n, uv, idx });
+          }
+          function getSphereGeo(lat = 20, lon = 28) {
+            if (_geoCache.sphere) return _geoCache.sphere;
+            const pos = [], norm = [], uv = [], idx = [];
+            for (let y = 0; y <= lat; y++) { const v = y / lat, phi = v * Math.PI; for (let x = 0; x <= lon; x++) { const u = x / lon, th = u * Math.PI * 2; const sx = Math.cos(th)*Math.sin(phi), sy = Math.cos(phi), sz = Math.sin(th)*Math.sin(phi); pos.push(sx*0.5,sy*0.5,sz*0.5); norm.push(sx,sy,sz); uv.push(u,v); } }
+            for (let y = 0; y < lat; y++) for (let x = 0; x < lon; x++) { const a = y*(lon+1)+x, b = a+lon+1; idx.push(a,b,a+1, b,b+1,a+1); }
+            return buildGeo("sphere", { pos, norm, uv, idx });
+          }
+          function getTorusGeo(R = 0.72, r = 0.08, segU = 36, segV = 14) {
+            if (_geoCache.torus) return _geoCache.torus;
+            const pos = [], norm = [], uv = [], idx = [];
+            for (let i = 0; i <= segU; i++) { const u = i/segU, th = u*Math.PI*2, ct = Math.cos(th), st = Math.sin(th); for (let j = 0; j <= segV; j++) { const v = j/segV, ph = v*Math.PI*2, cp = Math.cos(ph), sp = Math.sin(ph); pos.push((R+r*cp)*ct, r*sp, (R+r*cp)*st); norm.push(cp*ct, sp, cp*st); uv.push(u, v); } }
+            for (let i = 0; i < segU; i++) for (let j = 0; j < segV; j++) { const a = i*(segV+1)+j, b = a+segV+1; idx.push(a,b,a+1, b,b+1,a+1); }
+            return buildGeo("torus", { pos, norm, uv, idx });
+          }
+          function getTex(img) {
+            if (!img || !img.complete || !img.naturalWidth) return null;
+            if (_texCache.has(img)) return _texCache.get(img);
+            const t = _gl.createTexture(); _gl.bindTexture(_gl.TEXTURE_2D, t);
+            _gl.texParameteri(_gl.TEXTURE_2D, _gl.TEXTURE_MIN_FILTER, _gl.LINEAR);
+            _gl.texParameteri(_gl.TEXTURE_2D, _gl.TEXTURE_MAG_FILTER, _gl.LINEAR);
+            _gl.texParameteri(_gl.TEXTURE_2D, _gl.TEXTURE_WRAP_S, _gl.CLAMP_TO_EDGE);
+            _gl.texParameteri(_gl.TEXTURE_2D, _gl.TEXTURE_WRAP_T, _gl.CLAMP_TO_EDGE);
+            try { _gl.texImage2D(_gl.TEXTURE_2D, 0, _gl.RGBA, _gl.RGBA, _gl.UNSIGNED_BYTE, img); } catch { return null; }
+            _texCache.set(img, t); return t;
+          }
+          function drawAutoBackdrop(ctx, w, h, sc, p) {
+            const bgCol = (sc && (sc.backdropColor || sc.bgColor)) || (p && (p.backdropColor || p.bgColor)) || "";
+            const wantBlur = Boolean((sc && sc.backdropBlur) || (p && p.backdropBlur) || (sc && sc.backdropAssetKey));
+            const aObj = (p && p.assets) || {};
+            const bgKey = (sc && sc.backdropAssetKey) || (p && p.backdropAssetKey) || "";
+            const bgImg = wantBlur ? ((bgKey && aObj[bgKey]) || Object.values(aObj)[0] || null) : null;
+            if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+              const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight;
+              const s = Math.max(w / iw, h / ih) * 1.12;
+              const dw = iw * s, dh = ih * s;
+              ctx.save();
+              ctx.filter = "blur(18px) brightness(0.45)";
+              ctx.drawImage(bgImg, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+              ctx.restore();
+            } else if (bgCol) {
+              ctx.save();
+              const gr = ctx.createRadialGradient(w * 0.5, h * 0.45, Math.min(w, h) * 0.08, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+              gr.addColorStop(0, bgCol);
+              gr.addColorStop(1, "#090d16");
+              ctx.fillStyle = gr;
+              ctx.fillRect(0, 0, w, h);
+              ctx.restore();
+            }
+          }
+          function drawMesh(geo, proj, model, rgb, alpha, metallic, tex) {
+            _gl.uniformMatrix4fv(_u.uProj, false, proj); _gl.uniformMatrix4fv(_u.uModel, false, model);
+            _gl.uniform3fv(_u.uColor, rgb); _gl.uniform1f(_u.uAlpha, alpha); _gl.uniform1f(_u.uMetallic, metallic);
+            if (tex) { _gl.activeTexture(_gl.TEXTURE0); _gl.bindTexture(_gl.TEXTURE_2D, tex); _gl.uniform1i(_u.uTex, 0); _gl.uniform1f(_u.uUseTex, 1.0); }
+            else _gl.uniform1f(_u.uUseTex, 0.0);
+            _gl.bindBuffer(_gl.ARRAY_BUFFER, geo.pos); _gl.enableVertexAttribArray(_u.aPos); _gl.vertexAttribPointer(_u.aPos, 3, _gl.FLOAT, false, 0, 0);
+            _gl.bindBuffer(_gl.ARRAY_BUFFER, geo.norm); _gl.enableVertexAttribArray(_u.aNorm); _gl.vertexAttribPointer(_u.aNorm, 3, _gl.FLOAT, false, 0, 0);
+            _gl.bindBuffer(_gl.ARRAY_BUFFER, geo.uv); _gl.enableVertexAttribArray(_u.aUv); _gl.vertexAttribPointer(_u.aUv, 2, _gl.FLOAT, false, 0, 0);
+            _gl.bindBuffer(_gl.ELEMENT_ARRAY_BUFFER, geo.idx);
+            _gl.drawElements(_gl.TRIANGLES, geo.count, _gl.UNSIGNED_SHORT, 0);
+          }
+          function renderScene(kind, ctx, t, dur, w, h, p) {
+            if (!ensureGL(w, h)) return false;
+            const cw = _glCanvas.width, ch = _glCanvas.height;
+            _gl.viewport(0, 0, cw, ch); _gl.clearColor(0, 0, 0, 0); _gl.clear(_gl.COLOR_BUFFER_BIT | _gl.DEPTH_BUFFER_BIT);
+            _gl.enable(_gl.DEPTH_TEST); _gl.enable(_gl.BLEND); _gl.blendFunc(_gl.SRC_ALPHA, _gl.ONE_MINUS_SRC_ALPHA);
+            _gl.useProgram(_prog);
+            const pr = Math.max(0, Math.min(1, t / Math.max(0.15, dur)));
+            const ease = 1 - Math.pow(1 - Math.min(1, pr * 2.2), 3);
+            const spd = Number(p.speed != null ? p.speed : 1.0);
+            const accent = hexToRgb(p.accent || "#E8B931", [0.91, 0.72, 0.19]);
+            const sec = hexToRgb(p.secondaryColor || "#38BDF8", [0.22, 0.74, 0.97]);
+            const img = p.assets && Object.values(p.assets)[0];
+            const tex = getTex(img);
+            const proj = m4Perspective(0.72, cw / Math.max(1, ch), 0.1, 30);
+            const bob = Math.sin(t * 2.2) * 0.06;
+            if (kind === "3d_cube_showcase") {
+              let m = m4Translate(0, bob, -3.2); m = m4Mul(m, m4RotX(0.38 + Math.sin(t*1.1*spd)*0.25)); m = m4Mul(m, m4RotY(t*1.15*spd)); m = m4Mul(m, m4Scale(1.25*ease, 1.25*ease, 1.25*ease));
+              drawMesh(getBoxGeo(), proj, m, accent, 1.0, 0.55, tex);
+            } else if (kind === "3d_floating_card") {
+              let m = m4Translate(0, bob, -3.1); m = m4Mul(m, m4RotY(Math.sin(t*1.05*spd)*0.42 + (1-ease)*1.4)); m = m4Mul(m, m4RotX(0.14 + Math.cos(t*0.9)*0.08));
+              m = m4Mul(m, m4Scale(cw > ch ? 1.8 : 1.42, cw > ch ? 1.15 : 1.78, 0.08));
+              drawMesh(getBoxGeo(), proj, m, accent, 1.0, 0.45, tex);
+            } else if (kind === "3d_sphere_globe") {
+              let m = m4Translate(0, bob, -3.0); m = m4Mul(m, m4RotY(t*0.9*spd)); m = m4Mul(m, m4RotX(0.25)); m = m4Mul(m, m4Scale(1.45*ease, 1.45*ease, 1.45*ease));
+              drawMesh(getSphereGeo(), proj, m, sec, 1.0, 0.72, tex);
+              let r = m4Translate(0, bob, -3.0); r = m4Mul(r, m4RotX(1.15)); r = m4Mul(r, m4RotZ(t*1.25*spd)); r = m4Mul(r, m4Scale(1.32*ease, 1.32*ease, 1.32*ease));
+              drawMesh(getTorusGeo(), proj, r, accent, 0.92, 0.85, null);
+            } else if (kind === "3d_ring_orbit") {
+              let c = m4Translate(0, bob, -3.3); c = m4Mul(c, m4Scale(0.72*ease, 0.72*ease, 0.72*ease));
+              drawMesh(getSphereGeo(), proj, c, accent, 1.0, 0.8, tex);
+              for (let ri = 0; ri < 2; ri++) { let r = m4Translate(0, bob, -3.3); r = m4Mul(r, m4RotX(0.95+ri*0.65)); r = m4Mul(r, m4RotY(t*(ri===0?1.4:-1.1)*spd)); r = m4Mul(r, m4Scale((1.05+ri*0.25)*ease,(1.05+ri*0.25)*ease,(1.05+ri*0.25)*ease)); drawMesh(getTorusGeo(), proj, r, ri===0?sec:accent, 0.9, 0.85, null); }
+            } else if (kind === "3d_pillar_chart") {
+              const vals = Array.isArray(p.values) && p.values.length ? p.values : [0.42, 0.68, 0.95, 0.60, 0.82];
+              const cnt = Math.min(6, vals.length), span = 1.9;
+              for (let i = 0; i < cnt; i++) {
+                const v = Math.max(0.12, Math.min(1.0, Number(vals[i]) || 0.5)) * ease, bh = v * 1.45;
+                const xp = cnt === 1 ? 0 : (-span/2 + (span/(cnt-1))*i);
+                let m = m4Translate(0, -0.55, -3.8); m = m4Mul(m, m4RotY(Math.sin(t*0.6*spd)*0.35 + 0.22)); m = m4Mul(m, m4RotX(0.24)); m = m4Mul(m, m4Translate(xp, bh*0.5, 0)); m = m4Mul(m, m4Scale(0.28, bh, 0.28));
+                drawMesh(getBoxGeo(), proj, m, i === cnt-1 ? accent : sec, 1.0, 0.6, null);
+              }
+            }
+            ctx.save();
+            drawAutoBackdrop(ctx, w, h, p, p);
+            ctx.drawImage(_glCanvas, 0, 0, w, h);
+            if (p.title || p.label) {
+              ctx.fillStyle = p.textColor || "#FFFFFF";
+              ctx.font = `800 ${Math.round(Math.min(w, h) * 0.055)}px Inter, sans-serif`;
+              ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 12;
+              ctx.fillText(String(p.title || p.label), w * 0.5, h * 0.84);
+            }
+            ctx.restore(); return true;
+          }
+          function getCylGeo(radTop = 0.5, radBot = 0.5, seg = 24, key = "cyl") {
+            if (_geoCache[key]) return _geoCache[key];
+            const pos = [], norm = [], uv = [], idx = [];
+            for (let i = 0; i <= seg; i++) {
+              const u = i / seg, th = u * Math.PI * 2, ct = Math.cos(th), st = Math.sin(th);
+              pos.push(ct * radBot, -0.5, st * radBot); norm.push(ct, 0.15, st); uv.push(u, 1);
+              pos.push(ct * radTop,  0.5, st * radTop); norm.push(ct, 0.15, st); uv.push(u, 0);
+            }
+            for (let i = 0; i < seg; i++) { const a = i * 2, b = a + 1, c = a + 2, d = a + 3; idx.push(a, c, b, b, c, d); }
+            const topC = pos.length / 3; pos.push(0, 0.5, 0); norm.push(0, 1, 0); uv.push(0.5, 0.5);
+            for (let i = 0; i <= seg; i++) { const th = (i / seg) * Math.PI * 2; pos.push(Math.cos(th)*radTop, 0.5, Math.sin(th)*radTop); norm.push(0, 1, 0); uv.push(0.5+Math.cos(th)*0.5, 0.5+Math.sin(th)*0.5); }
+            for (let i = 1; i <= seg; i++) idx.push(topC, topC + i, topC + i + 1);
+            const botC = pos.length / 3; pos.push(0, -0.5, 0); norm.push(0, -1, 0); uv.push(0.5, 0.5);
+            for (let i = 0; i <= seg; i++) { const th = (i / seg) * Math.PI * 2; pos.push(Math.cos(th)*radBot, -0.5, Math.sin(th)*radBot); norm.push(0, -1, 0); uv.push(0.5+Math.cos(th)*0.5, 0.5+Math.sin(th)*0.5); }
+            for (let i = 1; i <= seg; i++) idx.push(botC, botC + i + 1, botC + i);
+            return buildGeo(key, { pos, norm, uv, idx });
+          }
+          function getPlaneGeo() {
+            if (_geoCache.plane) return _geoCache.plane;
+            return buildGeo("plane", {
+              pos: [-0.5,-0.5,0, 0.5,-0.5,0, 0.5,0.5,0, -0.5,0.5,0],
+              norm: [0,0,1, 0,0,1, 0,0,1, 0,0,1],
+              uv: [0,1, 1,1, 1,0, 0,0],
+              idx: [0,1,2, 0,2,3]
+            });
+          }
+          function getPrimGeo(type) {
+            const k = String(type || "box").toLowerCase();
+            if (k === "sphere" || k === "ball" || k === "cell" || k === "egg") return getSphereGeo();
+            if (k === "torus" || k === "ring" || k === "donut") return getTorusGeo();
+            if (k === "cylinder" || k === "cyl" || k === "tube" || k === "pillar") return getCylGeo(0.5, 0.5, 24, "cyl");
+            if (k === "cone" || k === "pyramid") return getCylGeo(0.02, 0.5, k === "pyramid" ? 4 : 24, k === "pyramid" ? "pyr" : "cone");
+            if (k === "plane" || k === "card" || k === "quad") return getPlaneGeo();
+            return getBoxGeo();
+          }
+          function renderComposedScene(ctx, t, dur, w, h, p) {
+            if (!ensureGL(w, h)) return false;
+            const cw = _glCanvas.width, ch = _glCanvas.height;
+            _gl.viewport(0, 0, cw, ch); _gl.clearColor(0, 0, 0, 0); _gl.clear(_gl.COLOR_BUFFER_BIT | _gl.DEPTH_BUFFER_BIT);
+            _gl.enable(_gl.DEPTH_TEST); _gl.enable(_gl.BLEND); _gl.blendFunc(_gl.SRC_ALPHA, _gl.ONE_MINUS_SRC_ALPHA);
+            _gl.useProgram(_prog);
+            const sc = (p && p.scene && typeof p.scene === "object") ? p.scene : p;
+            const objs = Array.isArray(sc.objects) ? sc.objects : (Array.isArray(p.objects) ? p.objects : []);
+            if (!objs.length) return renderScene("3d_sphere_globe", ctx, t, dur, w, h, p);
+            const pr = Math.max(0, Math.min(1, t / Math.max(0.15, dur)));
+            const ease = 1 - Math.pow(1 - Math.min(1, pr * 2.2), 3);
+            const cam = sc.camera || p.camera || {};
+            const fov = Number(cam.fov) || 0.72;
+            const camDist = Number(cam.dist) || 3.8;
+            const camPitch = Number(cam.pitch != null ? cam.pitch : 0.22);
+            const camYaw = Number(cam.yaw != null ? cam.yaw : 0.0) + t * Number(cam.orbitSpeed || 0);
+            const proj = m4Perspective(fov, cw / Math.max(1, ch), 0.1, 40);
+            const viewBase = m4Mul(m4Mul(m4Translate(0, Number(cam.y || 0), -camDist), m4RotX(camPitch)), m4RotY(camYaw));
+            const assetsObj = (p && p.assets) || {};
+            objs.forEach((o) => {
+              if (!o || typeof o !== "object") return;
+              const geo = getPrimGeo(o.type);
+              const pos = Array.isArray(o.pos) ? o.pos : [0, 0, 0];
+              const rot = Array.isArray(o.rot) ? o.rot : [0, 0, 0];
+              const scl = Array.isArray(o.scale) ? o.scale : [Number(o.scale) || 1, Number(o.scale) || 1, Number(o.scale) || 1];
+              const an = o.anim || {};
+              let ox = Number(pos[0] || 0), oy = Number(pos[1] || 0), oz = Number(pos[2] || 0);
+              let rx = Number(rot[0] || 0), ry = Number(rot[1] || 0), rz = Number(rot[2] || 0);
+              let sx = Number(scl[0] != null ? scl[0] : 1), sy = Number(scl[1] != null ? scl[1] : 1), sz = Number(scl[2] != null ? scl[2] : 1);
+              if (an.spinY) ry += t * Number(an.spinY);
+              if (an.spinX) rx += t * Number(an.spinX);
+              if (an.spinZ) rz += t * Number(an.spinZ);
+              if (an.bob) oy += Math.sin(t * Number(an.bobFreq || 2.2)) * Number(an.bob);
+              if (an.pulse) { const pm = 1 + Math.sin(t * Number(an.pulseFreq || 3.0)) * Number(an.pulse); sx *= pm; sy *= pm; sz *= pm; }
+              if (an.orbit) { const rOrb = Number(an.orbitR || 0.9), spd = Number(an.orbit); ox += Math.cos(t * spd) * rOrb; oz += Math.sin(t * spd) * rOrb; }
+              if (an.grow) { sx *= ease; sy *= ease; sz *= ease; }
+              if (an.growY) { const gy = Math.max(0.05, ease); oy -= (1 - gy) * sy * 0.5; sy *= gy; }
+              let m = m4Mul(viewBase, m4Translate(ox, oy, oz));
+              m = m4Mul(m, m4RotX(rx)); m = m4Mul(m, m4RotY(ry)); m = m4Mul(m, m4RotZ(rz));
+              m = m4Mul(m, m4Scale(sx, sy, sz));
+              const tex = o.texKey && assetsObj[o.texKey] ? getTex(assetsObj[o.texKey]) : (o.useFirstAsset ? getTex(Object.values(assetsObj)[0]) : null);
+              drawMesh(geo, proj, m, hexToRgb(o.color || p.accent || "#38BDF8"), o.alpha != null ? Number(o.alpha) : 1.0, o.metallic != null ? Number(o.metallic) : 0.55, tex);
+            });
+            ctx.save();
+            drawAutoBackdrop(ctx, w, h, sc, p);
+            ctx.drawImage(_glCanvas, 0, 0, w, h);
+            if (p.title || p.label) {
+              ctx.fillStyle = p.textColor || "#FFFFFF";
+              ctx.font = `800 ${Math.round(Math.min(w, h) * 0.052)}px Inter, sans-serif`;
+              ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 12;
+              ctx.fillText(String(p.title || p.label), w * 0.5, h * 0.85);
+            }
+            ctx.restore(); return true;
+          }
+          return { renderScene, renderComposedScene, isSupported: () => _ok !== false };
+        })();
 
         window.ExecutorSkills = (function () {
           let _glCanvas = null;
@@ -15271,6 +15601,36 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 ctx.strokeStyle = p.accent || "#D92323"; ctx.lineWidth = 4; ctx.stroke();
                 ctx.restore();
               }
+            },
+            "3d_scene": {
+              label: "Custom WebGL 3D Scene (JSON)",
+              schema: { title: { type: "text", label: "Label" }, accent: { type: "color", label: "Accent" }, speed: { type: "number", label: "Speed", min: 0.2, max: 3, step: 0.1 } },
+              render(ctx, t, dur, w, h, p) { if (window.Executor3D) window.Executor3D.renderComposedScene(ctx, t, dur, w, h, p); }
+            },
+            "3d_floating_card": {
+              label: "WebGL 3D Floating Card",
+              schema: { title: { type: "text", label: "Label" }, accent: { type: "color", label: "Accent" }, speed: { type: "number", label: "Orbit Speed", min: 0.2, max: 3, step: 0.1 } },
+              render(ctx, t, dur, w, h, p) { if (window.Executor3D) window.Executor3D.renderScene("3d_floating_card", ctx, t, dur, w, h, p); }
+            },
+            "3d_cube_showcase": {
+              label: "WebGL 3D Cube Showcase",
+              schema: { title: { type: "text", label: "Label" }, accent: { type: "color", label: "Accent" }, speed: { type: "number", label: "Spin Speed", min: 0.2, max: 3, step: 0.1 } },
+              render(ctx, t, dur, w, h, p) { if (window.Executor3D) window.Executor3D.renderScene("3d_cube_showcase", ctx, t, dur, w, h, p); }
+            },
+            "3d_sphere_globe": {
+              label: "WebGL 3D Sphere & Ring",
+              schema: { title: { type: "text", label: "Label" }, accent: { type: "color", label: "Ring Color" }, secondaryColor: { type: "color", label: "Sphere Color" }, speed: { type: "number", label: "Orbit Speed", min: 0.2, max: 3, step: 0.1 } },
+              render(ctx, t, dur, w, h, p) { if (window.Executor3D) window.Executor3D.renderScene("3d_sphere_globe", ctx, t, dur, w, h, p); }
+            },
+            "3d_ring_orbit": {
+              label: "WebGL 3D Orbital Rings",
+              schema: { title: { type: "text", label: "Label" }, accent: { type: "color", label: "Core Color" }, secondaryColor: { type: "color", label: "Ring Color" }, speed: { type: "number", label: "Orbit Speed", min: 0.2, max: 3, step: 0.1 } },
+              render(ctx, t, dur, w, h, p) { if (window.Executor3D) window.Executor3D.renderScene("3d_ring_orbit", ctx, t, dur, w, h, p); }
+            },
+            "3d_pillar_chart": {
+              label: "WebGL 3D Bar Chart",
+              schema: { title: { type: "text", label: "Label" }, accent: { type: "color", label: "Peak Bar" }, secondaryColor: { type: "color", label: "Bars" }, speed: { type: "number", label: "Tilt Speed", min: 0.2, max: 3, step: 0.1 } },
+              render(ctx, t, dur, w, h, p) { if (window.Executor3D) window.Executor3D.renderScene("3d_pillar_chart", ctx, t, dur, w, h, p); }
             },
             "3d_parallax_scene": {
               label: "3D Parallax Depth Sweep",
@@ -16161,6 +16521,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 updatePartsQueueUI();
                 // Auto-open Materials Upload card briefly after existing Apply handler finishes
                 setTimeout(() => {
+                  try { if (typeof autoRemapCuesIfStillRaw === "function") autoRemapCuesIfStillRaw(); if (typeof renderTimeline === "function") renderTimeline(); } catch (_) {}
                   const matBtn = document.getElementById("openMatCardBtn");
                   if (matBtn) matBtn.click();
                 }, 450);
