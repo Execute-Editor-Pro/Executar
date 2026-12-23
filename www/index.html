@@ -2291,7 +2291,7 @@
 
           const splitRule = isLandscape
             ? `"split-left"/"split-right" (preferred, 1:1 1024x1024) or "split-top"/"split-bottom" (16:5 1920x600)`
-            : `"split-top"/"split-bottom" (1:1 1024x1024)`;
+            : `"split-top"/"split-bottom" (STRICTLY 1:1 1024x1024 — NEVER 16:9 in a 9:16 vertical video! Fullscreen = 9:16, Split = 1:1, Card = 1:1)`;
           const layoutList = isLandscape
             ? `"fullscreen" | "split-left" | "split-right" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"`
             : `"fullscreen" | "split-top" | "split-bottom" | "pip" | "card-square" | "overlay"`;
@@ -2333,9 +2333,9 @@
           const builtInSkillsCatalog = `\n### APP BUILT-IN TECHNIQUES CATALOG (Prefer These — Faster, Cleaner & 100% Manually Editable!)
 Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` needed unless building something brand new!) and pass fresh topic-matched \`params\`:
 - **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\`
-- **2.5D/3D Techniques:** \`3d_map_flyover\` (\`pitch\`, \`zoomFrom\`, \`zoomTo\`) | \`3d_card_flip\` | \`3d_parallax_scene\` (\`depth\`)
+- **2.5D/3D Techniques (USE THESE for hero hooks, reveals, maps & depth scenes!):** \`3d_map_flyover\` (\`pitch\`, \`zoomFrom\`, \`zoomTo\`) | \`3d_card_flip\` | \`3d_parallax_scene\` (\`depth\`) — aim for 1–2 3D hero scenes per video alongside 2D callouts!
 - **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\`
-${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`! During those gaps, place fullscreen \`broll[]\` / \`Animation B-Roll\` scenes + \`dynamicGfx[]\` + \`endAt\` risers + \`boom\`/\`shutter\` SFX + \`musicEffects[]\` swells/drops! (Total exported video duration automatically extends longer than raw A-Roll!)` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
+${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`! During those gaps, place fullscreen \`broll[]\` / \`Animation B-Roll\` scenes + \`dynamicGfx[]\` + \`endAt\` risers + \`boom\`/\`shutter\` SFX + \`musicEffects[]\` swells/drops! (Total exported video duration automatically extends longer than raw A-Roll! **TIMESTAMP LOCK:** ALL \`broll[]\`, \`dynamicGfx[]\`, \`sfx[]\`, \`musicTracks[]\`, and \`musicEffects[]\` timestamps MUST be on the post-gap master output timeline \`outT\`, NOT raw A-Roll \`srcT\`!)` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
             const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
@@ -3065,7 +3065,27 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                 state.sfxCues.push(...newSfx);
                 state.cameraCues.push(...newCams);
               } else {
-                state.brollCues = newBrolls;
+                // Aspect-ratio guard: never let 16:9 slip into a 9:16 split-screen slot
+          const _projRatioStr = (typeof getActiveRatioStr === "function" ? getActiveRatioStr() : "") || "";
+          const _isVertProj = /9:16/.test(_projRatioStr) || ((mainVideo && mainVideo.videoHeight > mainVideo.videoWidth * 1.15));
+          let _ratioFixedCount = 0;
+          newBrolls.forEach((b) => {
+            if (!b || !b.layout) return;
+            const ar = String(b.aspectRatio || "").trim();
+            if (_isVertProj && (b.layout === "split-top" || b.layout === "split-bottom") && ar === "16:9") {
+              b.aspectRatio = "1:1";
+              b.ratioWarn = "Auto-adjusted 16:9 → 1:1 for 9:16 split";
+              _ratioFixedCount++;
+            } else if (_isVertProj && b.layout === "fullscreen" && ar === "16:9") {
+              b.aspectRatio = "9:16";
+              b.ratioWarn = "Auto-adjusted 16:9 → 9:16 for vertical fullscreen";
+              _ratioFixedCount++;
+            }
+          });
+          if (_ratioFixedCount > 0 && typeof showToast === "function") {
+            showToast(`⚠️ Auto-fixed ${_ratioFixedCount} B-Roll ratio mismatch (9:16 video)`);
+          }
+          state.brollCues = newBrolls;
                 state.popupCues = newPopups;
                 state.sfxCues = newSfx;
                 state.cameraCues = newCams;
@@ -3092,7 +3112,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                   .map((c) => c.isGap
                     ? { ...c, isGap: true, gapDur: Math.max(0.05, Number(c.gapDur) || 1.5), holdFrame: Boolean(c.holdFrame), start: Math.max(0, Number(c.start) || 0), end: Math.max(0, Number(c.start) || 0), speed: 1, volume: 0, label: c.label || "B-Roll Gap" }
                     : { ...c, start: Number(c.start), end: Number(c.end), speed: Number(c.speed) || 1, volume: c.volume != null ? Number(c.volume) : 1 })
-                  .sort((a, b) => (a.start - b.start) || ((a.isGap ? 1 : 0) - (b.isGap ? 1 : 0)));
+                  .sort((a, b) => (a.start - b.start) || ((b.isGap ? 1 : 0) - (a.isGap ? 1 : 0)));
               } else {
                 autoSegmentArollAtCues();
               }
@@ -5432,9 +5452,20 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           }
           return mainVideo.currentTime || 0;
         }
+        function getArollOutSpanMap() {
+          const map = new Map();
+          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return map;
+          let acc = 0;
+          sortArollClipsSafe(state.arollClips).forEach((c) => {
+            const d = c.isGap ? Math.max(0.05, Number(c.gapDur) || 0.05) : Math.max(0, Number(c.end) - Number(c.start)) / Math.max(0.25, Number(c.speed) || 1);
+            map.set(c, { start: acc, end: acc + d, dur: d });
+            acc += d;
+          });
+          return map;
+        }
         function getTimelineDuration() {
-          let maxE = state.duration || 0;
-          [state.arollClips, state.brollCues, state.popupCues, state.cameraCues, state.musicClips].forEach((arr) => {
+          let maxE = Math.max(Number(state.duration || 0), (typeof getTimelineDur === "function" ? getTimelineDur() : 0));
+          [state.brollCues, state.popupCues, state.cameraCues, state.musicClips].forEach((arr) => {
             (arr || []).forEach((c) => { if (Number(c.end) > maxE) maxE = Number(c.end); });
           });
           (state.sfxCues || []).forEach((c) => { if (Number(c.time) > maxE) maxE = Number(c.time); });
@@ -5614,14 +5645,20 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             // Touching lane does not jump playhead; drag horizontally to scroll timeline
             trk.appendChild(lane);
 
+            const arollSpanMap = (kind === "aroll") ? getArollOutSpanMap() : null;
             items.forEach(({ item, idx }) => {
-              const s = isPoint ? Number(item.time || 0) : Number(item.start || 0);
-              const e = isPoint ? s + Math.max(0.4, dur * 0.018) : Number(item.end || s + 1);
+              const arSpan = arollSpanMap ? arollSpanMap.get(item) : null;
+              const s = isPoint ? Number(item.time || 0) : (arSpan ? arSpan.start : Number(item.start || 0));
+              const e = isPoint ? s + Math.max(0.4, dur * 0.018) : (arSpan ? arSpan.end : Number(item.end || s + 1));
               const leftPct = Math.max(0, Math.min(99, (s / dur) * 100));
               const widthPct = Math.max(1.4, Math.min(100 - leftPct, ((e - s) / dur) * 100));
               const div = document.createElement("div");
               const isSel = state.selectedCue && state.selectedCue.kind === kind && state.selectedCue.idx === idx;
-              div.className = `tl-block ${kind}${isSel ? " selected" : ""}`;
+              div.className = `tl-block ${kind}${item && item.isGap ? " tl-gap" : ""}${isSel ? " selected" : ""}`;
+              if (item && item.isGap) {
+                div.style.border = "1.5px dashed #38bdf8";
+                div.style.background = item.holdFrame ? "rgba(56,189,248,0.22)" : "rgba(148,163,184,0.18)";
+              }
               if (kind === "aroll" && items.length > 1) {
                 div.style.left = `calc(${leftPct}% + 2px)`;
                 div.style.width = `calc(${widthPct}% - 4px)`;
@@ -5635,7 +5672,20 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 div.style.left = `${leftPct}%`;
                 div.style.width = `${widthPct}%`;
               }
-              div.textContent = getLabel(item);
+              let _blkLbl = (kind === "aroll" && item && item.isGap) ? `${item.holdFrame ? "FREEZE" : "GAP"} ${Math.max(0.05, Number(item.gapDur) || 0).toFixed(1)}s` : getLabel(item);
+              if (kind === "popup" && item && item.isDynamicGfx && item.dynId && window.DynamicEngine && window.DynamicEngine.state) {
+                const dg = (window.DynamicEngine.state.gfxList || []).find((g) => g && g.id === item.dynId);
+                if (dg && Array.isArray(dg.assets) && dg.assets.length) {
+                  const okCnt = dg.assets.filter((a, ai) => {
+                    const k = String(a.key || `asset_${ai + 1}`).trim();
+                    const sk = String(a.slotId || `${dg.id}_${k}`).trim();
+                    return Boolean((window.DynamicEngine.state.assetDataMap && window.DynamicEngine.state.assetDataMap[sk]) || (window.DynamicEngine.state.assetMap && window.DynamicEngine.state.assetMap[sk]));
+                  }).length;
+                  _blkLbl = `${_blkLbl} [PNG ${okCnt}/${dg.assets.length}]`;
+                  if (okCnt < dg.assets.length) div.style.border = "1.5px dashed #f59e0b";
+                }
+              }
+              div.textContent = _blkLbl;
               if (kind === "aroll" && state.arollThumbUrl) {
                 div.style.backgroundImage = `url("${state.arollThumbUrl}")`;
               } else if (kind === "broll") {
@@ -5780,7 +5830,39 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     }
                     return Math.round(val * 20) / 20;
                   };
-                  const maxBound = state.duration > 0 ? state.duration : dur;
+                  const isGapItem = (kind === "aroll" && item && item.isGap);
+                  const maxBound = isGapItem ? Math.max(dur + 60, 600) : (state.duration > 0 ? state.duration : dur);
+                  if (isGapItem) {
+                    const origGapDur = Math.max(0.2, Number(item._origGapDur != null ? item._origGapDur : item.gapDur) || 1.5);
+                    if (item._origGapDur == null) item._origGapDur = origGapDur;
+                    const nextGapDur = Math.max(0.2, Math.min(30, Number((origGapDur + (isLeft ? -dt : (isRight ? dt : 0))).toFixed(2))));
+                    item.gapDur = nextGapDur;
+                    item.label = `${item.holdFrame ? "FREEZE" : "GAP"} ${nextGapDur.toFixed(1)}s`;
+                    div.style.width = `${Math.max(1.4, (nextGapDur / dur) * 100)}%`;
+                    div.textContent = item.label;
+                    // Live ripple shift sibling A-Roll blocks so the next clip moves immediately without overlap
+                    if (lane) {
+                      const _liveSpanMap = getArollOutSpanMap();
+                      const _liveBlocks = lane.querySelectorAll(".tl-block.aroll");
+                      let _bi = 0;
+                      items.forEach(({ item: _it }) => {
+                        const _bl = _liveBlocks[_bi++];
+                        const _sp = _liveSpanMap.get(_it);
+                        if (_bl && _sp) {
+                          const _lp = Math.max(0, Math.min(99, (_sp.start / dur) * 100));
+                          const _wp = Math.max(1.4, Math.min(100 - _lp, ((_sp.end - _sp.start) / dur) * 100));
+                          _bl.style.left = items.length > 1 ? `calc(${_lp}% + 2px)` : `${_lp}%`;
+                          _bl.style.width = items.length > 1 ? `calc(${_wp}% - 4px)` : `${_wp}%`;
+                        }
+                      });
+                    }
+                    if (hudEl) {
+                      hudEl.textContent = `${item.holdFrame ? "FREEZE" : "GAP"}: ${nextGapDur.toFixed(2)}s (ripple)`;
+                      hudEl.classList.add("show");
+                    }
+                    renderOverlayAt(_virtPlayActive ? _virtOutT : (mainVideo.currentTime || 0));
+                    return;
+                  }
                   if (isPoint) {
                     item.time = Math.max(0, Math.min(maxBound, snap(origS + dt)));
                   } else if (isLeft) {
@@ -5795,9 +5877,25 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     item.start = ns;
                     item.end = Math.min(maxBound, ns + span);
                   }
-                  const nsPos = isPoint ? item.time : item.start;
-                  div.style.left = `${(nsPos / dur) * 100}%`;
-                  if (!isPoint) div.style.width = `${Math.max(1.4, ((item.end - item.start) / dur) * 100)}%`;
+                  if (kind === "aroll" && lane) {
+                    const _liveSpanMap = getArollOutSpanMap();
+                    const _liveBlocks = lane.querySelectorAll(".tl-block.aroll");
+                    let _bi = 0;
+                    items.forEach(({ item: _it }) => {
+                      const _bl = _liveBlocks[_bi++];
+                      const _sp = _liveSpanMap.get(_it);
+                      if (_bl && _sp) {
+                        const _lp = Math.max(0, Math.min(99, (_sp.start / dur) * 100));
+                        const _wp = Math.max(1.4, Math.min(100 - _lp, ((_sp.end - _sp.start) / dur) * 100));
+                        _bl.style.left = items.length > 1 ? `calc(${_lp}% + 2px)` : `${_lp}%`;
+                        _bl.style.width = items.length > 1 ? `calc(${_wp}% - 4px)` : `${_wp}%`;
+                      }
+                    });
+                  } else {
+                    const nsPos = isPoint ? item.time : (arSpan ? arSpan.start : item.start);
+                    div.style.left = `${(nsPos / dur) * 100}%`;
+                    if (!isPoint) div.style.width = `${Math.max(1.4, ((item.end - item.start) / dur) * 100)}%`;
+                  }
                   if (hudEl) {
                     hudEl.textContent = isPoint ? `${fmt(item.time)}` : `${fmt(item.start)} → ${fmt(item.end)} (${(item.end - item.start).toFixed(1)}s)`;
                     hudEl.classList.add("show");
@@ -5824,8 +5922,14 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   window.removeEventListener("pointerup", onUp);
                   window.removeEventListener("pointercancel", onUp);
                   try { if (div.releasePointerCapture) div.releasePointerCapture(ev.pointerId); } catch {}
+                  if (item && item._origGapDur != null) {
+                    const _gapDelta = Number((Number(item.gapDur) - Number(item._origGapDur)).toFixed(3));
+                    const _gSp = (typeof getArollOutSpanMap === "function") ? getArollOutSpanMap().get(item) : null;
+                    if (Math.abs(_gapDelta) >= 0.01 && _gSp) shiftAllCuesAfter(_gSp.start + Number(item._origGapDur), _gapDelta);
+                    delete item._origGapDur;
+                  }
                   if (dragMoved) {
-                    validateCues(); renderTimeline(); renderCueList(); renderOverlayAt(mainVideo.currentTime || 0); scheduleAutosave();
+                    validateCues(); renderTimeline(); renderCueList(); renderOverlayAt(_virtPlayActive ? _virtOutT : (mainVideo.currentTime || 0)); scheduleAutosave();
                   } else {
                     let curT = mainVideo.currentTime || 0;
                     const alreadySel = state.selectedCue && state.selectedCue.kind === kind && state.selectedCue.idx === idx;
@@ -6199,6 +6303,27 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const { kind, idx } = state.selectedCue;
             const arr = kind === "aroll" ? state.arollClips : kind === "broll" ? state.brollCues : kind === "popup" ? state.popupCues : kind === "music" ? state.musicClips : state.cameraCues;
             const orig = arr[idx];
+            if (kind === "aroll" && orig && orig.isGap) {
+              const gSpan = getArollOutSpanMap().get(orig);
+              const gStart = gSpan ? gSpan.start : Number(orig.start || 0);
+              const gEnd = gSpan ? gSpan.end : (gStart + Math.max(0.05, Number(orig.gapDur) || 0));
+              if (t <= gStart + 0.15 || t >= gEnd - 0.15) {
+                showToast("Move playhead inside selected freeze/gap clip to cut");
+                return;
+              }
+              pushHistory();
+              const leftDur = Number((t - gStart).toFixed(2));
+              const rightDur = Number((gEnd - t).toFixed(2));
+              const rightGap = JSON.parse(JSON.stringify(orig));
+              orig.gapDur = Math.max(0.15, leftDur);
+              orig.label = `${orig.holdFrame ? "FREEZE" : "GAP"} ${orig.gapDur.toFixed(1)}s`;
+              rightGap.gapDur = Math.max(0.15, rightDur);
+              rightGap.label = `${rightGap.holdFrame ? "FREEZE" : "GAP"} ${rightGap.gapDur.toFixed(1)}s`;
+              arr.splice(idx + 1, 0, rightGap);
+              validateCues(); renderTimeline(); renderCueList(); updateContextBar(); renderOverlayAt(t);
+              showToast(`Cut ${orig.holdFrame ? "FREEZE" : "GAP"} at ${fmt(t)}`);
+              return;
+            }
             if (!orig || t <= orig.start + 0.15 || t >= orig.end - 0.15) {
               showToast("Move playhead inside selected clip to cut");
               return;
@@ -9367,7 +9492,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           return Array.isArray(state.arollClips) && state.arollClips.some((c) => c && c.isGap && Number(c.gapDur) > 0.05);
         }
         function sortArollClipsSafe(list) {
-          return [...(list || [])].sort((a, b) => (Number(a.start || 0) - Number(b.start || 0)) || ((a.isGap ? 1 : 0) - (b.isGap ? 1 : 0)));
+          return [...(list || [])].sort((a, b) => (Number(a.start || 0) - Number(b.start || 0)) || ((b.isGap ? 1 : 0) - (a.isGap ? 1 : 0)));
         }
         function getTimelineDur() {
           const base = Number(state.duration || (mainVideo && mainVideo.duration) || 1);
@@ -9398,9 +9523,57 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const next = sorted.find((c) => c.start > t + 0.02);
           return next ? next.start : null;
         }
+        function shiftAllCuesAfter(cutOutT, deltaSec) {
+          const d = Number(deltaSec) || 0;
+          if (Math.abs(d) < 0.005) return;
+          const cutoff = Number(cutOutT) - 0.02;
+          const shiftSpan = (arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach((c) => {
+              if (!c) return;
+              if (Number(c.start) >= cutoff) {
+                c.start = Math.max(0, Number((Number(c.start) + d).toFixed(3)));
+                if (c.end != null) c.end = Math.max(c.start + 0.05, Number((Number(c.end) + d).toFixed(3)));
+              } else if (c.end != null && Number(c.end) > cutoff + 0.05) {
+                c.end = Math.max(Number(c.start || 0) + 0.05, Number((Number(c.end) + d).toFixed(3)));
+              }
+            });
+          };
+          shiftSpan(state.brollCues);
+          shiftSpan(state.popupCues);
+          shiftSpan(state.cameraCues);
+          shiftSpan(state.musicEffects);
+          if (Array.isArray(state.sfxCues)) {
+            state.sfxCues.forEach((s) => {
+              if (!s) return;
+              const refT = s.endAt != null ? Number(s.endAt) : Number(s.time || 0);
+              if (refT >= cutoff) {
+                if (s.time != null) s.time = Math.max(0, Number((Number(s.time) + d).toFixed(3)));
+                if (s.endAt != null) s.endAt = Math.max(0, Number((Number(s.endAt) + d).toFixed(3)));
+              }
+            });
+          }
+          if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
+            shiftSpan(window.DynamicEngine.state.gfxList);
+            if (typeof window.DynamicEngine.save === "function") window.DynamicEngine.save();
+          }
+        }
+        function captureFreezeDataUrl() {
+          try {
+            if (!mainVideo || !mainVideo.videoWidth || !mainVideo.videoHeight) return "";
+            const c = document.createElement("canvas");
+            const scale = Math.min(1, 1080 / Math.max(mainVideo.videoWidth, mainVideo.videoHeight));
+            c.width = Math.max(2, Math.round(mainVideo.videoWidth * scale));
+            c.height = Math.max(2, Math.round(mainVideo.videoHeight * scale));
+            const cx = c.getContext("2d");
+            cx.drawImage(mainVideo, 0, 0, c.width, c.height);
+            return c.toDataURL("image/jpeg", 0.9);
+          } catch { return ""; }
+        }
         window.insertGapAtPlayhead = function (dur = 2.0, holdFrame = false) {
           const curT = Number((mainVideo && mainVideo.currentTime) || 0);
           const gDur = Math.max(0.4, Math.min(12, Number(dur) || 2.0));
+          const freezeImg = holdFrame ? captureFreezeDataUrl() : "";
           if (!Array.isArray(state.arollClips) || !state.arollClips.length) {
             const fullD = Math.max(0.1, Number(state.duration || (mainVideo && mainVideo.duration) || 10));
             state.arollClips = [{ start: 0, end: fullD, speed: 1, volume: 1 }];
@@ -9411,7 +9584,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           sortArollClipsSafe(state.arollClips).forEach((c) => {
             if (!c.isGap && !inserted && curT > c.start + 0.12 && curT < c.end - 0.12) {
               next.push({ ...c, end: Number(curT.toFixed(2)) });
-              next.push({ isGap: true, gapDur: gDur, holdFrame: Boolean(holdFrame), start: Number(curT.toFixed(2)), end: Number(curT.toFixed(2)), speed: 1, volume: 0, label: `Gap ${gDur.toFixed(1)}s` });
+              next.push({ isGap: true, gapDur: gDur, holdFrame: Boolean(holdFrame), freezeImg, start: Number(curT.toFixed(2)), end: Number(curT.toFixed(2)), speed: 1, volume: 0, label: `${holdFrame ? "FREEZE" : "GAP"} ${gDur.toFixed(1)}s` });
               next.push({ ...c, start: Number(curT.toFixed(2)) });
               inserted = true;
             } else {
@@ -9419,9 +9592,12 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             }
           });
           if (!inserted) {
-            next.push({ isGap: true, gapDur: gDur, holdFrame: Boolean(holdFrame), start: Number(curT.toFixed(2)), end: Number(curT.toFixed(2)), speed: 1, volume: 0, label: `Gap ${gDur.toFixed(1)}s` });
+            next.push({ isGap: true, gapDur: gDur, holdFrame: Boolean(holdFrame), freezeImg, start: Number(curT.toFixed(2)), end: Number(curT.toFixed(2)), speed: 1, volume: 0, label: `${holdFrame ? "FREEZE" : "GAP"} ${gDur.toFixed(1)}s` });
           }
           state.arollClips = sortArollClipsSafe(next);
+          const _newGapObj = state.arollClips.find((c) => c && c.isGap && Math.abs(Number(c.start) - Number(curT.toFixed(2))) < 0.05 && Number(c.gapDur) === gDur);
+          const _gapSpan = (_newGapObj && typeof getArollOutSpanMap === "function") ? getArollOutSpanMap().get(_newGapObj) : null;
+          shiftAllCuesAfter(_gapSpan ? _gapSpan.start : curT, gDur);
           if (typeof renderTimeline === "function") renderTimeline();
           if (typeof scheduleAutosave === "function") scheduleAutosave();
           if (typeof showToast === "function") showToast(`Inserted ${gDur.toFixed(1)}s Breather Gap at ${curT.toFixed(2)}s ✓`);
@@ -12769,6 +12945,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               return;
             }
             timeLabel.textContent = `${fmt(_virtOutT)} / ${fmt(tlEnd)}`;
+            if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(_virtOutT);
             if (typeof syncFsControls === "function") syncFsControls(_virtOutT);
             triggerPreviewAudioAt(_virtOutT);
             updatePreviewMusicDucking(_virtOutT);
@@ -12807,7 +12984,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (hasGapClips()) {
               _virtPlayActive = true;
               _virtLastMs = performance.now();
-              _virtOutT = mapSrcToOutLocal(mainVideo.currentTime || 0);
+              _virtOutT = _virtInGap ? _virtOutT : mapSrcToOutLocal(mainVideo.currentTime || 0);
               if (_virtOutT >= getTimelineDur() - 0.05) _virtOutT = 0;
               resetPreviewAudioTriggers(_virtOutT);
               startPreviewMusic(_virtOutT);
@@ -14556,7 +14733,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (!slotKey || !dataUrl) return;
           dyn.assetDataMap[slotKey] = { dataUrl, fileName: fileName || slotKey };
           const img = new Image();
-          img.onload = () => { if (typeof window._dynForceRedraw === "function") window._dynForceRedraw(); };
+          img.onload = () => { if (typeof window._dynForceRedraw === "function") window._dynForceRedraw(); else if (typeof renderOverlayAt === "function") renderOverlayAt((typeof _virtPlayActive !== "undefined" && _virtPlayActive) ? _virtOutT : ((typeof mainVideo !== "undefined" && mainVideo.currentTime) || 0)); if (typeof renderTimeline === "function") renderTimeline(); };
           img.src = dataUrl;
           dyn.assetMap[slotKey] = img;
           saveDynState();
@@ -14566,7 +14743,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const url = (v && typeof v === "object") ? v.dataUrl : (typeof v === "string" ? v : "");
             if (!url || dyn.assetMap[k]) return;
             const img = new Image();
-            img.onload = () => { if (typeof window._dynForceRedraw === "function") window._dynForceRedraw(); };
+            img.onload = () => { if (typeof window._dynForceRedraw === "function") window._dynForceRedraw(); else if (typeof renderOverlayAt === "function") renderOverlayAt((typeof _virtPlayActive !== "undefined" && _virtPlayActive) ? _virtOutT : ((typeof mainVideo !== "undefined" && mainVideo.currentTime) || 0)); if (typeof renderTimeline === "function") renderTimeline(); };
             img.src = url;
             dyn.assetMap[k] = img;
           });
@@ -14671,6 +14848,32 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           closeB.className = "btn"; closeB.textContent = "×"; closeB.style.height = "26px";
           closeB.onclick = () => { modal.style.display = "none"; };
           hdr.appendChild(closeB); modal.appendChild(hdr);
+          // 1-click 2D <-> 3D Technique Switcher
+          if (window.ExecutorSkills && window.ExecutorSkills.TECHNIQUES) {
+            const techRow = document.createElement("div");
+            techRow.style.cssText = "display:flex;align-items:center;gap:6px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #334155;";
+            const techLbl = document.createElement("label");
+            techLbl.textContent = "Technique (2D/3D):";
+            techLbl.style.cssText = "font-size:11px;color:#94a3b8;white-space:nowrap;";
+            const techSel = document.createElement("select");
+            techSel.style.cssText = "flex:1;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:4px 6px;font-size:11px;";
+            Object.keys(window.ExecutorSkills.TECHNIQUES).forEach((tk) => {
+              const opt = document.createElement("option");
+              opt.value = tk;
+              opt.textContent = (tk.startsWith("3d_") ? "🧊 [3D] " : "◻ [2D] ") + (window.ExecutorSkills.TECHNIQUES[tk].label || tk);
+              if (dynItem.technique === tk) opt.selected = true;
+              techSel.appendChild(opt);
+            });
+            techSel.onchange = () => {
+              dynItem.technique = techSel.value;
+              if (typeof window._dynForceRedraw === "function") window._dynForceRedraw();
+              else if (typeof renderOverlayAt === "function") renderOverlayAt((typeof _virtPlayActive !== "undefined" && _virtPlayActive) ? _virtOutT : ((typeof mainVideo !== "undefined" && mainVideo.currentTime) || 0));
+              if (typeof saveDynState === "function") saveDynState();
+              if (typeof openSkillInspector === "function") openSkillInspector(dynItem);
+            };
+            techRow.append(techLbl, techSel);
+            modal.appendChild(techRow);
+          }
           const keys = Object.keys(schema);
           const allKeys = keys.length ? keys : Object.keys(dynItem.params).filter((k) => k !== "assets" && typeof dynItem.params[k] !== "object");
           allKeys.forEach((k) => {
@@ -15229,11 +15432,58 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (hasAnyDynCue && !manual) continue; // User deleted this AI graphic from timeline
             const st = manual && manual.start != null ? Number(manual.start) : Number(item.start || 0);
             const en = manual && manual.end != null ? Number(manual.end) : Number(item.end != null ? item.end : st + 3);
-            if (tSec < st || tSec > en) continue;
-            activeBatch.push({ item, manual, st, en, z: inferDynZ(item, manual), ord: i });
+            const z = inferDynZ(item, manual);
+            // Check if this animation is seamlessly adjacent (gap <= 0.18s) to another bg/fullscreen animation
+            let effEn = en;
+            if (z === 0) {
+              for (let j = 0; j < dyn.gfxList.length; j++) {
+                if (j === i) continue;
+                const o = dyn.gfxList[j];
+                if (!o || !o.id) continue;
+                const om = cueMap[o.id] || null;
+                if (hasAnyDynCue && !om) continue;
+                const ost = om && om.start != null ? Number(om.start) : Number(o.start || 0);
+                if (ost > en && ost - en <= 0.18 && inferDynZ(o, om) === 0) {
+                  effEn = Math.max(effEn, ost + 0.02);
+                }
+              }
+            }
+            if (tSec < st - 0.001 || tSec > effEn + 0.001) continue;
+            activeBatch.push({ item, manual, st, en: effEn, z, ord: i });
           }
           // Guarantee layered order: background (0) -> animation/shapes (1) -> text/pills/UI (2)
           activeBatch.sort((a, b) => (a.z !== b.z) ? (a.z - b.z) : (a.ord - b.ord));
+          // Prevent A-Roll flash between two back-to-back fullscreen/bg animations
+          const _hasAdjBgPair = (() => {
+            const bgItems = activeBatch.filter((b) => b.z === 0);
+            if (bgItems.length > 1) return true;
+            if (bgItems.length === 1) {
+              const cur = bgItems[0];
+              for (let j = 0; j < dyn.gfxList.length; j++) {
+                const o = dyn.gfxList[j];
+                if (!o || !o.id || o.id === cur.item.id) continue;
+                const om = cueMap[o.id] || null;
+                if (hasAnyDynCue && !om) continue;
+                if (inferDynZ(o, om) !== 0) continue;
+                const ost = om && om.start != null ? Number(om.start) : Number(o.start || 0);
+                const oen = om && om.end != null ? Number(om.end) : Number(o.end != null ? o.end : ost + 3);
+                if ((cur.st - oen >= -0.25 && cur.st - oen <= 0.18 && tSec - cur.st <= 0.42) ||
+                    (ost - cur.en >= -0.25 && ost - cur.en <= 0.18 && cur.en - tSec <= 0.42)) {
+                  return true;
+                }
+              }
+            }
+            return false;
+          })();
+          if (_hasAdjBgPair) {
+            const _bg0 = activeBatch.find((b) => b.z === 0);
+            const _bgCol = (_bg0 && _bg0.item && _bg0.item.params && (_bg0.item.params.bgColor || _bg0.item.params.bg)) || "#0b1120";
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = _bgCol;
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+          }
           for (let bi = 0; bi < activeBatch.length; bi++) {
             const { item, manual, st, en } = activeBatch[bi];
             const localT = tSec - st;
@@ -15261,7 +15511,12 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 if (!a || typeof a !== "object") return;
                 const aKey = String(a.key || `asset_${ai + 1}`).trim();
                 const sKey = String(a.slotId || `${item.id}_${aKey}`).trim();
-                const im = dyn.assetMap && dyn.assetMap[sKey];
+                let im = (dyn.assetMap && (dyn.assetMap[sKey] || dyn.assetMap[aKey] || dyn.assetMap[`${item.id}_${aKey}`])) || null;
+                if (!im && typeof state !== "undefined" && Array.isArray(state.brollFiles)) {
+                  const kw = aKey.toLowerCase();
+                  const bf = state.brollFiles.find((f) => f && f.imgEl && ((f.name || "").toLowerCase().includes(kw) || (f.slotId && f.slotId === sKey)));
+                  if (bf) im = bf.imgEl;
+                }
                 if (im && im.complete && im.naturalWidth > 0) assetObj[aKey] = im;
               });
               effParams.assets = assetObj;
@@ -15734,7 +15989,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (!parsed.length) throw new Error("No JSON parts to apply");
           if (parsed.length === 1) return parsed[0];
           const merged = { ...parsed[0] };
-          const arrayKeys = ["broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "cuts", "graphics", "dynamicGfx", "musicClips", "bgmTracks", "beatMarkers"];
+          const arrayKeys = ["arollClips", "broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "cuts", "graphics", "dynamicGfx", "musicClips", "musicTracks", "musicEffects", "bgmTracks", "beatMarkers"];
           arrayKeys.forEach((k) => {
             const combined = [];
             parsed.forEach((p) => { if (Array.isArray(p[k])) combined.push(...p[k]); });
@@ -15871,7 +16126,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 const dList = Array.isArray(mergedObj.dynamicGfx) ? mergedObj.dynamicGfx : (Array.isArray(mergedObj.graphics) ? mergedObj.graphics : []);
                 dList.forEach((dg, dIdx) => {
                   if (!dg || typeof dg !== "object") return;
-                  if (!(dg.customCanvasJs || dg.renderJs || dg.svgCode || dg.dynamicSvg)) return;
+                  if (!(dg.customCanvasJs || dg.renderJs || dg.svgCode || dg.dynamicSvg || dg.technique)) return;
                   const gid = String(dg.id || ("dgfx_" + (dIdx + 1))).trim();
                   dg.id = gid;
                   const st = Number(dg.start || 0);
