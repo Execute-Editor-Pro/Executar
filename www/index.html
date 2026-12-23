@@ -1378,6 +1378,7 @@
             <label>Edit Mode</label>
             <select class="form-sel" id="editModeSel">
               <option value="talking" selected>Talking Head (Dialogue)</option>
+              <option value="documentary_gap">Documentary / Breather Gaps (A-Roll Pause)</option>
               <option value="music_video">Music Video (No Dialogue)</option>
             </select>
           </div>
@@ -2328,6 +2329,13 @@
 12. **Editable Text & Colors (ZERO Hardcoding):** Inside \`customCanvasJs\`, NEVER hardcode visible strings or hex colors! ALWAYS read text from \`params.label\` / \`params.title\` / \`params.subtitle\` and colors from \`params.accent\` / \`params.textColor\` / \`params.bgColor\` so manual edits in the inspector work live!
 13. **Word-Level Timestamp & Precise Cut Lock (MANDATORY):** FIRST extract word-by-word timestamps (\`[start] word\`) from the spoken audio in Step 1. Then lock EVERY \`arollClips\`, \`broll\`, \`cameraZoom\`, \`dynamicGfx\`, and \`sfx\` timestamp **word-to-word** to the exact spoken trigger word (\`0.05s\` precision, NO rough rounding or guessing!). Every transition \`sfx[].time\` MUST equal the **exact \`start\` timestamp** of its matching cut/B-Roll/graphic (\`0.00s\` drift).\n14. **Cinematic Sound Design & Music Mixing (Story Feel!):** Visuals explain the story, **sound makes viewers FEEL it**. Follow the emotional arc **Hook → Context → Tension → Reveal → CTA**:\n   - **Riser Anticipation (\`endAt\`):** For \`riser\`/\`swell\`/\`reverse-whoosh\`, set \`endAt\` equal to the EXACT trigger word/cut timestamp so the riser **PEAKS** right at the reveal!\n   - **SFX Role Hierarchy (NO Spam!):** Set \`layer\`: \`"micro"\` (subtle ticks/pills), \`"transition"\` (whoosh/paper/card slides), or \`"impact"\` (boom/subdrop on key emotional beats). Use \`pan\` (\`-1.0\` left → \`+1.0\` right) on directional slides/whip-pans!\n   - **Dramatic BGM Drops & Filter Sweeps (\`musicEffects[]\`):** Use \`"drop"\` or \`"mute"\` (0.4s–1.8s) right before shocking stats/punchlines, \`"lowpass"\` (\`freq: 380–520\`) during suspense/story tension, and \`"swell"\` on emotional peaks/outro. (The app auto-applies vocal-pocket EQ ducking & a master limiter.)`;
 
+          const isDocGapMode = editModeSel && editModeSel.value === "documentary_gap";
+          const builtInSkillsCatalog = `\n### APP BUILT-IN TECHNIQUES CATALOG (Prefer These — Faster, Cleaner & 100% Manually Editable!)
+Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` needed unless building something brand new!) and pass fresh topic-matched \`params\`:
+- **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\`
+- **2.5D/3D Techniques:** \`3d_map_flyover\` (\`pitch\`, \`zoomFrom\`, \`zoomTo\`) | \`3d_card_flip\` | \`3d_parallax_scene\` (\`depth\`)
+- **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\`
+${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`! During those gaps, place fullscreen \`broll[]\` / \`Animation B-Roll\` scenes + \`dynamicGfx[]\` + \`endAt\` risers + \`boom\`/\`shutter\` SFX + \`musicEffects[]\` swells/drops! (Total exported video duration automatically extends longer than raw A-Roll!)` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
             const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
@@ -2342,7 +2350,7 @@ NO-DIALOGUE / MUSIC VIDEO RULES:
 - There is NO spoken dialogue. Structure rhythm as **Intro (2–3s hold) → Build-up → Beat Drop (0.6–1.2s cuts) → Bridge → Climax → Outro**.
 - Leave \`"broll": []\` empty! Build energy using \`arollClips\` (smooth speed ramps 0.75–1.35x, \`"volume": 0\`), rhythmic transitions (\`dissolve\`, \`zoom\`, \`spin-zoom\`, \`whip-pan\`, \`slide\`, \`blur-in\`, \`light-leak\`, \`film-roll\`), \`cameraZoom\`, \`sfx\`, and bespoke \`dynamicGfx\` kinetic title/beat visuals.
 
-${sharedDesignRules}
+${sharedDesignRules}${builtInSkillsCatalog}
 
 ### COMPACT EXACT JSON SCHEMA
 Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`musicEffects\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
@@ -2378,7 +2386,7 @@ VIDEO METADATA:
 - **Aspect Ratio:** ${ratioShort} (${fullRes}) — keep ALL edits, B-Roll ratios, framing, and graphics strictly locked to ${ratioShort}.
 - **Duration:** ${totalDur.toFixed(1)}s total | Active Segment: ${pStart}s → ${pEnd}s
 ${partHeader}${dnaNote}${scriptBlock}
-${sharedDesignRules}
+${sharedDesignRules}${builtInSkillsCatalog}
 
 ### IMAGE-ONLY B-ROLL & ADVANCED PRESENTATION RULES
 - **IMAGE B-ROLL ONLY (NO VIDEO B-ROLL!):** NEVER emit \`"mediaType": "video"\`! Use ONLY \`"mediaType": "image"\` or \`"mediaType": "png"\`. Any heavy illustration/scene that pure Canvas 2D code cannot draw cleanly MUST be emitted as a **detailed image prompt** in \`broll[]\` & Step 3 — the app animates the uploaded image automatically (Ken Burns, spring pop, float, slide, zoom, spotlight)!
@@ -3080,13 +3088,15 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
               }
               if (Array.isArray(data.arollClips) && data.arollClips.length) {
                 state.arollClips = data.arollClips
-                  .filter((c) => Number(c.end) > Number(c.start))
-                  .map((c) => ({ ...c, start: Number(c.start), end: Number(c.end), speed: Number(c.speed) || 1, volume: c.volume != null ? Number(c.volume) : 1 }))
-                  .sort((a, b) => a.start - b.start);
+                  .filter((c) => (c && c.isGap && Number(c.gapDur) > 0.05) || (c && Number(c.end) > Number(c.start)))
+                  .map((c) => c.isGap
+                    ? { ...c, isGap: true, gapDur: Math.max(0.05, Number(c.gapDur) || 1.5), holdFrame: Boolean(c.holdFrame), start: Math.max(0, Number(c.start) || 0), end: Math.max(0, Number(c.start) || 0), speed: 1, volume: 0, label: c.label || "B-Roll Gap" }
+                    : { ...c, start: Number(c.start), end: Number(c.end), speed: Number(c.speed) || 1, volume: c.volume != null ? Number(c.volume) : 1 })
+                  .sort((a, b) => (a.start - b.start) || ((a.isGap ? 1 : 0) - (b.isGap ? 1 : 0)));
               } else {
                 autoSegmentArollAtCues();
               }
-              if (state.arollClips.length && state.brollCues.length) {
+              if (state.arollClips.length && state.brollCues.length && !state.arollClips.some((c) => c.isGap)) {
                 const filledGaps = [];
                 const sortedAr = [...state.arollClips].sort((a, b) => a.start - b.start);
                 state.brollCues.forEach((bc) => {
@@ -5167,10 +5177,6 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
         function applyStyleDna(dna) {
           state.activeStyleDna = dna || null;
-          if ($("styleAutoModeBtn")) {
-            $("styleAutoModeBtn").textContent = state.activeStyleDna ? "Auto (Gemini Decide)" : "Auto (Gemini Decide) ✓";
-            $("styleAutoModeBtn").classList.toggle("btn-accent", !state.activeStyleDna);
-          }
           syncPromptStyleDropdown();
           renderTimeline();
           renderOverlayAt(mainVideo.currentTime || 0);
@@ -5179,10 +5185,6 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
         function renderStyleLibList() {
           if (!styleLibList) return;
-          if ($("styleAutoModeBtn")) {
-            $("styleAutoModeBtn").textContent = state.activeStyleDna ? "Auto (Gemini Decide)" : "Auto (Gemini Decide) ✓";
-            $("styleAutoModeBtn").classList.toggle("btn-accent", !state.activeStyleDna);
-          }
           styleLibList.replaceChildren();
           if (!state.styleLibrary.length) {
             styleLibList.innerHTML = '<div class="row-sub">No saved styles yet. Copy Extract Style Prompt, paste Gemini JSON, or save your active AI edit style!</div>';
@@ -5222,12 +5224,6 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           renderStyleLibList();
           $("winStyleLib").classList.add("open");
         });
-        if ($("styleAutoModeBtn")) {
-          $("styleAutoModeBtn").addEventListener("click", () => {
-            applyStyleDna(null);
-            renderStyleLibList();
-          });
-        }
         if ($("copyExtractStylePromptBtn")) {
           $("copyExtractStylePromptBtn").addEventListener("click", async () => {
             const ok = await copyTextReliable(getExtractStyleDnaPrompt());
@@ -9367,16 +9363,69 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           ctx2d.restore();
         }
 
+        function hasGapClips() {
+          return Array.isArray(state.arollClips) && state.arollClips.some((c) => c && c.isGap && Number(c.gapDur) > 0.05);
+        }
+        function sortArollClipsSafe(list) {
+          return [...(list || [])].sort((a, b) => (Number(a.start || 0) - Number(b.start || 0)) || ((a.isGap ? 1 : 0) - (b.isGap ? 1 : 0)));
+        }
+        function getTimelineDur() {
+          const base = Number(state.duration || (mainVideo && mainVideo.duration) || 1);
+          if (!hasGapClips()) return Math.max(0.1, base);
+          const segs = sortArollClipsSafe(state.arollClips);
+          const sum = segs.reduce((acc, c) => acc + (c.isGap ? Math.max(0.05, Number(c.gapDur) || 0) : Math.max(0, Number(c.end) - Number(c.start)) / Math.max(0.25, Number(c.speed) || 1)), 0);
+          return Math.max(0.1, sum || base);
+        }
         function isTimeInAroll(t) {
           if (!state.arollClips || !state.arollClips.length) return true;
+          if (hasGapClips()) return t >= -0.01 && t <= getTimelineDur() + 0.05;
           return state.arollClips.some((c) => t >= c.start - 0.005 && t <= c.end + 0.005);
+        }
+        function isTimeInArollSpeech(t) {
+          if (!state.arollClips || !state.arollClips.length) return true;
+          if (!hasGapClips()) return isTimeInAroll(t);
+          let acc = 0;
+          for (const c of sortArollClipsSafe(state.arollClips)) {
+            const d = c.isGap ? Math.max(0.05, Number(c.gapDur) || 0) : Math.max(0, Number(c.end) - Number(c.start)) / Math.max(0.25, Number(c.speed) || 1);
+            if (t >= acc - 0.01 && t <= acc + d + 0.01) return !c.isGap;
+            acc += d;
+          }
+          return false;
         }
         function getNextArollStart(t) {
           if (!state.arollClips || !state.arollClips.length) return null;
-          const sorted = [...state.arollClips].sort((a, b) => a.start - b.start);
+          const sorted = sortArollClipsSafe(state.arollClips.filter((c) => !c.isGap));
           const next = sorted.find((c) => c.start > t + 0.02);
           return next ? next.start : null;
         }
+        window.insertGapAtPlayhead = function (dur = 2.0, holdFrame = false) {
+          const curT = Number((mainVideo && mainVideo.currentTime) || 0);
+          const gDur = Math.max(0.4, Math.min(12, Number(dur) || 2.0));
+          if (!Array.isArray(state.arollClips) || !state.arollClips.length) {
+            const fullD = Math.max(0.1, Number(state.duration || (mainVideo && mainVideo.duration) || 10));
+            state.arollClips = [{ start: 0, end: fullD, speed: 1, volume: 1 }];
+          }
+          if (typeof pushHistory === "function") pushHistory();
+          const next = [];
+          let inserted = false;
+          sortArollClipsSafe(state.arollClips).forEach((c) => {
+            if (!c.isGap && !inserted && curT > c.start + 0.12 && curT < c.end - 0.12) {
+              next.push({ ...c, end: Number(curT.toFixed(2)) });
+              next.push({ isGap: true, gapDur: gDur, holdFrame: Boolean(holdFrame), start: Number(curT.toFixed(2)), end: Number(curT.toFixed(2)), speed: 1, volume: 0, label: `Gap ${gDur.toFixed(1)}s` });
+              next.push({ ...c, start: Number(curT.toFixed(2)) });
+              inserted = true;
+            } else {
+              next.push(c);
+            }
+          });
+          if (!inserted) {
+            next.push({ isGap: true, gapDur: gDur, holdFrame: Boolean(holdFrame), start: Number(curT.toFixed(2)), end: Number(curT.toFixed(2)), speed: 1, volume: 0, label: `Gap ${gDur.toFixed(1)}s` });
+          }
+          state.arollClips = sortArollClipsSafe(next);
+          if (typeof renderTimeline === "function") renderTimeline();
+          if (typeof scheduleAutosave === "function") scheduleAutosave();
+          if (typeof showToast === "function") showToast(`Inserted ${gDur.toFixed(1)}s Breather Gap at ${curT.toFixed(2)}s ✓`);
+        };
 
         function normalizeColorGrade(raw) {
           const s = String(raw || "").toLowerCase();
@@ -12484,12 +12533,12 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           let onThresh = 0.015;
           let offThresh = 0.010;
           const env = getVoiceDuckEnvelope(state.decodedVoice);
-          if (env && isTimeInAroll(t)) {
+          if (env && isTimeInArollSpeech(t)) {
             const idx = Math.min(env.rmsArr.length - 1, Math.max(0, Math.floor(t / env.winSec)));
             voiceRms = env.rmsArr[idx] || 0;
             onThresh = env.onThresh;
             offThresh = env.offThresh;
-          } else if (previewVoiceAnalyser && isTimeInAroll(t)) {
+          } else if (previewVoiceAnalyser && isTimeInArollSpeech(t)) {
             if (!_prevDuckLiveBuf || _prevDuckLiveBuf.length !== previewVoiceAnalyser.fftSize) _prevDuckLiveBuf = new Float32Array(previewVoiceAnalyser.fftSize);
             previewVoiceAnalyser.getFloatTimeDomainData(_prevDuckLiveBuf);
             let sum = 0;
@@ -12613,7 +12662,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         function tickPreview() {
           if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
           const t = mainVideo.currentTime;
-          const hasRealCuts = Array.isArray(state.arollClips) && state.arollClips.length > 1;
+          const hasRealCuts = Array.isArray(state.arollClips) && state.arollClips.length > 1 && !hasGapClips();
           if (hasRealCuts && !isTimeInAroll(t)) {
             if (!mainVideo.seeking) {
               const nxt = getNextArollStart(t);
@@ -13203,22 +13252,28 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
 
             const rawDur = Math.max(0.1, state.duration || mainVideo.duration || 1);
             const keptClips = (state.arollClips && state.arollClips.length
-              ? [...state.arollClips].sort((a, b) => a.start - b.start)
+              ? sortArollClipsSafe(state.arollClips)
               : [{ start: 0, end: rawDur }]
             ).map((c) => {
+              if (c.isGap) {
+                return { isGap: true, gapDur: Math.max(0.05, Number(c.gapDur) || 1.5), holdFrame: Boolean(c.holdFrame), start: Math.max(0, Number(c.start) || 0), end: Math.max(0, Number(c.start) || 0), speed: 1, volume: 0 };
+              }
               const rawSp = Math.max(0.25, Math.min(3.0, Number(c.speed) || 1));
               const lockSp = (editModeSel && editModeSel.value !== "music_video" && Math.abs(rawSp - 1.0) <= 0.04) ? 1.0 : rawSp;
               return {
+                isGap: false,
+                gapDur: 0,
                 start: Math.max(0, c.start),
                 end: Math.min(rawDur, c.end),
                 speed: lockSp,
                 volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
               };
-            }).filter((c) => c.end > c.start + 0.02);
-            const outDur = Math.max(0.1, keptClips.reduce((acc, c) => acc + (c.end - c.start) / c.speed, 0));
+            }).filter((c) => c.isGap || c.end > c.start + 0.02);
+            const outDur = Math.max(0.1, keptClips.reduce((acc, c) => acc + (c.isGap ? c.gapDur : (c.end - c.start) / c.speed), 0));
             const mapSrcToOut = (srcT) => {
               let outAcc = 0;
               for (const c of keptClips) {
+                if (c.isGap) { outAcc += c.gapDur; continue; }
                 if (srcT <= c.end) return outAcc + Math.max(0, srcT - c.start) / c.speed;
                 outAcc += (c.end - c.start) / c.speed;
               }
@@ -13226,12 +13281,19 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             };
             const mapOutToSrc = (ot) => {
               let acc = 0;
+              let lastSrcEnd = 0;
               for (const c of keptClips) {
+                if (c.isGap) {
+                  if (ot <= acc + c.gapDur) return lastSrcEnd;
+                  acc += c.gapDur;
+                  continue;
+                }
                 const segOut = (c.end - c.start) / c.speed;
                 if (ot <= acc + segOut) return c.start + Math.max(0, ot - acc) * c.speed;
                 acc += segOut;
+                lastSrcEnd = c.end;
               }
-              return keptClips.length ? keptClips[keptClips.length - 1].end : ot;
+              return lastSrcEnd || ot;
             };
 
             const bgmTrackMuted = Boolean(state.trackFlags["BGM"] && state.trackFlags["BGM"].muted);
@@ -13258,6 +13320,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 hp.connect(eqNode); eqNode.connect(comp); comp.connect(vGain); vGain.connect(expMasterLim);
                 let outCursor = 0;
                 keptClips.forEach((c) => {
+                  if (c.isGap) { outCursor += c.gapDur; return; }
                   const segLen = c.end - c.start;
                   const segOutLen = segLen / c.speed;
                   const vs = off.createBufferSource();
@@ -13889,7 +13952,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 }
               }
 
-              const fullClips = (state.arollClips && state.arollClips.length ? [...state.arollClips].sort((a, b) => a.start - b.start) : [{ start: 0, end: rawDur }]).filter((c) => Math.min(rawDur, c.end) > Math.max(0, c.start) + 0.02).map((c) => {
+              const fullClips = (state.arollClips && state.arollClips.length ? sortArollClipsSafe(state.arollClips) : [{ start: 0, end: rawDur }]).filter((c) => c.isGap || Math.min(rawDur, c.end) > Math.max(0, c.start) + 0.02).map((c) => {
                 const g = normalizeColorGrade(c.colorGrade != null ? c.colorGrade : state.colorGrade);
                 let b = c.clrBright != null ? Number(c.clrBright) : state.clrBright;
                 let ct = c.clrContrast != null ? Number(c.clrContrast) : state.clrContrast;
@@ -13904,7 +13967,10 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   start: Math.max(0, c.start),
                   end: Math.min(rawDur, c.end),
                   speed: (() => { const sp = Math.max(0.25, Math.min(3.0, Number(c.speed) || 1)); return (editModeSel && editModeSel.value !== "music_video" && Math.abs(sp - 1.0) <= 0.04) ? 1.0 : sp; })(),
-                  volume: c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1,
+                  volume: c.isGap ? 0 : (c.volume != null ? Math.max(0, Math.min(2.0, Number(c.volume))) : 1),
+                  isGap: Boolean(c.isGap),
+                  gapDur: c.isGap ? Math.max(0.05, Number(c.gapDur) || 1.5) : 0,
+                  holdFrame: Boolean(c.holdFrame),
                   scale: Number(c.scale || 1),
                   opacity: c.opacity != null ? Number(c.opacity) : 1,
                   bright: b, contrast: ct, sat: s, warm: wm, gray: gr,
@@ -14437,6 +14503,470 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             .trim();
         }
 
+
+        // === EXECUTOR BUILT-IN TECHNIQUES TOOLKIT (8x 2D + 3x WebGL 2.5D/3D + 4x SFX Recipes) ===
+
+        // Universal Schema-Driven Manual Animation Inspector (Works for ALL 2D/3D Techniques + Custom Graphics)
+        window.openSkillInspector = function (dynItem) {
+          if (!dynItem) return;
+          let modal = document.getElementById("winSkillInspector");
+          if (!modal) {
+            modal = document.createElement("div");
+            modal.id = "winSkillInspector";
+            modal.style.cssText = "position:fixed;inset:auto 12px 72px 12px;max-width:420px;margin:0 auto;background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;z-index:9999;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,.65);max-height:58vh;overflow:auto;font-family:Inter,sans-serif;";
+            document.body.appendChild(modal);
+          }
+          const schema = (dynItem.technique && window.ExecutorSkills && window.ExecutorSkills.getSchema(dynItem.technique)) || dynItem.paramsSchema || {};
+          if (!dynItem._origParamsBackup) dynItem._origParamsBackup = JSON.parse(JSON.stringify(dynItem.params || {}));
+          dynItem.params = dynItem.params || {};
+          modal.innerHTML = "";
+          const hdr = document.createElement("div");
+          hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;";
+          hdr.innerHTML = `<strong style="font-size:13px;">Edit: ${escapeHtml(dynItem.name || dynItem.technique || "Graphic")}</strong>`;
+          const closeB = document.createElement("button");
+          closeB.className = "btn"; closeB.textContent = "×"; closeB.style.height = "26px";
+          closeB.onclick = () => { modal.style.display = "none"; };
+          hdr.appendChild(closeB); modal.appendChild(hdr);
+          const keys = Object.keys(schema);
+          const allKeys = keys.length ? keys : Object.keys(dynItem.params).filter((k) => k !== "assets" && typeof dynItem.params[k] !== "object");
+          allKeys.forEach((k) => {
+            const meta = schema[k] || { type: typeof dynItem.params[k] === "number" ? "number" : (/^#/.test(String(dynItem.params[k] || "")) ? "color" : "text"), label: k };
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;";
+            const lbl = document.createElement("label"); lbl.textContent = meta.label || k;
+            const inp = document.createElement("input");
+            inp.className = "form-inp"; inp.style.maxWidth = "175px";
+            if (meta.type === "color") { inp.type = "color"; inp.value = String(dynItem.params[k] || "#D92323").slice(0, 7); }
+            else if (meta.type === "number") { inp.type = "number"; if (meta.min != null) inp.min = meta.min; if (meta.max != null) inp.max = meta.max; if (meta.step != null) inp.step = meta.step; inp.value = dynItem.params[k] != null ? dynItem.params[k] : 0; }
+            else { inp.type = "text"; inp.value = dynItem.params[k] != null ? String(dynItem.params[k]) : ""; }
+            inp.oninput = () => {
+              dynItem.params[k] = meta.type === "number" ? (parseFloat(inp.value) || 0) : inp.value;
+              if (window.DynamicEngine && window.DynamicEngine.saveDynState) window.DynamicEngine.saveDynState();
+              if (typeof renderOverlayAt === "function") renderOverlayAt((mainVideo && mainVideo.currentTime) || dynItem.start || 0);
+            };
+            row.append(lbl, inp); modal.appendChild(row);
+          });
+          const rstBtn = document.createElement("button");
+          rstBtn.className = "btn btn-danger-soft"; rstBtn.textContent = "Reset to AI Default"; rstBtn.style.marginTop = "6px"; rstBtn.style.width = "100%";
+          rstBtn.onclick = () => {
+            dynItem.params = JSON.parse(JSON.stringify(dynItem._origParamsBackup || {}));
+            if (window.DynamicEngine && window.DynamicEngine.saveDynState) window.DynamicEngine.saveDynState();
+            if (typeof renderOverlayAt === "function") renderOverlayAt((mainVideo && mainVideo.currentTime) || dynItem.start || 0);
+            window.openSkillInspector(dynItem);
+          };
+          modal.appendChild(rstBtn);
+          modal.style.display = "block";
+        };
+
+        window.ExecutorSkills = (function () {
+          let _glCanvas = null;
+          let _gl = null;
+          function ensureWebGL(w, h) {
+            try {
+              if (!_glCanvas) {
+                _glCanvas = document.createElement("canvas");
+                _gl = _glCanvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+              }
+              if (!_gl) return null;
+              if (_glCanvas.width !== w || _glCanvas.height !== h) {
+                _glCanvas.width = w;
+                _glCanvas.height = h;
+              }
+              return _gl;
+            } catch (e) { return null; }
+          }
+          function roundRect(ctx, x, y, w, h, r) {
+            const rr = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + rr, y);
+            ctx.arcTo(x + w, y, x + w, y + h, rr);
+            ctx.arcTo(x + w, y + h, x, y + h, rr);
+            ctx.arcTo(x, y + h, x, y, rr);
+            ctx.arcTo(x, y, x + w, y, rr);
+            ctx.closePath();
+          }
+          function easeOutCubic(x) { return 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3); }
+          function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+
+          const SFX_RECIPES = {
+            reveal_impact: [
+              { offset: 0, type: "riser-short", layer: "transition", useEndAt: true },
+              { offset: 0, type: "boom-deep", layer: "impact" }
+            ],
+            card_snap: [
+              { offset: -0.08, type: "whoosh-fast", layer: "transition", pan: 0.45 },
+              { offset: 0, type: "shutter", layer: "micro" }
+            ],
+            paper_wipe: [
+              { offset: -0.1, type: "paper", layer: "transition" },
+              { offset: 0.02, type: "pop", layer: "micro" }
+            ],
+            tension_muffle: [
+              { offset: 0, type: "subdrop", layer: "impact" }
+            ]
+          };
+
+          const TECHNIQUES = {
+            timeline_scrubber: {
+              label: "Timeline Scrubber",
+              schema: {
+                title: { type: "text", label: "Date / Badge" },
+                accent: { type: "color", label: "Accent" },
+                textColor: { type: "color", label: "Text Color" },
+                bgColor: { type: "color", label: "Track Color" },
+                progress: { type: "number", label: "Progress (0-1)", min: 0, max: 1, step: 0.05 },
+                yPct: { type: "number", label: "Y Position (0.1-0.95)", min: 0.1, max: 0.95, step: 0.02 }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const pr = easeOutCubic(clamp01(t / Math.min(0.55, Math.max(0.15, dur * 0.4))));
+                const y = h * (Number(p.yPct) || 0.87);
+                const x1 = w * 0.12, x2 = w * 0.88, span = x2 - x1;
+                const tgt = clamp01(p.progress != null ? Number(p.progress) : 0.62) * pr;
+                const acc = p.accent || "#D92323";
+                const txt = p.textColor || "#FFFFFF";
+                const lineCol = p.bgColor || "rgba(255,255,255,0.32)";
+                ctx.save();
+                ctx.strokeStyle = lineCol; ctx.lineWidth = Math.max(3, h * 0.004); ctx.lineCap = "round";
+                ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+                ctx.strokeStyle = acc; ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x1 + span * tgt, y); ctx.stroke();
+                const nx = x1 + span * tgt;
+                ctx.fillStyle = acc; ctx.shadowColor = acc; ctx.shadowBlur = 18;
+                ctx.beginPath(); ctx.arc(nx, y, Math.max(7, h * 0.009), 0, Math.PI * 2); ctx.fill();
+                ctx.shadowBlur = 0; ctx.fillStyle = txt;
+                const badge = String(p.title || p.label || "07 OCT 2023");
+                ctx.font = `800 ${Math.round(h * 0.026)}px Inter, sans-serif`;
+                const bw = Math.min(w * 0.7, ctx.measureText(badge).width + 32);
+                const bh = h * 0.048;
+                roundRect(ctx, nx - bw / 2, y - bh - 16, bw, bh, 8);
+                ctx.fillStyle = acc; ctx.fill();
+                ctx.fillStyle = txt; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(badge, nx, y - bh / 2 - 16, bw - 16);
+                ctx.restore();
+              }
+            },
+            source_evidence_card: {
+              label: "Source Evidence Strip",
+              schema: {
+                title: { type: "text", label: "SOURCE Title" },
+                subtitle: { type: "text", label: "Quote / Detail" },
+                accent: { type: "color", label: "Bar Color" },
+                textColor: { type: "color", label: "Text Color" },
+                bgColor: { type: "color", label: "Card BG" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const e = easeOutCubic(clamp01(t / 0.28));
+                const cw = Math.min(w * 0.82, Math.max(260, w * 0.56));
+                const ch = Math.max(66, h * 0.115);
+                const x = w * 0.04, y = h - ch - h * 0.06 + (1 - e) * 24;
+                ctx.save(); ctx.globalAlpha = e;
+                ctx.fillStyle = p.bgColor || "rgba(10,12,18,0.86)";
+                roundRect(ctx, x, y, cw, ch, 8); ctx.fill();
+                ctx.fillStyle = p.accent || "#D92323"; ctx.fillRect(x, y, 6, ch);
+                ctx.fillStyle = p.accent || "#E8B931"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+                ctx.font = `800 ${Math.round(Math.max(12, ch * 0.22))}px Inter, sans-serif`;
+                ctx.fillText(String(p.title || "SOURCE: REPORT"), x + 18, y + 12, cw - 32);
+                ctx.fillStyle = p.textColor || "#F1F5F9";
+                ctx.font = `500 ${Math.round(Math.max(11, ch * 0.19))}px Inter, sans-serif`;
+                ctx.fillText(String(p.subtitle || p.label || "Verified documentary record."), x + 18, y + 16 + ch * 0.28, cw - 32);
+                ctx.restore();
+              }
+            },
+            hero_brush_word: {
+              label: "Hero Brush Word",
+              schema: {
+                title: { type: "text", label: "Punch Word" },
+                accent: { type: "color", label: "Brush Color" },
+                textColor: { type: "color", label: "Word Color" },
+                scale: { type: "number", label: "Scale", min: 0.5, max: 2.0, step: 0.05 }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const e = easeOutCubic(clamp01(t / 0.18));
+                const word = String(p.title || p.label || "HOW?");
+                const sc = (Number(p.scale) || 1) * (1.18 - 0.18 * e);
+                const fs = Math.round(Math.min(w * 0.18, h * 0.15) * sc);
+                ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(-0.035);
+                ctx.font = `900 ${fs}px Inter, Impact, sans-serif`;
+                const tw = ctx.measureText(word).width + fs * 0.7;
+                const th = fs * 1.28;
+                ctx.fillStyle = p.accent || "#D92323";
+                ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 24;
+                roundRect(ctx, -tw / 2, -th / 2, tw * e, th, 6); ctx.fill();
+                ctx.shadowBlur = 0; ctx.fillStyle = p.textColor || "#FFFFFF";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(word, 0, 2, tw);
+                ctx.restore();
+              }
+            },
+            corner_status_tag: {
+              label: "Corner Status Tag",
+              schema: {
+                title: { type: "text", label: "Tag Text" },
+                accent: { type: "color", label: "Glow Color" },
+                textColor: { type: "color", label: "Text Color" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const txt = String(p.title || p.label || "COMING UP NEXT");
+                const acc = p.accent || "#D92323";
+                const fs = Math.round(Math.max(12, Math.min(w, h) * 0.024));
+                ctx.save();
+                ctx.font = `800 ${fs}px Inter, sans-serif`;
+                const tw = ctx.measureText(txt).width + 26;
+                const th = fs * 1.9;
+                const x = w * 0.035, y = h * 0.04;
+                ctx.fillStyle = "rgba(10,10,14,0.84)";
+                ctx.shadowColor = acc; ctx.shadowBlur = 14;
+                roundRect(ctx, x, y, tw, th, 6); ctx.fill();
+                ctx.shadowBlur = 0; ctx.fillStyle = acc; ctx.fillRect(x, y + th - 3, tw, 3);
+                ctx.fillStyle = p.textColor || "#FFFFFF"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+                ctx.fillText(txt, x + 13, y + th / 2 - 1);
+                ctx.restore();
+              }
+            },
+            callout_pin_card: {
+              label: "Callout Pin Card",
+              schema: {
+                title: { type: "text", label: "Label" },
+                pinX: { type: "number", label: "Pin X (0-1)", min: 0.05, max: 0.95, step: 0.02 },
+                pinY: { type: "number", label: "Pin Y (0-1)", min: 0.05, max: 0.95, step: 0.02 },
+                cardX: { type: "number", label: "Card X (0-1)", min: 0.08, max: 0.92, step: 0.02 },
+                cardY: { type: "number", label: "Card Y (0-1)", min: 0.08, max: 0.92, step: 0.02 },
+                accent: { type: "color", label: "Pin / Border" },
+                textColor: { type: "color", label: "Text Color" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const e = easeOutCubic(clamp01(t / 0.35));
+                const px = w * (p.pinX != null ? Number(p.pinX) : 0.42);
+                const py = h * (p.pinY != null ? Number(p.pinY) : 0.52);
+                const cx = w * (p.cardX != null ? Number(p.cardX) : 0.68);
+                const cy = h * (p.cardY != null ? Number(p.cardY) : 0.34);
+                const acc = p.accent || "#E8B931";
+                ctx.save();
+                ctx.strokeStyle = acc; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+                ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + (cx - px) * e, py + (cy - py) * e); ctx.stroke();
+                ctx.setLineDash([]);
+                const pulse = 1 + 0.35 * Math.sin(t * 7);
+                ctx.fillStyle = acc; ctx.globalAlpha = 0.28; ctx.beginPath(); ctx.arc(px, py, 14 * pulse, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
+                const cw = Math.min(w * 0.30, 260), ch = cw * 0.66;
+                const img = p.assets && Object.values(p.assets)[0];
+                ctx.globalAlpha = e;
+                roundRect(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 10);
+                ctx.fillStyle = "#0F172A"; ctx.fill();
+                if (img && img.complete && img.naturalWidth > 0) {
+                  ctx.save(); roundRect(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 10); ctx.clip();
+                  ctx.drawImage(img, cx - cw / 2, cy - ch / 2, cw, ch); ctx.restore();
+                }
+                roundRect(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 10);
+                ctx.strokeStyle = acc; ctx.lineWidth = 3; ctx.stroke();
+                const lbl = String(p.title || p.label || "KEY LOCATION");
+                ctx.font = `800 ${Math.round(Math.max(12, cw * 0.08))}px Inter, sans-serif`;
+                ctx.fillStyle = acc; roundRect(ctx, cx - cw / 2, cy + ch / 2 + 6, cw, 28, 6); ctx.fill();
+                ctx.fillStyle = p.textColor || "#0B0F19"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(lbl, cx, cy + ch / 2 + 20, cw - 12);
+                ctx.restore();
+              }
+            },
+            map_route_overlay: {
+              label: "Map Route Arrow",
+              schema: {
+                fromX: { type: "number", label: "From X", min: 0, max: 1, step: 0.02 },
+                fromY: { type: "number", label: "From Y", min: 0, max: 1, step: 0.02 },
+                toX: { type: "number", label: "To X", min: 0, max: 1, step: 0.02 },
+                toY: { type: "number", label: "To Y", min: 0, max: 1, step: 0.02 },
+                curve: { type: "number", label: "Curve Height", min: -0.4, max: 0.4, step: 0.02 },
+                accent: { type: "color", label: "Arrow Color" },
+                title: { type: "text", label: "Target Label" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const pr = easeOutCubic(clamp01(t / Math.max(0.35, Math.min(1.4, dur * 0.7))));
+                const x1 = w * (p.fromX != null ? Number(p.fromX) : 0.85), y1 = h * (p.fromY != null ? Number(p.fromY) : 0.65);
+                const x2 = w * (p.toX != null ? Number(p.toX) : 0.25), y2 = h * (p.toY != null ? Number(p.toY) : 0.35);
+                const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5 + h * (p.curve != null ? Number(p.curve) : -0.18);
+                const acc = p.accent || "#E8B931";
+                ctx.save(); ctx.strokeStyle = acc; ctx.lineWidth = Math.max(4, w * 0.005); ctx.setLineDash([14, 10]);
+                ctx.shadowColor = acc; ctx.shadowBlur = 14;
+                ctx.beginPath(); ctx.moveTo(x1, y1);
+                const steps = Math.max(4, Math.round(36 * pr));
+                for (let i = 1; i <= steps; i++) {
+                  const u = (i / 36);
+                  const bx = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * mx + u * u * x2;
+                  const by = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * my + u * u * y2;
+                  ctx.lineTo(bx, by);
+                }
+                ctx.stroke(); ctx.setLineDash([]); ctx.shadowBlur = 0;
+                if (pr > 0.85 && (p.title || p.label)) {
+                  ctx.fillStyle = acc; ctx.font = `800 ${Math.round(Math.max(13, h * 0.03))}px Inter, sans-serif`;
+                  ctx.textAlign = "center"; ctx.fillText(String(p.title || p.label), x2, y2 - 18);
+                }
+                ctx.restore();
+              }
+            },
+            torn_paper_reveal: {
+              label: "Torn Paper Reveal",
+              schema: {
+                accent: { type: "color", label: "Edge Tint" },
+                bgColor: { type: "color", label: "Paper Color" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const pr = easeOutCubic(clamp01(t / Math.max(0.25, Math.min(0.6, dur * 0.45))));
+                const img = p.assets && Object.values(p.assets)[0];
+                ctx.save();
+                ctx.beginPath();
+                const edgeX = w * pr;
+                ctx.moveTo(0, 0); ctx.lineTo(edgeX, 0);
+                for (let i = 1; i <= 14; i++) {
+                  const yy = (i / 14) * h;
+                  const jag = ((i * 29) % 17 - 8) * 3.5;
+                  ctx.lineTo(edgeX + jag, yy);
+                }
+                ctx.lineTo(0, h); ctx.closePath(); ctx.clip();
+                ctx.fillStyle = p.bgColor || "#FAF7F2"; ctx.fillRect(0, 0, w, h);
+                if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, 0, 0, w, h);
+                ctx.restore();
+                ctx.save(); ctx.strokeStyle = p.bgColor || "#F1F5F9"; ctx.lineWidth = 10;
+                ctx.beginPath(); ctx.moveTo(edgeX, 0);
+                for (let i = 1; i <= 14; i++) ctx.lineTo(edgeX + ((i * 29) % 17 - 8) * 3.5, (i / 14) * h);
+                ctx.stroke(); ctx.restore();
+              }
+            },
+            card_shatter_frame: {
+              label: "Card Shatter Frame",
+              schema: {
+                title: { type: "text", label: "Header" },
+                accent: { type: "color", label: "Border / Flash" },
+                scale: { type: "number", label: "Scale", min: 0.5, max: 1.8, step: 0.05 }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const e = easeOutCubic(clamp01(t / 0.25));
+                const sc = (Number(p.scale) || 1) * (0.82 + 0.18 * e);
+                const ch = Math.min(h * 0.72, w * 0.55) * sc, cw = ch * 0.72;
+                ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate((1 - e) * -0.14);
+                roundRect(ctx, -cw / 2, -ch / 2, cw, ch, 14);
+                ctx.fillStyle = "#FAF7F2"; ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 32; ctx.fill();
+                ctx.shadowBlur = 0;
+                const img = p.assets && Object.values(p.assets)[0];
+                if (img && img.complete && img.naturalWidth > 0) {
+                  ctx.save(); roundRect(ctx, -cw / 2 + 12, -ch / 2 + 12, cw - 24, ch - 24, 10); ctx.clip();
+                  ctx.drawImage(img, -cw / 2 + 12, -ch / 2 + 12, cw - 24, ch - 24); ctx.restore();
+                }
+                roundRect(ctx, -cw / 2, -ch / 2, cw, ch, 14);
+                ctx.strokeStyle = p.accent || "#D92323"; ctx.lineWidth = 4; ctx.stroke();
+                ctx.restore();
+              }
+            },
+            "3d_map_flyover": {
+              label: "3D Map Flyover (Perspective)",
+              schema: {
+                pitch: { type: "number", label: "Tilt Angle (deg)", min: 0, max: 60, step: 2 },
+                zoomFrom: { type: "number", label: "Zoom Start", min: 0.9, max: 2.0, step: 0.05 },
+                zoomTo: { type: "number", label: "Zoom End", min: 0.9, max: 2.5, step: 0.05 },
+                title: { type: "text", label: "Region Label" },
+                accent: { type: "color", label: "Glow Color" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const pr = clamp01(t / Math.max(0.2, dur));
+                const ease = pr * pr * (3 - 2 * pr);
+                const pitchDeg = Number(p.pitch != null ? p.pitch : 38);
+                const zf = Number(p.zoomFrom != null ? p.zoomFrom : 1.05);
+                const zt = Number(p.zoomTo != null ? p.zoomTo : 1.45);
+                const sc = zf + (zt - zf) * ease;
+                const img = p.assets && Object.values(p.assets)[0];
+                const gl = ensureWebGL(w, h);
+                if (gl && img && img.complete && img.naturalWidth > 0) {
+                  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+                }
+                // Perspective 2.5D strip-projected tilted plane (reliable across every Android WebView!)
+                ctx.save();
+                ctx.translate(w / 2, h / 2 + h * 0.05);
+                const ySquash = Math.cos((pitchDeg * Math.PI) / 180);
+                ctx.scale(sc, sc * Math.max(0.45, ySquash));
+                if (img && img.complete && img.naturalWidth > 0) {
+                  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+                } else {
+                  ctx.fillStyle = "#0F172A"; ctx.fillRect(-w / 2, -h / 2, w, h);
+                  ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1;
+                  for (let gx = -w / 2; gx <= w / 2; gx += 60) { ctx.beginPath(); ctx.moveTo(gx, -h / 2); ctx.lineTo(gx, h / 2); ctx.stroke(); }
+                  for (let gy = -h / 2; gy <= h / 2; gy += 60) { ctx.beginPath(); ctx.moveTo(-w / 2, gy); ctx.lineTo(w / 2, gy); ctx.stroke(); }
+                }
+                ctx.restore();
+                if (p.title || p.label) {
+                  ctx.save(); ctx.fillStyle = p.accent || "#E8B931";
+                  ctx.font = `900 ${Math.round(h * 0.045)}px Inter, sans-serif`;
+                  ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,0.85)"; ctx.shadowBlur = 16;
+                  ctx.fillText(String(p.title || p.label), w / 2, h * 0.42);
+                  ctx.restore();
+                }
+              }
+            },
+            "3d_card_flip": {
+              label: "3D Card Flip",
+              schema: {
+                title: { type: "text", label: "Caption" },
+                accent: { type: "color", label: "Border Color" },
+                scale: { type: "number", label: "Scale", min: 0.5, max: 1.8, step: 0.05 }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const e = easeOutCubic(clamp01(t / 0.42));
+                const ang = (1 - e) * Math.PI * 0.5;
+                const scX = Math.max(0.05, Math.cos(ang));
+                const sc = Number(p.scale) || 1;
+                const cw = Math.min(w * 0.46, 380) * sc, ch = cw * 1.18;
+                ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(scX, 1);
+                roundRect(ctx, -cw / 2, -ch / 2, cw, ch, 16);
+                ctx.fillStyle = "#111827"; ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 28; ctx.fill();
+                ctx.shadowBlur = 0;
+                const img = p.assets && Object.values(p.assets)[0];
+                if (img && img.complete && img.naturalWidth > 0) {
+                  ctx.save(); roundRect(ctx, -cw / 2 + 8, -ch / 2 + 8, cw - 16, ch - 16, 12); ctx.clip();
+                  ctx.drawImage(img, -cw / 2 + 8, -ch / 2 + 8, cw - 16, ch - 16); ctx.restore();
+                }
+                roundRect(ctx, -cw / 2, -ch / 2, cw, ch, 16);
+                ctx.strokeStyle = p.accent || "#D92323"; ctx.lineWidth = 4; ctx.stroke();
+                ctx.restore();
+              }
+            },
+            "3d_parallax_scene": {
+              label: "3D Parallax Depth Sweep",
+              schema: {
+                depth: { type: "number", label: "Depth Strength", min: 0, max: 1, step: 0.05 },
+                accent: { type: "color", label: "Ember Color" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const pr = clamp01(t / Math.max(0.2, dur));
+                const dp = Number(p.depth != null ? p.depth : 0.45);
+                const img = p.assets && Object.values(p.assets)[0];
+                ctx.save();
+                if (img && img.complete && img.naturalWidth > 0) {
+                  const sc = 1.06 + pr * 0.12 * dp;
+                  const dw = w * sc, dh = h * sc;
+                  ctx.drawImage(img, -(dw - w) * (0.2 + 0.6 * pr), -(dh - h) * 0.5, dw, dh);
+                }
+                ctx.fillStyle = p.accent || "#E8B931";
+                for (let i = 0; i < 18; i++) {
+                  const px = ((i * 97 + pr * 220 * dp) % w);
+                  const py = h - ((i * 61 + t * (40 + (i % 4) * 18)) % h);
+                  ctx.globalAlpha = 0.25 + (i % 3) * 0.16;
+                  ctx.beginPath(); ctx.arc(px, py, 1.8 + (i % 3), 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.restore();
+              }
+            }
+          };
+
+          return {
+            TECHNIQUES,
+            SFX_RECIPES,
+            has(name) { return Boolean(name && TECHNIQUES[name]); },
+            getSchema(name) { return TECHNIQUES[name] ? TECHNIQUES[name].schema : null; },
+            render(name, ctx, t, dur, w, h, params) {
+              const tk = TECHNIQUES[name];
+              if (!tk) return false;
+              try { tk.render(ctx, t, dur, w, h, params || {}); return true; }
+              catch (err) { console.warn("ExecutorSkills render error:", name, err); return false; }
+            }
+          };
+        })();
+
         function compileGfxFn(item) {
           const key = item.id || item.name || String(item.customCanvasJs || "").slice(0, 48);
           if (dyn.compiledGfx.has(key)) return dyn.compiledGfx.get(key);
@@ -14658,6 +15188,13 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               return _origStrokeText(txt, x, y, mw);
             };
             try {
+              if (item.technique && window.ExecutorSkills && window.ExecutorSkills.has(item.technique)) {
+                window.ExecutorSkills.render(item.technique, ctx, localT, dur, w, h, effParams);
+                ctx.fillText = _origFillText;
+                ctx.strokeText = _origStrokeText;
+                ctx.restore();
+                return;
+              }
               let fn = compileGfxFn(item);
               if (fn && manual && item.customCanvasJs && (mHiClr || mBgClr)) {
                 const origP = item.params || {};
