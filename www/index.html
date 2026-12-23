@@ -8667,9 +8667,9 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           let sfxV = Math.max(0, Number(vol));
           if (opts && opts.layer) {
             const ly = String(opts.layer).toLowerCase();
-            if (ly === "micro") sfxV *= 0.34;
-            else if (ly === "transition") sfxV *= 0.62;
-            else if (ly === "impact") sfxV *= 0.96;
+            if (ly === "micro") sfxV *= 0.62;
+            else if (ly === "transition") sfxV *= 0.85;
+            else if (ly === "impact") sfxV *= 1.12;
           }
           if (sfxV <= 0.001) return;
           const tKey = String(type || "").toLowerCase();
@@ -12618,8 +12618,77 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (half > 0 && isSweep) return Math.max(0, Number((st - half).toFixed(3)));
           return st;
         }
+        function scheduleSfxOrRecipe(audioCtx, destNode, type, atTime, vol = 1.0, opts = null) {
+          const tKey = String(type || "");
+          const recipes = (window.ExecutorSkills && window.ExecutorSkills.SFX_RECIPES) || null;
+          if (recipes && Array.isArray(recipes[tKey]) && recipes[tKey].length) {
+            recipes[tKey].forEach((step) => {
+              let stepT = atTime + (Number(step.offset) || 0);
+              if (step.useEndAt) {
+                const dur = Math.max(0.15, Number(inferSfxDuration(step.type)) || 0.45);
+                stepT = Math.max(0, stepT - dur);
+              }
+              const stepOpts = Object.assign({}, opts || {}, {
+                layer: step.layer || (opts && opts.layer),
+                pan: step.pan != null ? step.pan : (opts && opts.pan),
+              });
+              scheduleSynthSfx(audioCtx, destNode, step.type, Math.max(0, stepT), vol, stepOpts);
+            });
+            return;
+          }
+          scheduleSynthSfx(audioCtx, destNode, tKey, atTime, vol, opts);
+        }
+        let _virtPlayActive = false;
+        let _virtOutT = 0;
+        let _virtLastMs = 0;
+        let _virtInGap = false;
+        function isPreviewPlaying() {
+          return _virtPlayActive || (!mainVideo.paused && !mainVideo.ended);
+        }
+        function getClipAtOutT(outT) {
+          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return null;
+          let acc = 0;
+          const segs = sortArollClipsSafe(state.arollClips);
+          for (const c of segs) {
+            const d = c.isGap ? Math.max(0.05, Number(c.gapDur) || 0) : Math.max(0, Number(c.end) - Number(c.start)) / Math.max(0.25, Number(c.speed) || 1);
+            if (outT <= acc + d + 0.002) return c;
+            acc += d;
+          }
+          return segs[segs.length - 1] || null;
+        }
+        function mapOutToSrcLocal(outT) {
+          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return outT;
+          let acc = 0, lastSrcEnd = 0;
+          for (const c of sortArollClipsSafe(state.arollClips)) {
+            if (c.isGap) {
+              const d = Math.max(0.05, Number(c.gapDur) || 0);
+              if (outT <= acc + d + 0.002) return Math.max(0, lastSrcEnd - 0.005);
+              acc += d;
+              continue;
+            }
+            const spd = Math.max(0.25, Number(c.speed) || 1);
+            const d = Math.max(0, Number(c.end) - Number(c.start)) / spd;
+            if (outT <= acc + d + 0.002) return Math.max(0, Math.min(Number(c.end) - 0.005, Number(c.start) + (outT - acc) * spd));
+            acc += d;
+            lastSrcEnd = Number(c.end) || lastSrcEnd;
+          }
+          return Math.max(0, lastSrcEnd - 0.005);
+        }
+        function mapSrcToOutLocal(srcT) {
+          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return srcT;
+          let acc = 0;
+          for (const c of sortArollClipsSafe(state.arollClips)) {
+            if (c.isGap) { acc += Math.max(0.05, Number(c.gapDur) || 0); continue; }
+            const spd = Math.max(0.25, Number(c.speed) || 1);
+            const s0 = Number(c.start) || 0, s1 = Number(c.end) || s0;
+            const d = Math.max(0, s1 - s0) / spd;
+            if (srcT >= s0 - 0.01 && srcT <= s1 + 0.01) return acc + Math.max(0, (srcT - s0) / spd);
+            acc += d;
+          }
+          return srcT;
+        }
         function triggerPreviewAudioAt(t) {
-          if (mainVideo.paused) return;
+          if (!isPreviewPlaying()) return;
           const ctx = ensurePreviewAudio();
           if (!ctx) return;
           if (lastAudioT < 0 || t < lastAudioT - 0.12 || (t - lastAudioT) > 0.6) {
@@ -12640,13 +12709,13 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 firedAudioKeys.add(dupSig);
                 explicitTimesThisTick.push(cueTime);
                 lastCueAutoSfxT = Math.max(lastCueAutoSfxT, cueTime);
-                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol, opts);
+                scheduleSfxOrRecipe(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol, opts);
               } else {
                 firedAudioKeys.add(key);
                 if (explicitTimesThisTick.some((et) => Math.abs(et - cueTime) <= 0.12)) return;
                 if (Math.abs(cueTime - lastCueAutoSfxT) <= 0.12) return;
                 lastCueAutoSfxT = cueTime;
-                scheduleSynthSfx(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol, opts);
+                scheduleSfxOrRecipe(ctx, previewSfxGain || ctx.destination, sfxType, ctx.currentTime, clipVol, opts);
               }
             }
           };
@@ -12660,6 +12729,57 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         let _lastPreviewDrawMs = 0;
         let _lastPreviewDrawT = -1;
         function tickPreview() {
+          const nowMs = performance.now();
+          if (hasGapClips() && _virtPlayActive) {
+            const tlEnd = getTimelineDur();
+            const dt = _virtLastMs > 0 ? Math.min(0.1, Math.max(0, (nowMs - _virtLastMs) / 1000)) : 0;
+            _virtLastMs = nowMs;
+            const activeClip = getClipAtOutT(_virtOutT);
+            const inGapNow = Boolean(activeClip && activeClip.isGap);
+            if (inGapNow) {
+              if (!mainVideo.paused) {
+                _virtInGap = true;
+                mainVideo.pause();
+              }
+              _virtOutT += dt;
+            } else {
+              _virtInGap = false;
+              if (mainVideo.paused && !mainVideo.ended && _virtOutT < tlEnd - 0.04) {
+                const targetSrc = mapOutToSrcLocal(_virtOutT);
+                if (Math.abs((mainVideo.currentTime || 0) - targetSrc) > 0.12) mainVideo.currentTime = targetSrc;
+                mainVideo.play().catch(() => {});
+              }
+              if (!mainVideo.paused && !mainVideo.seeking) {
+                _virtOutT = Math.max(_virtOutT, mapSrcToOutLocal(mainVideo.currentTime || 0));
+              } else {
+                _virtOutT += dt;
+              }
+            }
+            if (_virtOutT >= tlEnd) {
+              _virtPlayActive = false;
+              _virtInGap = false;
+              _virtOutT = tlEnd;
+              mainVideo.pause();
+              stopPreviewMusic();
+              state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
+              playBtn.dataset.state = "paused";
+              if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "▶";
+              renderOverlayAt(_virtOutT);
+              playRAF = 0;
+              return;
+            }
+            timeLabel.textContent = `${fmt(_virtOutT)} / ${fmt(tlEnd)}`;
+            if (typeof syncFsControls === "function") syncFsControls(_virtOutT);
+            triggerPreviewAudioAt(_virtOutT);
+            updatePreviewMusicDucking(_virtOutT);
+            if (nowMs - _lastPreviewDrawMs >= 32 || Math.abs(_virtOutT - _lastPreviewDrawT) >= 0.032) {
+              _lastPreviewDrawMs = nowMs;
+              _lastPreviewDrawT = _virtOutT;
+              renderOverlayAt(_virtOutT);
+            }
+            playRAF = requestAnimationFrame(tickPreview);
+            return;
+          }
           if (mainVideo.paused || mainVideo.ended) { playRAF = 0; return; }
           const t = mainVideo.currentTime;
           const hasRealCuts = Array.isArray(state.arollClips) && state.arollClips.length > 1 && !hasGapClips();
@@ -12667,14 +12787,12 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (!mainVideo.seeking) {
               const nxt = getNextArollStart(t);
               if (nxt != null) { mainVideo.currentTime = nxt; resetPreviewAudioTriggers(nxt); }
-              // Never auto-pause mid-video; only stop when native video element actually hits `ended`
             }
           }
           timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
           if (typeof syncFsControls === "function") syncFsControls(t);
           triggerPreviewAudioAt(t);
           updatePreviewMusicDucking(t);
-          const nowMs = performance.now();
           if (nowMs - _lastPreviewDrawMs >= 32 || Math.abs(t - _lastPreviewDrawT) >= 0.032) {
             _lastPreviewDrawMs = nowMs;
             _lastPreviewDrawT = t;
@@ -12684,34 +12802,60 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
 
         playBtn.addEventListener("click", () => {
-          if (mainVideo.paused) {
+          if (!isPreviewPlaying()) {
             ensurePreviewAudio();
-            resetPreviewAudioTriggers(mainVideo.currentTime || 0);
-            startPreviewMusic(mainVideo.currentTime || 0);
-            mainVideo.play().catch(() => {});
+            if (hasGapClips()) {
+              _virtPlayActive = true;
+              _virtLastMs = performance.now();
+              _virtOutT = mapSrcToOutLocal(mainVideo.currentTime || 0);
+              if (_virtOutT >= getTimelineDur() - 0.05) _virtOutT = 0;
+              resetPreviewAudioTriggers(_virtOutT);
+              startPreviewMusic(_virtOutT);
+              const ac0 = getClipAtOutT(_virtOutT);
+              if (!ac0 || !ac0.isGap) {
+                mainVideo.currentTime = mapOutToSrcLocal(_virtOutT);
+                mainVideo.play().catch(() => {});
+              }
+            } else {
+              resetPreviewAudioTriggers(mainVideo.currentTime || 0);
+              startPreviewMusic(mainVideo.currentTime || 0);
+              mainVideo.play().catch(() => {});
+            }
             playBtn.dataset.state = "playing";
+            if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "❚❚";
             if (!playRAF) playRAF = requestAnimationFrame(tickPreview);
           } else {
+            _virtPlayActive = false;
+            _virtInGap = false;
             mainVideo.pause();
             stopPreviewMusic();
             state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
-              playBtn.dataset.state = "paused";
+            playBtn.dataset.state = "paused";
+            if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "▶";
           }
         });
         mainVideo.addEventListener("play", () => {
           playBtn.dataset.state = "playing";
           if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "❚❚";
           if (!previewMusicNodes.length && (state.decodedMusic || (state.musicClips && state.musicClips.some((mc) => mc.decodedAudio)))) {
-            startPreviewMusic(mainVideo.currentTime || 0);
+            startPreviewMusic(_virtPlayActive ? _virtOutT : (mainVideo.currentTime || 0));
           }
         });
         mainVideo.addEventListener("pause", () => {
+          if (_virtPlayActive && _virtInGap) return;
+          _virtPlayActive = false;
           playBtn.dataset.state = "paused";
           if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "▶";
           stopPreviewMusic();
           state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
         });
         mainVideo.addEventListener("ended", () => {
+          if (_virtPlayActive && hasGapClips()) {
+            const tlEnd = getTimelineDur();
+            if (_virtOutT < tlEnd - 0.05) { _virtInGap = true; return; }
+          }
+          _virtPlayActive = false;
+          _virtInGap = false;
           playBtn.dataset.state = "paused";
           stopPreviewMusic();
           state.brollFiles.forEach((bf) => { if (bf.videoEl) bf.videoEl.pause(); });
@@ -13372,7 +13516,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   const srcT = mapOutToSrc(tAt);
                   const kfVol = getMusicKeyframeVolAt(mc, srcT);
                   const dynNorm = getMusicDynamicGainAt(mBuf, mOff0 + Math.max(0, tAt - mcOutStart));
-                  if (vEnv && duckRatio < 0.99 && isTimeInAroll(srcT)) {
+                  if (vEnv && duckRatio < 0.99 && isTimeInArollSpeech(tAt)) {
                     const wIdx = Math.min(vEnv.rmsArr.length - 1, Math.max(0, Math.floor(srcT / vEnv.winSec)));
                     const rms = vEnv.rmsArr[wIdx] || 0;
                     if (rms > vEnv.onThresh) {
@@ -13381,7 +13525,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     } else if (rms <= vEnv.offThresh && isDucked && (tAt - lastSpeechOutT) >= 0.25) {
                       isDucked = false;
                     }
-                  } else if (!isTimeInAroll(srcT)) {
+                  } else if (!isTimeInArollSpeech(tAt)) {
                     isDucked = false;
                   }
                   const mfx = evalMusicEffectsAt(srcT);
@@ -13414,7 +13558,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 if (!s.type || s.type === "none" || !isTimeInAroll(effSfxT)) return;
                 const atT = Math.max(0, mapSrcToOut(effSfxT));
                 expScheduledTimes.push(atT);
-                scheduleSynthSfx(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0, { pan: s.pan, layer: s.layer, duration: s.duration });
+                scheduleSfxOrRecipe(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0, { pan: s.pan, layer: s.layer, duration: s.duration });
               });
               const expAutoCues = [];
               state.brollCues.forEach((b) => {
@@ -13430,7 +13574,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               expAutoCues.sort((a, b) => a.atT - b.atT).forEach((ac) => {
                 if (expScheduledTimes.some((st) => Math.abs(st - ac.atT) <= 0.12)) return;
                 expScheduledTimes.push(ac.atT);
-                scheduleSynthSfx(off, sfxMaster, ac.type, ac.atT, 1.0, { layer: ac.layer });
+                scheduleSfxOrRecipe(off, sfxMaster, ac.type, ac.atT, 1.0, { layer: ac.layer });
               });
               mixedAudioBuf = await off.startRendering();
               } catch (audErr) {
