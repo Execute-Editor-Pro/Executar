@@ -2335,7 +2335,11 @@ Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` neede
 - **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\`
 - **Universal Dynamic WebGL 3D Composer (\`"technique": "3d_scene"\` — BUILD ANY 3D OBJECT FROM SCRIPT!):** Pass \`params.scene: { camera: { dist, pitch, orbitSpeed }, objects: [{ type: "box"|"sphere"|"cylinder"|"cone"|"pyramid"|"torus"|"plane", pos:[x,y,z], rot:[rx,ry,rz], scale:[sx,sy,sz], color:"#hex", alpha:1, metallic:0.6, texKey:"optionalAssetKey", anim:{ spinY:1.2, bob:0.06, pulse:0.08, orbit:1.5, orbitR:0.9, grow:true, growY:true } }], backdropColor:"#132033", backdropBlur:true }\`. **ZERO BLACK SCREEN RULE:** Every tilted/fullscreen 3D scene MUST set \`backdropColor\` or \`backdropBlur:true\` (or pair a matching \`z:0\` background layer) so edges NEVER reveal black screen or raw A-Roll! **MULTI-ASSET 3D:** Declare 2–4 named slots inside \`dynamicGfx[].assets[]\` (\`key\`, \`aspectRatio\`, \`prompt\`) and reference each via \`texKey\` inside \`scene.objects[]\` to compile multiple uploaded images into ONE 3D scene. Ready-made shortcuts also available: \`3d_floating_card\` | \`3d_cube_showcase\` | \`3d_sphere_globe\` | \`3d_ring_orbit\` | \`3d_pillar_chart\`.
 - **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\`
-${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`! During those gaps, place fullscreen \`broll[]\` / \`Animation B-Roll\` scenes + \`dynamicGfx[]\` + \`endAt\` risers + \`boom\`/\`shutter\` SFX + \`musicEffects[]\` swells/drops! (Total exported video duration automatically extends longer than raw A-Roll! **TIMESTAMP LOCK:** ALL \`broll[]\`, \`dynamicGfx[]\`, \`sfx[]\`, \`musicTracks[]\`, and \`musicEffects[]\` timestamps MUST be on the post-gap master output timeline \`outT\`, NOT raw A-Roll \`srcT\`!)` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
+${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`!
+  - **FREEZED IMAGE RULE (\`holdFrame: true\`):** Use \`holdFrame: true\` **ONLY for shocking reveals, big stats, warnings, twists, or myth-busts** (NEVER on routine lines!).
+  - **MANDATORY 3-STAGE TENSION + DOUBLE-PRESSURE BEAT MONTAGE:** Before every shocking reveal, build pressure with **ONE distinct SFX recipe** from \`shock_reveal\`, \`heartbeat_tension\`, \`vacuum_silence\`, \`clock_tick_buildup\`, \`myth_bust_stop\`, \`evidence_zoom_hit\`, \`emotional_swell\`, or \`escalate_montage\` (DO NOT repeat the same boom on back-to-back beats!). Available dedicated synths: \`reverse-riser\` (with \`endAt\` = reveal frame), \`cinematic-riser\`, \`tape-stop\`, \`heartbeat\`, \`clock-tick\`, \`warm-swell\`, \`trailer-boom\`, \`subdrop\`, \`shutter\`, plus paired \`musicEffects[]\` (\`lowpass\` \`freq: 380–480\` during build, \`mute\`/\`drop\` \`0.2–0.6s\` before impact!).
+  - **DOUBLE-PRESSURE BEAT-SYNCED MULTI-IMAGE MONTAGE (for climax / big reveals):** Build Stage 1 pressure (\`reverse-riser\`), then **DOUBLE the pressure** in Stage 2 with \`cinematic-riser\` + accelerating \`clock-tick\`/\`heartbeat\` + **3–4 rapid-fire fullscreen/split B-Roll image animations synced to the beat** with accelerating durations (e.g. \`0.55s → 0.40s → 0.28s → 0.20s\`, using \`zoom\`/\`flash\`/\`whip-pan\` transitions), then \`0.2s\` vacuum silence, then land the **massive reveal hit** (\`trailer-boom\` + \`subdrop\` + \`shutter\`) on the final hero/freezed image!
+  - **TIMESTAMP LOCK:** ALL \`broll[]\`, \`dynamicGfx[]\`, \`sfx[]\`, \`musicTracks[]\`, and \`musicEffects[]\` timestamps MUST be on the post-gap master output timeline \`outT\`, NOT raw A-Roll \`srcT\`!` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
             const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
@@ -2355,7 +2359,7 @@ ${sharedDesignRules}${builtInSkillsCatalog}
 ### COMPACT EXACT JSON SCHEMA
 Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`musicEffects\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
-- \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
+- \`musicTracks[]\`: \`{ name, source, downloadUrl, sourceUrl, start, end, clipStart, clipEnd, volume }\` (CRITICAL: put a REAL verified **direct audio download URL** ending in \`.mp3\`/\`.wav\`/\`.m4a\`/\`.ogg\` in \`downloadUrl\` — click karte hi music seedha download ho! **DO NOT** put search-result pages like \`/music/search/...\` in \`downloadUrl\`! Only if no verified direct file URL exists, leave \`downloadUrl: ""\` and put the exact track page in \`sourceUrl\` — NEVER invent fake URLs!)
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
 - \`musicEffects[]\`: \`{ start, end, type: "drop"|"mute"|"lowpass"|"swell", freq, gain, fade }\` (dramatic silence drops, muffled tension sweeps & emotional swells)
@@ -2368,7 +2372,7 @@ Line 1: \`Editing DNA: <Style Name> | <Cream Base + Rich Accent Hex> | <Motion F
 List beat drops, cuts (\`start -> end\`), speed ramps, and transitions.
 
 #### STEP 2: Background Music (BGM) Plan (Plain Text)
-Track mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, and free search keywords.
+Track mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, exact **direct MP3 download URL** (NO search-page URLs!), and exact track title + artist.
 
 #### STEP 3: External Assets (ONE Single \`text\` Code Block)
 Write \`No external B-Roll needed for No-Dialogue Music Video Mode.\` (or optional stock overlay search terms).
@@ -2401,7 +2405,7 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
 - \`broll[]\`: \`{ brollIndex, start, end, mediaType, layout, aspectRatio, description, transition, mask, motion, overlayScale, colorGrade, source, sourceUrl, highlights }\`
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
-- \`musicTracks[]\`: \`{ name, source, sourceUrl, start, end, clipStart, clipEnd, volume }\` (give a real verified royalty-free track page or direct MP3 \`https://\` link in \`sourceUrl\` — NEVER invent fake URLs, use \`""\` if unverified!)
+- \`musicTracks[]\`: \`{ name, source, downloadUrl, sourceUrl, start, end, clipStart, clipEnd, volume }\` (CRITICAL: put a REAL verified **direct audio download URL** ending in \`.mp3\`/\`.wav\`/\`.m4a\`/\`.ogg\` in \`downloadUrl\` — click karte hi music seedha download ho! **DO NOT** put search-result pages like \`/music/search/...\` in \`downloadUrl\`! Only if no verified direct file URL exists, leave \`downloadUrl: ""\` and put the exact track page in \`sourceUrl\` — NEVER invent fake URLs!)
 - \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
 - \`musicEffects[]\`: \`{ start, end, type: "drop"|"mute"|"lowpass"|"swell", freq, gain, fade }\` (dramatic silence drops, muffled tension sweeps & emotional swells)
 - \`sfx[]\`: \`{ time, endAt, type, volume, pan, layer: "micro"|"transition"|"impact", customSfxJs }\` (use \`endAt\` for risers so they PEAK on the exact word/cut!)
@@ -2413,7 +2417,7 @@ Line 1: \`Editing DNA: <Style Name> | <Cream Base + Rich Accent Hex> | <Motion F
 **FIRST, transcribe the ENTIRE spoken dialogue with EXACT WORD-LEVEL TIMESTAMPS** (to \`0.05s\` precision, e.g. \`[0.00] Pregnancy [0.42] mein [0.58] gale [0.85] mein [1.02] jalan...\`), then list every kept cut (\`start -> end\`), key trigger words, and pacing beats directly anchored to those exact word timestamps!
 
 #### STEP 2: Background Music (BGM) Plan (Plain Readable Text)
-Mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, and free stock search keywords.
+Mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, exact **direct MP3 download URL** (NO search-page URLs!), and exact track title + artist.
 
 #### STEP 3: All External B-Roll Prompts (ONE Single \`text\` Code Block)
 Put ALL B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) with slotId, time range, layout, exact \`aspectRatio\`, and ready-to-paste prompt together inside ONE fenced \`\`\`text block.
@@ -3203,7 +3207,8 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                     clipEnd: Number(ce.toFixed(2)),
                     trackName: String(mt.name || mt.trackName || data.musicMood || `Track #${mi + 1}`),
                     source: String(mt.source || "Pixabay Music / YouTube Audio Library"),
-                    sourceUrl: String(mt.sourceUrl || "").trim() || `https://pixabay.com/music/search/${encodeURIComponent(String(mt.name || mt.trackName || data.musicMood || "background music").trim())}/`,
+                    downloadUrl: String(mt.downloadUrl || "").trim(),
+                    sourceUrl: String(mt.sourceUrl || "").trim(),
                     volume: Number.isFinite(Number(mt.volume)) ? Number(mt.volume) : (typeof data.musicVolume === "number" ? data.musicVolume : 0.10),
                     decodedAudio: null,
                   };
@@ -3479,13 +3484,21 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
         }
 
         function validateCues() {
-          const maxD = state.duration > 0 ? state.duration : 9999;
+          const rawD = state.duration > 0 ? state.duration : 9999;
+          const outD = (typeof getTimelineDur === "function" ? getTimelineDur() : rawD) || rawD;
+          const maxD = Math.max(rawD, outD);
           const clampSpan = (c) => {
+            if (!c || c.isGap) return;
             c.start = Math.max(0, Math.min(maxD - 0.1, Number(c.start) || 0));
             c.end = Math.max(c.start + 0.1, Math.min(maxD, Number(c.end) || (c.start + 2.5)));
             c.duration = Number((c.end - c.start).toFixed(2));
           };
-          if (Array.isArray(state.arollClips)) state.arollClips.forEach(clampSpan);
+          if (Array.isArray(state.arollClips)) state.arollClips.forEach((c) => {
+            if (!c || c.isGap) return;
+            c.start = Math.max(0, Math.min(rawD - 0.1, Number(c.start) || 0));
+            c.end = Math.max(c.start + 0.1, Math.min(rawD, Number(c.end) || (c.start + 2.5)));
+            c.duration = Number((c.end - c.start).toFixed(2));
+          });
           state.brollCues.forEach(clampSpan);
           state.popupCues.forEach(clampSpan);
           ["top", "bottom"].forEach((posKey) => {
@@ -5444,7 +5457,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (mainVideo.paused && tlScroll && tlTracksWrap && tlTracksWrap.offsetWidth > 0) {
             const tlDur = getTimelineDuration();
             const pct = Math.max(0, Math.min(1, tlScroll.scrollLeft / tlTracksWrap.offsetWidth));
-            const tlT = Math.min(state.duration, pct * tlDur);
+            const tlT = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || tlDur, pct * tlDur);
             if (Math.abs(tlT - (mainVideo.currentTime || 0)) > 0.08) {
               mainVideo.currentTime = tlT;
             }
@@ -5501,7 +5514,16 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
 
         if ($("timelineDock")) {
-          const pauseOnTl = () => { if (mainVideo && !mainVideo.paused) mainVideo.pause(); };
+          const pauseOnTl = () => {
+            if (typeof _virtPlayActive !== "undefined" && _virtPlayActive) {
+              _virtPlayActive = false;
+              _virtInGap = false;
+              if (typeof stopPreviewMusic === "function") stopPreviewMusic();
+              if (playBtn) playBtn.dataset.state = "paused";
+              if ($("fsPlayBtn")) $("fsPlayBtn").textContent = "▶";
+            }
+            if (mainVideo && !mainVideo.paused) mainVideo.pause();
+          };
           $("timelineDock").addEventListener("pointerdown", pauseOnTl, { capture: true, passive: true });
           $("timelineDock").addEventListener("touchstart", pauseOnTl, { capture: true, passive: true });
         }
@@ -5538,12 +5560,19 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const t = _pendingScrubT;
           _pendingScrubT = null;
           _lastScrubSeekAt = performance.now();
-          const diff = Math.abs((mainVideo.currentTime || 0) - t);
+          const useGap = (typeof hasGapClips === "function" && hasGapClips());
+          if (useGap) {
+            _virtOutT = Math.max(0, Number(t) || 0);
+            const _cScrub = (typeof getClipAtOutT === "function") ? getClipAtOutT(_virtOutT) : null;
+            _virtInGap = Boolean(_cScrub && _cScrub.isGap);
+          }
+          const seekTarget = (useGap && typeof mapOutToSrcLocal === "function") ? mapOutToSrcLocal(t) : t;
+          const diff = Math.abs((mainVideo.currentTime || 0) - seekTarget);
           if (diff > (exact ? 0.005 : 0.04)) {
             if (!exact && window._isScrubbingTimeline && typeof mainVideo.fastSeek === "function") {
-              try { mainVideo.fastSeek(t); } catch { mainVideo.currentTime = t; }
+              try { mainVideo.fastSeek(seekTarget); } catch { mainVideo.currentTime = seekTarget; }
             } else {
-              mainVideo.currentTime = t;
+              mainVideo.currentTime = seekTarget;
             }
           }
           if (exact) renderOverlayAt(t);
@@ -5562,11 +5591,11 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
         if (mainVideo) {
           mainVideo.addEventListener("loadeddata", () => {
-            if (mainVideo.paused) renderOverlayAt(mainVideo.currentTime || 0);
+            if (mainVideo.paused) renderOverlayAt((typeof hasGapClips === "function" && hasGapClips()) ? _virtOutT : (mainVideo.currentTime || 0));
           });
           mainVideo.addEventListener("seeked", () => {
             if (_pendingScrubT != null && mainVideo.paused && !window._isScrubbingTimeline) flushScrubVideoSeek(true);
-            else if (mainVideo.paused) renderOverlayAt(mainVideo.currentTime || 0);
+            else if (mainVideo.paused) renderOverlayAt((typeof hasGapClips === "function" && hasGapClips()) ? _virtOutT : (mainVideo.currentTime || 0));
           });
         }
         if (tlScroll) {
@@ -5577,7 +5606,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (!mainVideo.paused) return;
             const totalW = tlTracksWrap.offsetWidth || 1;
             const pct = Math.max(0, Math.min(1, tlScroll.scrollLeft / totalW));
-            let t = Math.min(state.duration || tlDur, pct * tlDur);
+            let t = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || tlDur, pct * tlDur);
             const selB = getSelectedCueBounds();
             if (selB && (t < selB.start - 0.005 || t > selB.end + 0.005)) {
               t = Math.max(selB.start, Math.min(selB.end, t));
@@ -5836,7 +5865,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     return Math.round(val * 20) / 20;
                   };
                   const isGapItem = (kind === "aroll" && item && item.isGap);
-                  const maxBound = isGapItem ? Math.max(dur + 60, 600) : (state.duration > 0 ? state.duration : dur);
+                  const _fullMax = Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0); const maxBound = isGapItem ? Math.max(dur + 60, 600) : (kind === "aroll" ? (state.duration > 0 ? state.duration : dur) : (_fullMax > 0 ? _fullMax : dur));
                   if (isGapItem) {
                     const origGapDur = Math.max(0.2, Number(item._origGapDur != null ? item._origGapDur : item.gapDur) || 1.5);
                     if (item._origGapDur == null) item._origGapDur = origGapDur;
@@ -5945,7 +5974,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                       : (curT < Number(item.start || 0) - 0.02 || curT > Number(item.end || 0) + 0.02);
                     if (isOutside && mainVideo) {
                       const targetT = isPoint
-                        ? Math.max(0, Math.min(state.duration || 999, Number(item.time || 0)))
+                        ? Math.max(0, Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || 999, Number(item.time || 0)))
                         : Math.max(0, Math.min(Number(item.end || 0) - 0.03, Number(item.start || 0) + 0.05));
                       curT = targetT;
                       mainVideo.currentTime = targetT;
@@ -6043,11 +6072,16 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (!popupLanes.length) {
             createTrackRow("T1", [], "popup", (p) => p.title || p.text || "TEXT", false);
           } else {
-            popupLanes.forEach((ln, tx) => {
-              const roleTag = ln.every((e) => e.item.layer === "bg" || e.item.zIndex === 0) ? "BG"
-                : ln.every((e) => e.item.layer === "anim" || e.item.zIndex === 1) ? "ANIM"
-                : ln.every((e) => e.item.layer === "text" || e.item.zIndex === 2) ? "TXT" : "";
-              createTrackRow(roleTag ? `T${tx + 1} ${roleTag}` : `T${tx + 1}`, ln, "popup", (p) => p.title || p.text || "TEXT", false);
+            const laneMeta = popupLanes.map((ln) => {
+              const isBg = ln.every((e) => e.item.layer === "bg" || e.item.zIndex === 0);
+              const isAnim = ln.every((e) => e.item.layer === "anim" || e.item.zIndex === 1);
+              const isTxt = ln.every((e) => e.item.layer === "text" || e.item.zIndex === 2);
+              const roleTag = isBg ? "BG" : isAnim ? "ANIM" : isTxt ? "TXT" : "";
+              const rank = isTxt ? 3 : isAnim ? 2 : isBg ? 0 : 1;
+              return { ln, roleTag, rank };
+            }).sort((a, b) => b.rank - a.rank);
+            laneMeta.forEach((m, tx) => {
+              createTrackRow(m.roleTag ? `T${tx + 1} ${m.roleTag}` : `T${tx + 1}`, m.ln, "popup", (p) => p.title || p.text || "TEXT", false);
             });
           }
 
@@ -6704,7 +6738,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             }
           } else {
             const st = getPlayheadTime();
-            const en = Math.min(state.duration || 60, st + 3.0);
+            const en = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || 60, st + 3.0);
             state.brollCues.push({
               start: Number(st.toFixed(2)), end: Number(en.toFixed(2)),
               brollId: fo.id, brollIndex: fIdx, track: 0,
@@ -7152,7 +7186,16 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 <div class="row-title">🎵 ${escapeHtml(mc.trackName || state.musicName || `Background Track #${mi + 1}`)}</div>
                 <div class="row-sub">Source: <b>${escapeHtml(mc.source || "Pixabay Music / YouTube Audio Library")}</b>${mc.musicFileName ? ` · File: ${escapeHtml(mc.musicFileName)}` : ""}</div>
                 <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
-                  ${(() => { const u = String(mc.downloadUrl || mc.sourceUrl || mc.url || "").trim(); return /^https?:\/\//i.test(u) ? `<a class="btn" href="${escapeHtml(u)}" target="_blank" rel="noopener" style="height:26px;display:inline-flex;align-items:center;text-decoration:none;color:var(--accent-2);border-color:var(--accent-2);">⬇ Download Link ↗</a>` : ""; })()}
+                  ${(() => {
+                    const rawD = String(mc.downloadUrl || "").trim();
+                    const rawS = String(mc.sourceUrl || mc.url || "").trim();
+                    const isAudioUrl = (x) => /^https?:\/\//i.test(x) && (/\.(mp3|wav|m4a|ogg|aac|flac)(\?|#|$)/i.test(x) || /download/i.test(x)) && !/\/search\//i.test(x);
+                    const directU = isAudioUrl(rawD) ? rawD : (isAudioUrl(rawS) ? rawS : "");
+                    if (directU) return `<a class="btn" href="${escapeHtml(directU)}" target="_blank" rel="noopener" download style="height:26px;display:inline-flex;align-items:center;text-decoration:none;color:#34d399;border-color:#34d399;">⬇ Download MP3</a>`;
+                    if (/^https?:\/\//i.test(rawS) && !/\/search\//i.test(rawS)) return `<a class="btn" href="${escapeHtml(rawS)}" target="_blank" rel="noopener" style="height:26px;display:inline-flex;align-items:center;text-decoration:none;color:var(--accent-2);border-color:var(--accent-2);">🎵 Open Track ↗</a>`;
+                    const q = encodeURIComponent(String(mc.trackName || state.musicName || "background music").trim());
+                    return `<a class="btn" href="https://pixabay.com/music/search/${q}/" target="_blank" rel="noopener" style="height:26px;display:inline-flex;align-items:center;text-decoration:none;color:#fbbf24;border-color:rgba(251,191,36,0.5);">🔎 Search Track ↗</a>`;
+                  })()}
                   <button class="btn mat-m-copy" type="button" style="height:26px;">Copy Name</button>
                   <button class="btn mat-m-play" type="button" style="height:26px;${hasAudio ? "" : "display:none;"}">▶ Preview</button>
                   <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasAudio ? "🔄 Replace" : "📁 Upload Music"}<input type="file" accept="audio/*" class="mat-m-file" hidden /></label>
@@ -7409,7 +7452,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           pushHistory();
           const copy = JSON.parse(JSON.stringify(orig));
           if (kind === "sfx") {
-            copy.time = Math.min(state.duration || 999, (Number(orig.time) || 0) + 0.8);
+            copy.time = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || 999, (Number(orig.time) || 0) + 0.8);
           } else {
             const span = Math.max(0.4, (Number(orig.end) || 3) - (Number(orig.start) || 0));
             const ns = Number(orig.end) || 0;
@@ -7440,7 +7483,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const item = arr[idx];
           if (!item) return;
           pushHistory();
-          if (kind === "sfx") item.time = Math.max(0, Math.min(state.duration || 999, (item.time || 0) + delta));
+          if (kind === "sfx") item.time = Math.max(0, Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || 999, (item.time || 0) + delta));
           else {
             const span = item.end - item.start;
             item.start = Math.max(0, Math.min((state.duration || 999) - span, item.start + delta));
@@ -7508,7 +7551,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (kind === "sfx") return;
             const cur = mainVideo.currentTime || 0;
             if (cur < item.start || cur > item.end) {
-              const targetT = Math.min(state.duration || item.end, item.start + Math.min(0.25, (item.end - item.start) * 0.25));
+              const targetT = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || item.end, item.start + Math.min(0.25, (item.end - item.start) * 0.25));
               mainVideo.currentTime = targetT;
               updateTimelinePlayhead(targetT);
               if (timeLabel) timeLabel.textContent = `${fmt(targetT)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : state.duration)}`;
@@ -7785,7 +7828,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               <div class="cc-insp-card"><div class="form-field"><label>Volume (<span id="edSfxVolLbl">${Math.round((item.volume != null ? Number(item.volume) : 1) * 100)}</span>%)</label><input id="edSfxVol" type="range" data-def="1" min="0" max="2.0" step="0.05" value="${item.volume != null ? Number(item.volume) : 1}" /></div>
               </div>`;
             $("edTMinus").onclick = () => { pushHistory(); item.time = Math.max(0, Number(item.time || 0) - 0.2); openCueEditor(); refreshAll(); };
-            $("edTPlus").onclick = () => { pushHistory(); item.time = Math.min(state.duration || 999, Number(item.time || 0) + 0.2); openCueEditor(); refreshAll(); };
+            $("edTPlus").onclick = () => { pushHistory(); item.time = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || 999, Number(item.time || 0) + 0.2); openCueEditor(); refreshAll(); };
             $("edTime").onchange = (e) => { pushHistory(); item.time = Math.max(0, parseFloat(e.target.value) || 0); refreshAll(); };
             if ($("edSfxPresetSel")) {
               $("edSfxPresetSel").value = item.type || "";
@@ -8167,7 +8210,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               const hs = Number(h.start || 0), he = Number(h.end || hs + 0.5);
               const ct = Number(mainVideo.currentTime || 0);
               if (forceCenter || ct < hs || ct > he) {
-                const jt = Math.max(0, Math.min(state.duration || he, (hs + he) * 0.5));
+                const jt = Math.max(0, Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || he, (hs + he) * 0.5));
                 if (mainVideo) mainVideo.currentTime = jt;
                 if (typeof updateTimelinePlayhead === "function") updateTimelinePlayhead(jt);
                 if (timeLabel) timeLabel.textContent = `${fmt(jt)} / ${fmt(typeof getTimelineDur === "function" ? getTimelineDur() : (state.duration || 0))}`;
@@ -8527,7 +8570,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if ($("edSMinus")) $("edSMinus").onclick = () => { pushHistory(); item.start = Math.max(0, Number(item.start || 0) - 0.2); openCueEditor(); refreshAll(); };
           if ($("edSPlus")) $("edSPlus").onclick = () => { pushHistory(); item.start = Math.min((item.end || 999) - 0.2, Number(item.start || 0) + 0.2); openCueEditor(); refreshAll(); };
           if ($("edEMinus")) $("edEMinus").onclick = () => { pushHistory(); item.end = Math.max((item.start || 0) + 0.2, Number(item.end || 0) - 0.2); openCueEditor(); refreshAll(); };
-          if ($("edEPlus")) $("edEPlus").onclick = () => { pushHistory(); item.end = Math.min(state.duration || 999, Number(item.end || 0) + 0.2); openCueEditor(); refreshAll(); };
+          if ($("edEPlus")) $("edEPlus").onclick = () => { pushHistory(); item.end = Math.min(Math.max(state.duration || 0, typeof getTimelineDur === "function" ? getTimelineDur() : 0) || 999, Number(item.end || 0) + 0.2); openCueEditor(); refreshAll(); };
           if ($("edStart")) $("edStart").onchange = (e) => { pushHistory(); item.start = Math.max(0, parseFloat(e.target.value) || 0); if (kind === "broll") autoSegmentArollAtCues(); refreshAll(); };
           if ($("edEnd")) $("edEnd").onchange = (e) => { pushHistory(); const maxD = state.duration > 0 ? state.duration : 9999; item.end = Math.min(maxD, Math.max(item.start + 0.2, parseFloat(e.target.value) || item.start + 1)); if (kind === "broll") autoSegmentArollAtCues(); refreshAll(); };
                     const renderKfList = () => {
@@ -8855,16 +8898,17 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             "whoosh":"whoosh","whoosh-fast":"whoosh","whoosh-slow":"whoosh","whoosh-deep":"whoosh","whoosh-air":"whoosh",
             "swoosh":"swoosh","swoosh-up":"swoosh","swoosh-down":"swoosh","swish":"swoosh","whip":"swoosh",
             "whip-pan":"swoosh","air-pass":"whoosh","wind-swipe":"whoosh","slide-sfx":"swoosh","zoom-whoosh":"whoosh",
-            "transition-sweep":"whoosh","cinematic-whoosh":"whoosh","reverse-whoosh":"rise","glitch-whoosh":"glitch","fly-by":"whoosh",
+            "transition-sweep":"whoosh","cinematic-whoosh":"whoosh","reverse-whoosh":"reverse-riser","reverse-riser":"reverse-riser","glitch-whoosh":"glitch","fly-by":"whoosh",
             "pop":"pop","pop-soft":"pop","pop-bubble":"pop","pop-double":"pop","bloop":"pop",
             "click":"click","click-ui":"click","tap":"click","tick":"click","typewriter-key":"click",
             "keyboard-tap":"click","mouse-click":"click","switch":"click","toggle":"click","blip":"pop",
             "snap":"snap","finger-snap":"snap","clap-snap":"snap","plop":"pop","drop-pop":"pop",
             "boom":"boom","boom-deep":"boom","hit":"boom","thud":"boom","punch":"boom",
             "bass-drop":"subdrop","subdrop":"subdrop","sub-hit":"subdrop","slam":"boom","smash":"boom",
-            "kick-impact":"boom","cinematic-hit":"boom","trailer-boom":"boom","heartbeat":"subdrop","pulse-thump":"subdrop",
+            "kick-impact":"boom","cinematic-hit":"boom","trailer-boom":"boom","heartbeat":"heartbeat","pulse-thump":"heartbeat",
             "stomp":"boom","low-impact":"subdrop","echo-boom":"boom","drop-heavy":"subdrop","thump":"subdrop",
-            "rise":"rise","riser-short":"rise","riser-long":"rise","swell":"rise","build-up":"rise",
+            "rise":"rise","riser-short":"rise","riser-long":"cinematic-riser","cinematic-riser":"cinematic-riser","swell":"warm-swell","warm-swell":"warm-swell","build-up":"cinematic-riser",
+            "tape-stop":"tape-stop","vinyl-stop":"tape-stop","clock-tick":"clock-tick","countdown-tick":"clock-tick",
             "glitch":"glitch","glitch-short":"glitch","static":"glitch","zap":"glitch","cyber-buzz":"glitch",
             "warp":"rise","rewind":"glitch","digital-blip":"glitch","error-buzz":"glitch","telemetry":"click",
             "ding":"ding","ding-bright":"ding","bell":"bell","bell-soft":"bell","chime":"bell",
@@ -8996,6 +9040,90 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             osc.type = "sawtooth"; osc.frequency.setValueAtTime(880, atTime); osc.frequency.setValueAtTime(220, atTime + 0.04); osc.frequency.setValueAtTime(1320, atTime + 0.08);
             g.gain.setValueAtTime(0.28, atTime); g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.14);
             osc.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.15);
+          } else if (resolvedType === "reverse-riser") {
+            const dur = Math.max(0.35, estimateSfxDuration(tKey, opts && opts.duration));
+            const n = makeNoise(dur), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+            f.type = "bandpass"; f.Q.value = 2.8;
+            f.frequency.setValueAtTime(220, atTime);
+            f.frequency.exponentialRampToValueAtTime(4800, atTime + dur);
+            g.gain.setValueAtTime(0.002, atTime);
+            g.gain.exponentialRampToValueAtTime(0.46, atTime + dur * 0.97);
+            g.gain.linearRampToValueAtTime(0.001, atTime + dur);
+            n.connect(f); f.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + dur + 0.01);
+            const revOsc = audioCtx.createOscillator(), rg = audioCtx.createGain();
+            revOsc.type = "triangle";
+            revOsc.frequency.setValueAtTime(110, atTime);
+            revOsc.frequency.exponentialRampToValueAtTime(980, atTime + dur);
+            rg.gain.setValueAtTime(0.002, atTime);
+            rg.gain.exponentialRampToValueAtTime(0.18, atTime + dur * 0.97);
+            rg.gain.linearRampToValueAtTime(0.001, atTime + dur);
+            revOsc.connect(rg); rg.connect(destNode); revOsc.start(atTime); revOsc.stop(atTime + dur + 0.01);
+          } else if (resolvedType === "cinematic-riser") {
+            const dur = Math.max(0.6, estimateSfxDuration(tKey, opts && opts.duration));
+            const sub = audioCtx.createOscillator(), sg = audioCtx.createGain();
+            sub.type = "sine";
+            sub.frequency.setValueAtTime(46, atTime);
+            sub.frequency.exponentialRampToValueAtTime(140, atTime + dur);
+            sg.gain.setValueAtTime(0.01, atTime);
+            sg.gain.exponentialRampToValueAtTime(0.32, atTime + dur * 0.94);
+            sg.gain.linearRampToValueAtTime(0.001, atTime + dur);
+            sub.connect(sg); sg.connect(destNode); sub.start(atTime); sub.stop(atTime + dur + 0.02);
+            const n = makeNoise(dur), bp = audioCtx.createBiquadFilter(), ng = audioCtx.createGain();
+            bp.type = "bandpass"; bp.Q.value = 3.2;
+            bp.frequency.setValueAtTime(240, atTime);
+            bp.frequency.exponentialRampToValueAtTime(3600, atTime + dur);
+            ng.gain.setValueAtTime(0.006, atTime);
+            ng.gain.exponentialRampToValueAtTime(0.38, atTime + dur * 0.94);
+            ng.gain.linearRampToValueAtTime(0.001, atTime + dur);
+            n.connect(bp); bp.connect(ng); ng.connect(destNode); n.start(atTime); n.stop(atTime + dur + 0.02);
+            const shim = audioCtx.createOscillator(), shg = audioCtx.createGain();
+            shim.type = "sawtooth";
+            shim.frequency.setValueAtTime(290, atTime);
+            shim.frequency.exponentialRampToValueAtTime(1160, atTime + dur);
+            const slp = audioCtx.createBiquadFilter(); slp.type = "lowpass"; slp.frequency.setValueAtTime(1800, atTime);
+            shg.gain.setValueAtTime(0.002, atTime);
+            shg.gain.exponentialRampToValueAtTime(0.08, atTime + dur * 0.93);
+            shg.gain.linearRampToValueAtTime(0.001, atTime + dur);
+            shim.connect(slp); slp.connect(shg); shg.connect(destNode); shim.start(atTime); shim.stop(atTime + dur + 0.02);
+          } else if (resolvedType === "tape-stop") {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(420, atTime);
+            osc.frequency.exponentialRampToValueAtTime(32, atTime + 0.34);
+            const lp = audioCtx.createBiquadFilter(); lp.type = "lowpass";
+            lp.frequency.setValueAtTime(2200, atTime);
+            lp.frequency.exponentialRampToValueAtTime(180, atTime + 0.34);
+            g.gain.setValueAtTime(0.28, atTime);
+            g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.36);
+            osc.connect(lp); lp.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + 0.38);
+          } else if (resolvedType === "heartbeat") {
+            [0, 0.21].forEach((off, idx) => {
+              const t0 = atTime + off;
+              const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(idx === 0 ? 92 : 76, t0);
+              osc.frequency.exponentialRampToValueAtTime(34, t0 + 0.14);
+              g.gain.setValueAtTime(idx === 0 ? 0.52 : 0.36, t0);
+              g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.17);
+              osc.connect(g); g.connect(destNode); osc.start(t0); osc.stop(t0 + 0.18);
+            });
+          } else if (resolvedType === "clock-tick") {
+            const n = makeNoise(0.028), bp = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+            bp.type = "bandpass"; bp.frequency.value = 1850 * pitchJ; bp.Q.value = 6.5;
+            g.gain.setValueAtTime(0.42, atTime);
+            g.gain.exponentialRampToValueAtTime(0.001, atTime + 0.028);
+            n.connect(bp); bp.connect(g); g.connect(destNode); n.start(atTime); n.stop(atTime + 0.03);
+          } else if (resolvedType === "warm-swell") {
+            const dur = Math.max(0.7, estimateSfxDuration(tKey, opts && opts.duration));
+            [220, 277.18, 329.63].forEach((freq) => {
+              const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+              const lp = audioCtx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1100;
+              osc.type = "triangle"; osc.frequency.setValueAtTime(freq, atTime);
+              g.gain.setValueAtTime(0.002, atTime);
+              g.gain.linearRampToValueAtTime(0.09, atTime + dur * 0.55);
+              g.gain.exponentialRampToValueAtTime(0.001, atTime + dur);
+              osc.connect(lp); lp.connect(g); g.connect(destNode); osc.start(atTime); osc.stop(atTime + dur + 0.02);
+            });
           }
         }
 
@@ -11949,21 +12077,35 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             drawPipSpeaker(ctx2d, vidEl, 0, 0, w, h, hasPip, pipArLock, t);
             if (fCss !== "none") ctx2d.filter = "none";
           }
+          if (window.DynamicEngine) window.DynamicEngine.renderDynamicGfxOnCanvas(ctx2d, t, w, h, null);
           drawPopups(ctx2d, 0, 0, w, h, t);
           drawBrandAndFinish(ctx2d, 0, 0, w, h, t);
-          if (window.DynamicEngine) window.DynamicEngine.renderDynamicGfxOnCanvas(ctx2d, t, w, h, null);
         }
 
         function getActiveArollClipAt(t) {
           if (!state.arollClips || !state.arollClips.length) return null;
           return state.arollClips.find((c) => t >= c.start - 0.005 && t <= c.end + 0.005) || null;
         }
+        const _freezeImgCache = new Map();
+        function _getFreezeImg(dataUrl) {
+          if (!dataUrl) return null;
+          let im = _freezeImgCache.get(dataUrl);
+          if (!im) {
+            im = new Image();
+            im.onload = () => { try { if (window._dynForceRedraw) window._dynForceRedraw(); } catch {} };
+            im.src = dataUrl;
+            _freezeImgCache.set(dataUrl, im);
+          }
+          return (im.complete && im.naturalWidth > 0) ? im : null;
+        }
         function renderOverlayAt(t) {
-          window._dynForceRedraw = () => { try { renderOverlayAt(mainVideo.currentTime || 0); } catch {} };
+          window._dynForceRedraw = () => { try { renderOverlayAt((typeof hasGapClips === "function" && hasGapClips()) ? _virtOutT : (mainVideo.currentTime || 0)); } catch {} };
           window._renderedBoxes = {};
           state.brollCues.forEach((c, i) => { c._idx = i; });
           state.popupCues.forEach((c, i) => { c._idx = i; });
-          const activeAr = getActiveArollClipAt(t);
+          const _useGapOut = (typeof hasGapClips === "function" && hasGapClips() && typeof getClipAtOutT === "function");
+          const activeAr = _useGapOut ? getClipAtOutT(t) : getActiveArollClipAt(t);
+          const _inGapFrame = Boolean(activeAr && activeAr.isGap);
           const arSc = activeAr && activeAr.scale ? Number(activeAr.scale) : 1;
           const arRot = activeAr && activeAr.rotate ? Number(activeAr.rotate) : 0;
           const arFlip = activeAr && activeAr.flipH ? -1 : 1;
@@ -12025,7 +12167,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               else if (atr === "zoom") { effArOp *= e; arTrSc = 0.85 + 0.15 * e; }
             }
           }
-          mainVideo.style.opacity = needCanvasAroll ? "0" : String(effArOp);
+          mainVideo.style.opacity = (_inGapFrame || needCanvasAroll) ? "0" : String(effArOp);
           const hasManualArPosPrev = Boolean(activeAr && activeAr.manualPos);
           const safeArXPrev = (activeAr && typeof activeAr.xPct === "number" && (hasManualArPosPrev || Math.abs(activeAr.xPct - 0.5) > 0.06)) ? activeAr.xPct : 0.5;
           const safeArYPrev = (activeAr && typeof activeAr.yPct === "number" && (hasManualArPosPrev || Math.abs(activeAr.yPct - 0.5) > 0.06)) ? activeAr.yPct : 0.5;
@@ -12065,6 +12207,23 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
           oCtx.clearRect(0, 0, cw, ch);
           const box = getRenderedVideoBox(cw, ch);
+          if (_inGapFrame) {
+            oCtx.save();
+            oCtx.fillStyle = "#000";
+            oCtx.fillRect(box.x, box.y, box.w, box.h);
+            if (activeAr.holdFrame && activeAr.freezeImg) {
+              const _fim = _getFreezeImg(activeAr.freezeImg);
+              if (_fim) {
+                const _fsc = Math.max(box.w / _fim.naturalWidth, box.h / _fim.naturalHeight);
+                const _fdw = _fim.naturalWidth * _fsc, _fdh = _fim.naturalHeight * _fsc;
+                oCtx.beginPath();
+                oCtx.rect(box.x, box.y, box.w, box.h);
+                oCtx.clip();
+                oCtx.drawImage(_fim, box.x + (box.w - _fdw) * 0.5, box.y + (box.h - _fdh) * 0.5, _fdw, _fdh);
+              }
+            }
+            oCtx.restore();
+          }
           const activeBrolls = activeBrollsPre.sort((a, b) => getClipZ(a, "broll", a._idx || 0) - getClipZ(b, "broll", b._idx || 0));
           const b = activeBrolls[0] || null;
           let hasPip = null;
@@ -12335,8 +12494,6 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             oCtx.fillText("Upload in Media to preview", px + pw * 0.5, py + 29);
             oCtx.restore();
           }
-          drawPopups(oCtx, box.x, box.y, box.w, box.h, t);
-          drawBrandAndFinish(oCtx, box.x, box.y, box.w, box.h, t);
           if (window.DynamicEngine) {
             oCtx.save();
             oCtx.beginPath();
@@ -12346,6 +12503,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             window.DynamicEngine.renderDynamicGfxOnCanvas(oCtx, t, box.w, box.h, null);
             oCtx.restore();
           }
+          drawPopups(oCtx, box.x, box.y, box.w, box.h, t);
+          drawBrandAndFinish(oCtx, box.x, box.y, box.w, box.h, t);
 
           /* Pure preview frame — no HUD tag clutter over video */
           if (state.selectedCue) {
@@ -12872,50 +13031,107 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         let _virtOutT = 0;
         let _virtLastMs = 0;
         let _virtInGap = false;
+        let _virtSeekWaitUntil = 0;
         function isPreviewPlaying() {
           return _virtPlayActive || (!mainVideo.paused && !mainVideo.ended);
         }
-        function getClipAtOutT(outT) {
-          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return null;
-          let acc = 0;
-          const segs = sortArollClipsSafe(state.arollClips);
-          for (const c of segs) {
-            const d = c.isGap ? Math.max(0.05, Number(c.gapDur) || 0) : Math.max(0, Number(c.end) - Number(c.start)) / Math.max(0.25, Number(c.speed) || 1);
-            if (outT <= acc + d + 0.002) return c;
-            acc += d;
+        let _lastEdlSegIdx = -1;
+        function getEdlSequence() {
+          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return [];
+          const sorted = sortArollClipsSafe(state.arollClips);
+          const out = [];
+          let acc = 0, lastSrcEnd = 0;
+          for (let i = 0; i < sorted.length; i++) {
+            const c = sorted[i];
+            if (!c) continue;
+            if (c.isGap) {
+              const d = Math.max(0.05, Number(c.gapDur) || 0.05);
+              out.push({
+                idx: i,
+                clip: c,
+                kind: c.holdFrame ? "freeze" : "gap",
+                outStart: acc,
+                outEnd: acc + d,
+                dur: d,
+                srcStart: lastSrcEnd,
+                srcEnd: lastSrcEnd,
+                speed: 1,
+                volume: 0,
+                holdFrame: Boolean(c.holdFrame),
+                freezeImg: c.freezeImg || ""
+              });
+              acc += d;
+            } else {
+              const s0 = Math.max(0, Number(c.start) || 0);
+              const s1 = Math.max(s0, Number(c.end) || s0);
+              const spd = Math.max(0.25, Number(c.speed) || 1);
+              const d = Math.max(0, s1 - s0) / spd;
+              out.push({
+                idx: i,
+                clip: c,
+                kind: "video",
+                outStart: acc,
+                outEnd: acc + d,
+                dur: d,
+                srcStart: s0,
+                srcEnd: s1,
+                speed: spd,
+                volume: c.volume != null ? Number(c.volume) : 1,
+                holdFrame: false,
+                freezeImg: ""
+              });
+              acc += d;
+              lastSrcEnd = s1;
+            }
           }
-          return segs[segs.length - 1] || null;
+          return out;
+        }
+        function getEdlSegAtOutT(outT) {
+          const seq = getEdlSequence();
+          if (!seq.length) return null;
+          const t = Math.max(0, Number(outT) || 0);
+          for (let i = 0; i < seq.length; i++) {
+            if (t < seq[i].outEnd - 0.001 || i === seq.length - 1) return seq[i];
+          }
+          return seq[seq.length - 1];
+        }
+        function getClipAtOutT(outT) {
+          const seg = getEdlSegAtOutT(outT);
+          return seg ? seg.clip : null;
         }
         function mapOutToSrcLocal(outT) {
-          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return outT;
-          let acc = 0, lastSrcEnd = 0;
-          for (const c of sortArollClipsSafe(state.arollClips)) {
-            if (c.isGap) {
-              const d = Math.max(0.05, Number(c.gapDur) || 0);
-              if (outT <= acc + d + 0.002) return Math.max(0, lastSrcEnd - 0.005);
-              acc += d;
-              continue;
-            }
-            const spd = Math.max(0.25, Number(c.speed) || 1);
-            const d = Math.max(0, Number(c.end) - Number(c.start)) / spd;
-            if (outT <= acc + d + 0.002) return Math.max(0, Math.min(Number(c.end) - 0.005, Number(c.start) + (outT - acc) * spd));
-            acc += d;
-            lastSrcEnd = Number(c.end) || lastSrcEnd;
-          }
-          return Math.max(0, lastSrcEnd - 0.005);
+          const seg = getEdlSegAtOutT(outT);
+          if (!seg) return outT;
+          if (seg.kind !== "video") return Math.max(0, seg.srcEnd - 0.005);
+          const localOut = Math.max(0, Math.min(seg.dur, (Number(outT) || 0) - seg.outStart));
+          return Math.max(0, Math.min(Math.max(seg.srcStart, seg.srcEnd - 0.005), seg.srcStart + localOut * seg.speed));
         }
-        function mapSrcToOutLocal(srcT) {
-          if (!Array.isArray(state.arollClips) || !state.arollClips.length) return srcT;
-          let acc = 0;
-          for (const c of sortArollClipsSafe(state.arollClips)) {
-            if (c.isGap) { acc += Math.max(0.05, Number(c.gapDur) || 0); continue; }
-            const spd = Math.max(0.25, Number(c.speed) || 1);
-            const s0 = Number(c.start) || 0, s1 = Number(c.end) || s0;
-            const d = Math.max(0, s1 - s0) / spd;
-            if (srcT >= s0 - 0.01 && srcT <= s1 + 0.01) return acc + Math.max(0, (srcT - s0) / spd);
-            acc += d;
+        function mapSrcToOutLocal(srcT, preferOutT = null) {
+          const seq = getEdlSequence();
+          if (!seq.length) return srcT;
+          let best = null, bestDist = Infinity;
+          for (let i = 0; i < seq.length; i++) {
+            const seg = seq[i];
+            if (seg.kind !== "video") continue;
+            if (srcT >= seg.srcStart - 0.015 && srcT <= seg.srcEnd + 0.015) {
+              const cand = seg.outStart + Math.max(0, Math.min(seg.dur, (srcT - seg.srcStart) / seg.speed));
+              if (preferOutT == null) return cand;
+              const dist = Math.abs(cand - preferOutT);
+              if (dist < bestDist) { bestDist = dist; best = cand; }
+            }
           }
-          return srcT;
+          return best != null ? best : (preferOutT != null ? preferOutT : srcT);
+        }
+        function rampPreviewVoiceGain(targetGain, ms = 12) {
+          try {
+            if (previewVoiceGain && previewAudioCtx && previewAudioCtx.state === "running") {
+              const now = previewAudioCtx.currentTime;
+              previewVoiceGain.gain.cancelScheduledValues(now);
+              previewVoiceGain.gain.setTargetAtTime(Math.max(0, targetGain), now, Math.max(0.002, ms / 3000));
+            } else if (previewVoiceGain) {
+              previewVoiceGain.gain.value = Math.max(0, targetGain);
+            }
+          } catch {}
         }
         function triggerPreviewAudioAt(t) {
           if (!isPreviewPlaying()) return;
@@ -12962,28 +13178,49 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const nowMs = performance.now();
           if (hasGapClips() && _virtPlayActive) {
             const tlEnd = getTimelineDur();
-            const dt = _virtLastMs > 0 ? Math.min(0.1, Math.max(0, (nowMs - _virtLastMs) / 1000)) : 0;
+            const dt = _virtLastMs > 0 ? Math.min(0.08, Math.max(0, (nowMs - _virtLastMs) / 1000)) : 0;
             _virtLastMs = nowMs;
-            const activeClip = getClipAtOutT(_virtOutT);
-            const inGapNow = Boolean(activeClip && activeClip.isGap);
+            // Single Master Output Clock (_virtOutT) drives the active EDL segment
+            const seg = getEdlSegAtOutT(_virtOutT);
+            const segChanged = Boolean(seg && seg.idx !== _lastEdlSegIdx);
+            if (seg) _lastEdlSegIdx = seg.idx;
+            const inGapNow = Boolean(seg && seg.kind !== "video");
             if (inGapNow) {
-              if (!mainVideo.paused) {
-                _virtInGap = true;
-                mainVideo.pause();
+              _virtInGap = true;
+              _virtSeekWaitUntil = 0;
+              if (segChanged) rampPreviewVoiceGain(0, 12);
+              if (!mainVideo.paused) mainVideo.pause();
+              _virtOutT += dt;
+            } else if (seg) {
+              _virtInGap = false;
+              const targetSrc = seg.srcStart + Math.max(0, Math.min(seg.dur, _virtOutT - seg.outStart)) * seg.speed;
+              const baseVoice = Math.max(0, seg.volume * (state.voiceVol != null ? Number(state.voiceVol) : 1));
+              const edgeRem = seg.outEnd - _virtOutT;
+              const wantGain = (edgeRem <= 0.015) ? 0 : baseVoice;
+              if (segChanged || edgeRem <= 0.015) rampPreviewVoiceGain(wantGain, 12);
+              if (Math.abs((mainVideo.playbackRate || 1) - seg.speed) > 0.01) {
+                try { mainVideo.playbackRate = seg.speed; } catch {}
+              }
+              if (segChanged && Math.abs((mainVideo.currentTime || 0) - targetSrc) > 0.06) {
+                mainVideo.currentTime = targetSrc;
+                _virtSeekWaitUntil = nowMs + 220;
+              }
+              if (mainVideo.paused && !mainVideo.ended && _virtOutT < tlEnd - 0.04) {
+                if (Math.abs((mainVideo.currentTime || 0) - targetSrc) > 0.08) {
+                  mainVideo.currentTime = targetSrc;
+                  _virtSeekWaitUntil = nowMs + 220;
+                }
+                mainVideo.play().catch(() => {});
+              } else if (!mainVideo.paused && !mainVideo.seeking && nowMs >= _virtSeekWaitUntil) {
+                const drift = targetSrc - (mainVideo.currentTime || 0);
+                if (Math.abs(drift) > 0.16) {
+                  mainVideo.currentTime = targetSrc;
+                  _virtSeekWaitUntil = nowMs + 180;
+                }
               }
               _virtOutT += dt;
             } else {
-              _virtInGap = false;
-              if (mainVideo.paused && !mainVideo.ended && _virtOutT < tlEnd - 0.04) {
-                const targetSrc = mapOutToSrcLocal(_virtOutT);
-                if (Math.abs((mainVideo.currentTime || 0) - targetSrc) > 0.12) mainVideo.currentTime = targetSrc;
-                mainVideo.play().catch(() => {});
-              }
-              if (!mainVideo.paused && !mainVideo.seeking) {
-                _virtOutT = Math.max(_virtOutT, mapSrcToOutLocal(mainVideo.currentTime || 0));
-              } else {
-                _virtOutT += dt;
-              }
+              _virtOutT += dt;
             }
             if (_virtOutT >= tlEnd) {
               _virtPlayActive = false;
@@ -13038,6 +13275,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (hasGapClips()) {
               _virtPlayActive = true;
               _virtLastMs = performance.now();
+              _lastEdlSegIdx = -1;
               if (!_virtInGap && !(typeof _virtOutT === "number" && _virtOutT > 0.02)) {
                 _virtOutT = mapSrcToOutLocal(mainVideo.currentTime || 0);
               }
@@ -13915,9 +14153,9 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 dCtx.drawImage(renderVid, (w - dw0) * 0.5, (h - dh0) * 0.5, dw0, dh0);
                 const actImgs = state.brollCues.filter((x) => { const hh = getBrollTransHalf(x); return st >= x.start - hh && st <= x.end + hh && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 actImgs.forEach((bc) => drawMediaElement(dCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, st));
+                if (window.DynamicEngine) window.DynamicEngine.renderDynamicGfxOnCanvas(dCtx, st, w, h, null);
                 drawPopups(dCtx, 0, 0, w, h, st);
                 drawBrandAndFinish(dCtx, 0, 0, w, h, st);
-                if (window.DynamicEngine) window.DynamicEngine.renderDynamicGfxOnCanvas(dCtx, st, w, h, null);
                 const vf = new VideoFrame(dCvs, { timestamp: fi * frameUs, duration: frameUs });
                 vEnc.encode(vf, { keyFrame: fi % fps === 0 });
                 vf.close();
@@ -14219,11 +14457,11 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
                 ovCtx.clearRect(0, 0, w, h);
                 activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
-                drawPopups(ovCtx, 0, 0, w, h, midSrcT);
-                drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
                 if (window.DynamicEngine && activeDynGfx.length) {
                   window.DynamicEngine.renderDynamicGfxOnCanvas(ovCtx, midSrcT, w, h, null);
                 }
+                drawPopups(ovCtx, 0, 0, w, h, midSrcT);
+                drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
                 const dataUrl = ovCvs.toDataURL("image/png");
                 const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
                 if (ovB64) {
@@ -15270,6 +15508,53 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               { offset: 0, type: "riser-short", layer: "transition", useEndAt: true },
               { offset: 0, type: "boom-deep", layer: "impact" }
             ],
+            shock_reveal: [
+              { offset: 0, type: "reverse-riser", layer: "transition", useEndAt: true },
+              { offset: 0, type: "trailer-boom", layer: "impact" },
+              { offset: 0.01, type: "shutter", layer: "micro" }
+            ],
+            heartbeat_tension: [
+              { offset: -1.1, type: "heartbeat", layer: "transition" },
+              { offset: -0.52, type: "heartbeat", layer: "transition" },
+              { offset: 0, type: "subdrop", layer: "impact" }
+            ],
+            vacuum_silence: [
+              { offset: 0, type: "reverse-riser", layer: "transition", useEndAt: true },
+              { offset: 0.02, type: "subdrop", layer: "impact" }
+            ],
+            clock_tick_buildup: [
+              { offset: -1.2, type: "clock-tick", layer: "micro" },
+              { offset: -0.82, type: "clock-tick", layer: "micro" },
+              { offset: -0.50, type: "clock-tick", layer: "micro" },
+              { offset: -0.24, type: "clock-tick", layer: "micro" },
+              { offset: 0, type: "ding-bright", layer: "transition" }
+            ],
+            myth_bust_stop: [
+              { offset: -0.18, type: "tape-stop", layer: "transition" },
+              { offset: -0.04, type: "glitch-short", layer: "micro" },
+              { offset: 0.12, type: "paper-flip", layer: "transition" },
+              { offset: 0.16, type: "pop", layer: "micro" }
+            ],
+            evidence_zoom_hit: [
+              { offset: -0.10, type: "whip-pan", layer: "transition", pan: -0.6 },
+              { offset: 0, type: "camera-snap", layer: "micro" },
+              { offset: 0.01, type: "subdrop", layer: "impact" }
+            ],
+            emotional_swell: [
+              { offset: -0.45, type: "warm-swell", layer: "transition" },
+              { offset: 0.02, type: "bell-soft", layer: "micro" }
+            ],
+            escalate_montage: [
+              { offset: -1.65, type: "reverse-riser", layer: "transition", useEndAt: true },
+              { offset: -1.10, type: "clock-tick", layer: "micro", pan: -0.4 },
+              { offset: -0.80, type: "cinematic-riser", layer: "transition", useEndAt: true },
+              { offset: -0.70, type: "clock-tick", layer: "micro", pan: 0.4 },
+              { offset: -0.42, type: "heartbeat", layer: "transition" },
+              { offset: -0.22, type: "clock-tick", layer: "micro" },
+              { offset: 0, type: "trailer-boom", layer: "impact" },
+              { offset: 0.01, type: "subdrop", layer: "impact" },
+              { offset: 0.02, type: "shutter", layer: "micro" }
+            ],
             card_snap: [
               { offset: -0.08, type: "whoosh-fast", layer: "transition", pan: 0.45 },
               { offset: 0, type: "shutter", layer: "micro" }
@@ -15952,7 +16237,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 ctx.fillText = _origFillText;
                 ctx.strokeText = _origStrokeText;
                 ctx.restore();
-                return;
+                continue;
               }
               let fn = compileGfxFn(item);
               if (fn && manual && item.customCanvasJs && (mHiClr || mBgClr)) {
