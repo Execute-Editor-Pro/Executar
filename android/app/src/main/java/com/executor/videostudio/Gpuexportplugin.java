@@ -304,6 +304,9 @@ public class GpuExportPlugin extends Plugin {
         double xPct, yPct, splitInnerX = -1, splitInnerY = -1, splitInnerZoom = 1.0, pipX, pipY, pipBoxScale, pipInnerZoom, pipInnerX, pipInnerY, pipBorderWidth;
         double cropT, cropB, cropL, cropR, rotate;
         boolean flipH, manualPos, manualPip, isCircle;
+        boolean isGap = false;
+        double gapDur = 0.0;
+        boolean holdFrame = false;
         long manualPipAt;
     }
 
@@ -755,7 +758,10 @@ public class GpuExportPlugin extends Plugin {
                     double srcT = mapOutToSrc(clips, outT);
                     float camSc = getCameraScaleAt(camCues, srcT);
 
-                    arDec.decodeTo((long) (srcT * 1_000_000.0));
+                    boolean inGapSeg = (activeClip != null && activeClip.isGap);
+                    if (!inGapSeg || (activeClip.holdFrame && arDec.lastPtsUs < 0)) {
+                        arDec.decodeTo((long) (srcT * 1_000_000.0));
+                    }
 
                     BrollImgSeg activeBrImg = findBrollImgAt(brollImgs, outT);
                     if (activeBrImg != null && !activeBrImg.path.equals(loadedBrImgPath)) {
@@ -1260,10 +1266,10 @@ public class GpuExportPlugin extends Plugin {
                         }
                     } else if (activeBr == null && activeBrImg != null && !loadedBrImgPath.isEmpty() && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
                         drawImgQuad(progImg, fb, brImgTexId, brImgW, brImgH, new float[]{-1f + brImgDx, -1f + brImgDy, 1f + brImgDx, 1f + brImgDy}, activeBrImg.clip, w, h, 0.5f + brImgPanX, 0.5f, 0f, 0f, brImgZoom, brImgAlpha);
-                        drawArPipAfterOv = true;
+                        drawArPipAfterOv = !inGapSeg;
                     } else if (activeBr != null && brDec != null && ("fullscreen".equals(lay) || "pip".equals(lay) || "pip-circle".equals(lay))) {
                         drawOesQuad(progOes, fb, brDec, new float[]{-1f + brDx, -1f + brDy, 1f + brDx, 1f + brDy}, activeBr.clip, w, h, 0.5f, 0f, 0f, brZoom, false, brAlpha);
-                        drawArPipAfterOv = true;
+                        drawArPipAfterOv = !inGapSeg;
                     } else if (activeBr != null && brDec != null && "card-square".equals(lay)) {
                         drawOesQuad(progOes, fb, arDec, applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip), activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc, false, 1f);
                         boolean isVertCard = h > w;
@@ -1321,9 +1327,11 @@ public class GpuExportPlugin extends Plugin {
                                     else if ("zoom".equals(atr)) { arInAl = e; arInSc = 0.85f + 0.15f * e; }
                                 }
                             }
-                            float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
-                            float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
-                            drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
+                            if (!inGapSeg || activeClip.holdFrame) {
+                                float[] baseAr = applyArPos(new float[]{-1f, -1f, 1f, 1f}, activeClip);
+                                float[] trAr = new float[]{baseAr[0] + arInDx, baseAr[1] + arInDy, baseAr[2] + arInDx, baseAr[3] + arInDy};
+                                drawOesQuad(progOes, fb, arDec, trAr, activeClip, w, h, 0.5f, getClipCornerPx(activeClip, w, h), 0f, camSc * arInSc, false, arInAl);
+                            }
                         }
                     }
 
@@ -1782,8 +1790,9 @@ public class GpuExportPlugin extends Plugin {
             c.manualPos = o.optBoolean("manualPos", false);
             c.manualPip = o.optBoolean("manualPip", false);
             c.manualPipAt = o.optLong("manualPipAt", 0L);
-            c.splitInnerX = o.optDouble("splitInnerX", -1.0); c.splitInnerY = o.optDouble("splitInnerY", -1.0);
-            c.splitInnerZoom = o.optDouble("splitInnerZoom", 1.0);
+            c.isGap = o.optBoolean("isGap", false);
+            c.gapDur = Math.max(0.0, o.optDouble("gapDur", 0.0));
+            c.holdFrame = o.optBoolean("holdFrame", false);
             c.pipX = o.optDouble("pipX", -1.0); c.pipY = o.optDouble("pipY", -1.0);
             c.pipBoxScale = o.optDouble("pipBoxScale", 1.0);
             c.pipInnerZoom = o.optDouble("pipInnerZoom", 1.0);
@@ -1921,7 +1930,7 @@ public class GpuExportPlugin extends Plugin {
     private ClipSeg findClipAt(List<ClipSeg> clips, double outT) {
         double acc = 0;
         for (ClipSeg c : clips) {
-            double d = (c.end - c.start) / Math.max(0.25, c.speed);
+            double d = c.isGap ? Math.max(0.05, c.gapDur) : (c.end - c.start) / Math.max(0.25, c.speed);
             if (outT <= acc + d) return c;
             acc += d;
         }
@@ -1930,14 +1939,22 @@ public class GpuExportPlugin extends Plugin {
 
     private double mapOutToSrc(List<ClipSeg> clips, double outT) {
         double acc = 0;
+        double lastSrcEnd = 0.0;
         for (ClipSeg c : clips) {
+            if (c.isGap) {
+                double d = Math.max(0.05, c.gapDur);
+                if (outT <= acc + d) return Math.max(0.0, lastSrcEnd - 0.005);
+                acc += d;
+                continue;
+            }
             double spd = Math.max(0.25, c.speed);
             double d = (c.end - c.start) / spd;
             if (outT <= acc + d) return Math.min(c.end - 0.005, c.start + (outT - acc) * spd);
             acc += d;
+            lastSrcEnd = c.end;
         }
         if (clips.isEmpty()) return outT;
-        return clips.get(clips.size() - 1).end - 0.005;
+        return Math.max(0.0, lastSrcEnd - 0.005);
     }
 
     private List<BrollImgSeg> parseBrollImgs(String js) throws Exception {
@@ -2278,8 +2295,18 @@ public class GpuExportPlugin extends Plugin {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             byte[] outPair = new byte[4];
 
+            byte[] zeroBuf = new byte[4096];
             for (ClipSeg c : clips) {
                 if (cancelled) break;
+                if (c.isGap) {
+                    long silenceBytes = Math.round(Math.max(0.05, c.gapDur) * (double) targetSr) * 4L;
+                    while (silenceBytes > 0 && !cancelled) {
+                        int chunk = (int) Math.min(zeroBuf.length, silenceBytes);
+                        bos.write(zeroBuf, 0, chunk);
+                        silenceBytes -= chunk;
+                    }
+                    continue;
+                }
                 double cStart = Math.max(0, c.start);
                 double cEnd = Math.max(cStart, c.end);
                 if (cEnd - cStart <= 0.02) continue;
