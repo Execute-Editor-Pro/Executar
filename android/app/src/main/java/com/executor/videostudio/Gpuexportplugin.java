@@ -1330,14 +1330,20 @@ public class GpuExportPlugin extends Plugin {
                         }
                     } else {
                         float arInDx = 0f, arInDy = 0f, arInSc = 1f, arInAl = 1f;
+                        double activeClipOutStart = 0.0;
+                        for (ClipSeg cOut : clips) {
+                            if (cOut == activeClip) break;
+                            activeClipOutStart += cOut.isGap ? Math.max(0.05, cOut.gapDur) : Math.max(0.0, cOut.end - cOut.start) / Math.max(0.25, cOut.speed);
+                        }
                         boolean arNearBrollJoin = false;
-                        for (BrollImgSeg bi : brollImgs) { if (Math.abs(bi.end - activeClip.start) < 0.45 || Math.abs(bi.start - activeClip.start) < 0.45) { arNearBrollJoin = true; break; } }
-                        if (!arNearBrollJoin) for (BrollVidSeg bv : brollVids) { if (Math.abs(bv.end - activeClip.start) < 0.45 || Math.abs(bv.start - activeClip.start) < 0.45) { arNearBrollJoin = true; break; } }
+                        for (BrollImgSeg bi : brollImgs) { if (Math.abs(bi.end - activeClipOutStart) < 0.45 || Math.abs(bi.start - activeClipOutStart) < 0.45) { arNearBrollJoin = true; break; } }
+                        if (!arNearBrollJoin) for (BrollVidSeg bv : brollVids) { if (Math.abs(bv.end - activeClipOutStart) < 0.45 || Math.abs(bv.start - activeClipOutStart) < 0.45) { arNearBrollJoin = true; break; } }
                         double arInDur = 0.34;
-                        ClipSeg prevArCut = (activeClip != null && !arNearBrollJoin && activeClip.transition != null && !"cut".equals(activeClip.transition) && (activeClip.end - activeClip.start) >= 1.0 && activeClip.start > 0.05)
-                            ? findClipAt(clips, Math.max(0.0, activeClip.start - 0.04)) : null;
-                        if (prevArCut != null && prevArCut != activeClip && outT >= activeClip.start && outT <= activeClip.start + arInDur) {
-                            double u = Math.max(0.0, Math.min(1.0, (outT - activeClip.start) / arInDur));
+                        ClipSeg prevArCut = (activeClip != null && !activeClip.isGap && !arNearBrollJoin && activeClip.transition != null && !"cut".equals(activeClip.transition) && (activeClip.end - activeClip.start) >= 1.0 && activeClipOutStart > 0.05)
+                            ? findClipAt(clips, Math.max(0.0, activeClipOutStart - 0.04)) : null;
+                        if (prevArCut != null && prevArCut.isGap) prevArCut = null;
+                        if (prevArCut != null && prevArCut != activeClip && outT >= activeClipOutStart && outT <= activeClipOutStart + arInDur) {
+                            double u = Math.max(0.0, Math.min(1.0, (outT - activeClipOutStart) / arInDur));
                             float e = (float)(u * u * u * (u * (u * 6.0 - 15.0) + 10.0));
                             GLES20.glBlendFuncSeparate(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA, GLES20.GL_ZERO, GLES20.GL_ONE);
                             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fboIds[0]);
@@ -1356,9 +1362,9 @@ public class GpuExportPlugin extends Plugin {
                             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
                             drawGlTransQuad(progGlTrans, fb, fboTexIds[0], fboTexIds[1], e, 1f, mapGlTransMode(activeClip.transition));
                         } else {
-                            if (activeClip != null && !arNearBrollJoin && activeClip.transition != null && !"cut".equals(activeClip.transition) && (activeClip.end - activeClip.start) >= 1.0) {
-                                if (outT >= activeClip.start && outT <= activeClip.start + arInDur) {
-                                    double u = Math.max(0.0, Math.min(1.0, (outT - activeClip.start) / arInDur));
+                            if (activeClip != null && !activeClip.isGap && !arNearBrollJoin && activeClip.transition != null && !"cut".equals(activeClip.transition) && (activeClip.end - activeClip.start) >= 1.0) {
+                                if (outT >= activeClipOutStart && outT <= activeClipOutStart + arInDur) {
+                                    double u = Math.max(0.0, Math.min(1.0, (outT - activeClipOutStart) / arInDur));
                                     float e = (float)(u * u * u * (u * (u * 6.0 - 15.0) + 10.0));
                                     String atr = activeClip.transition;
                                     if ("fade".equals(atr) || "dissolve".equals(atr) || "flash".equals(atr)) arInAl = e;
