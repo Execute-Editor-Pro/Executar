@@ -1378,7 +1378,6 @@
             <label>Edit Mode</label>
             <select class="form-sel" id="editModeSel">
               <option value="talking" selected>Talking Head (Dialogue)</option>
-              <option value="documentary_gap">Documentary / Breather Gaps (A-Roll Pause)</option>
               <option value="music_video">Music Video (No Dialogue)</option>
             </select>
           </div>
@@ -1463,7 +1462,7 @@
           <div class="win-actions-grp">
             <button class="btn" data-go="1" type="button">← Prompt</button>
             <button class="btn" id="copyBrollListBtn" type="button" style="color:var(--accent);">Copy B-Rolls</button>
-            <button class="btn" id="copyContinuePromptBtn" type="button" title="Copy prompt for remaining seconds if Gemini stopped early">+ Continue</button>
+            <button class="btn" id="copyContinuePromptBtn" type="button" title="Queue current part, lock its editing DNA, and open the next part prompt window">Part 2 Prompt →</button>
           </div>
           <div class="win-actions-grp">
             <button class="btn" id="loadSampleBtn" type="button">Sample</button>
@@ -2042,6 +2041,7 @@
           decodedCustomSfx: null,
           sfxAssetMap: {},
           sfxMetaMap: {},
+          cinematicFx: [],
           brollFiles: [],
           brollCues: [],
           popupCues: [],
@@ -2274,11 +2274,19 @@
           const pStart = pt.start.toFixed(1);
           const pEnd = pt.end.toFixed(1);
           const isMultiPart = parts.length > 1;
+          const partsSchedule = isMultiPart
+            ? parts.map((px) => `Part ${px.idx + 1}: ${px.start.toFixed(1)}s–${px.end.toFixed(1)}s`).join(" | ")
+            : "";
+          const prevEndSec = (isMultiPart && pt.idx > 0 && state.partStyleLock && Number(state.partStyleLock.lastPartEndSec) > 0)
+            ? Number(state.partStyleLock.lastPartEndSec).toFixed(1)
+            : pStart;
           const partHeader = isMultiPart
-            ? `MULTI-PART MODE: Full video ${totalDur.toFixed(1)}s. Editing **Part ${pt.idx + 1}/${pt.totalParts}** (${pStart}s → ${pEnd}s, output absolute timestamps).`
+            ? (pt.idx === 0
+                ? `MULTI-PART MODE (UPFRONT ROADMAP): Full video is **${totalDur.toFixed(1)}s** and the user will upload it in **${pt.totalParts} parts**: ${partsSchedule}. You are currently editing **Part 1/${pt.totalParts} (${pStart}s → ${pEnd}s)**.\n• FIRST read the ENTIRE script below to understand the complete story arc, pacing, climax, and final CTA.\n• Do NOT add a premature outro, wrap-up, or final CTA at ${pEnd}s — the story continues in Part 2!\n• Output ONLY Part 1 JSON (${pStart}s → ${pEnd}s) with "partIndex": 1, "totalParts": ${pt.totalParts}, "styleLock": {...}, and a brief "nextPartCue" (exact script line where Part 1 ended, active BGM mood, and energy level) so Part 2 continues seamlessly.`
+                : `MULTI-PART CONTINUATION (CRITICAL): This uploaded clip IS **Part ${pt.idx + 1}/${pt.totalParts}** of the SAME previous video (**${totalDur.toFixed(1)}s** total: ${partsSchedule}).\n• **TIMESTAMP OFFSET RULE (MANDATORY)**: Even though the uploaded clip's player starts at \`0:00\`, ALL JSON timestamps (\`start\`, \`end\`, \`time\`, keyframe \`t\`) MUST start from the previous part's end time (**${prevEndSec}s**) and run to **${pEnd}s** — i.e., **add +${pStart}s to every clip time**! Do NOT reset timestamps to \`0.0s\`.\n• Use the FULL script below to stay 100% locked to where Part ${pt.idx} ended and deliver the true climax/outro/CTA only in the final part (Part ${pt.totalParts}).\n• Set "partIndex": ${pt.idx + 1}, "totalParts": ${pt.totalParts}.`)
             : `Full duration: **0.0s → ${totalDur.toFixed(1)}s**.`;
           const consistencyLock = (isMultiPart && pt.idx > 0 && state.partStyleLock)
-            ? `\nFULL EDITING, BGM & SUSPENSE CONTINUITY LOCK FROM PREVIOUS PART (MANDATORY):\n${JSON.stringify(state.partStyleLock)}\nCONTINUE seamlessly from the previous part — keep the SAME color palette, typography, editing vibe, pacing, and **SAME active background music track** (do NOT reset BGM or create a fresh intro!). Carry forward any active suspense/tension/lowpass mood into this part's opening beat, and avoid repeating the exact \`lastTransitions\`, \`lastPopupStyles\`, \`lastTechniques\`, or \`lastSfxTypes\` back-to-back.\n`
+            ? `\nFULL EDITING, BGM & SUSPENSE CONTINUITY LOCK FROM PART ${pt.idx} (MANDATORY):\n${JSON.stringify(state.partStyleLock)}\nCONTINUE seamlessly from Part ${pt.idx} (which ended at ${prevEndSec}s) — keep the SAME color palette, typography, editing vibe, pacing, and **SAME active background music track** (do NOT reset BGM or create a fresh intro!). Carry forward any active suspense/tension/lowpass mood into this part's opening beat, and avoid repeating the exact \`lastTransitions\`, \`lastPopupStyles\`, \`lastTechniques\`, or \`lastSfxTypes\` back-to-back.\n`
             : "";
           const dnaNote = consistencyLock + (state.activeStyleDna
             ? `\nACTIVE STYLE DNA ("${state.activeStyleDna.name || "Saved Style"}") — VISUAL & MOTION ONLY:\n${JSON.stringify(state.activeStyleDna)}\nFollow this Style DNA palette, typography, backgrounds, motionLanguage, and presentationStyle. Build any unsupported presentation/animation technique via Canvas 2D \`customCanvasJs\`, and emit any needed \`externalAssetTemplates\` as **image-only Step 3 B-Roll prompts** so the app animates them after upload. Decide **BGM, SFX timing, and camera colorGrade freshly** from this video's actual visuals & speaker voice!\n`
@@ -2337,21 +2345,22 @@
    - **ZERO FIXED PATTERN:** Vary camera moves every time (zoom-in reveal, zoom-out pull-back, left→right pan tour, top→bottom stack, diagonal drift — NEVER repeat the same choreography!).
 15. **Cinematic Sound Design & Music Mixing (Story Feel!):** Visuals explain the story, **sound makes viewers FEEL it**. Follow the emotional arc **Hook → Context → Tension → Reveal → CTA**:\n   - **Riser Anticipation (\`endAt\`):** For \`riser\`/\`swell\`/\`reverse-whoosh\`, set \`endAt\` equal to the EXACT trigger word/cut timestamp so the riser **PEAKS** right at the reveal!\n   - **SFX Role Hierarchy (NO Spam!):** Set \`layer\`: \`"micro"\` (subtle ticks/pills), \`"transition"\` (whoosh/paper/card slides), or \`"impact"\` (boom/subdrop on key emotional beats). Use \`pan\` (\`-1.0\` left → \`+1.0\` right) on directional slides/whip-pans!\n   - **Dramatic BGM Drops & Filter Sweeps (\`musicEffects[]\`):** Use \`"drop"\` or \`"mute"\` (0.4s–1.8s) right before shocking stats/punchlines, \`"lowpass"\` (\`freq: 380–520\`) during suspense/story tension, and \`"swell"\` on emotional peaks/outro. (The app auto-applies vocal-pocket EQ ducking & a master limiter.)`;
 
-          const isDocGapMode = editModeSel && editModeSel.value === "documentary_gap";
           const builtInSkillsCatalog = `\n### APP BUILT-IN TECHNIQUES CATALOG (Prefer These — Faster, Cleaner & 100% Manually Editable!)
 Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` needed unless building something brand new!) and pass fresh topic-matched \`params\`:
-- **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\`
+- **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\` | \`paper_match_cut\` (locked highlighted word while paper/article sheets flash beneath — params: \`highlightWord\`, \`highlightColor\`, \`paperTheme\` [\`newsprint\`|\`cream\`|\`dark\`|\`blueprint\`], \`cutInterval\` [0.14–0.30], optional \`assets[]\` screenshots)
 - **Universal Dynamic WebGL 3D Composer (\`"technique": "3d_scene"\` — BUILD ANY 3D OBJECT FROM SCRIPT!):** Pass \`params.scene: { camera: { dist, pitch, orbitSpeed }, objects: [{ type: "box"|"sphere"|"cylinder"|"cone"|"pyramid"|"torus"|"plane", pos:[x,y,z], rot:[rx,ry,rz], scale:[sx,sy,sz], color:"#hex", alpha:1, metallic:0.6, texKey:"optionalAssetKey", anim:{ spinY:1.2, bob:0.06, pulse:0.08, orbit:1.5, orbitR:0.9, grow:true, growY:true } }], backdropColor:"#132033", backdropBlur:true }\`. **ZERO BLACK SCREEN RULE:** Every tilted/fullscreen 3D scene MUST set \`backdropColor\` or \`backdropBlur:true\` (or pair a matching \`z:0\` background layer) so edges NEVER reveal black screen or raw A-Roll! **MULTI-ASSET 3D:** Declare 2–4 named slots inside \`dynamicGfx[].assets[]\` (\`key\`, \`aspectRatio\`, \`prompt\`) and reference each via \`texKey\` inside \`scene.objects[]\` to compile multiple uploaded images into ONE 3D scene. Ready-made shortcuts also available: \`3d_floating_card\` | \`3d_cube_showcase\` | \`3d_sphere_globe\` | \`3d_ring_orbit\` | \`3d_pillar_chart\`.
-- **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\`
-${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`!
-  - **FREEZED IMAGE RULE (\`holdFrame: true\`):** Use \`holdFrame: true\` **ONLY for shocking reveals, big stats, warnings, twists, or myth-busts** (NEVER on routine lines!).
-  - **SELECTIVE DRAMATIC REVEAL TRANSITIONS (NOT ON EVERY GAP!):** Keep routine breather gaps clean (\`fade\`, \`zoom\`, \`dissolve\`, \`slide\`, \`paper-roll\`, \`cut\`). Use dramatic reveal transitions **ONLY on genuine high-impact moments** (shocking reveal, grave warning, major twist, hard proof, myth-bust) — NEVER on every gap and NEVER repeat the same transition back-to-back: \`crimson-bleed\` (B&W + red ink bleed — danger/medical/urgent twist), \`ink-bleed\` (B&W + custom \`accentColor\` ink spread), \`noir-slam\` (instant B&W punch + heavy vignette slam), \`red-flash\` (brief crimson strobe burn), \`film-burn\` (warm amber light-leak sweep — emotional/history twist), \`shutter-snap\` (camera shutter open + B&W proof lock), \`split-tear\` (jagged vertical rip open — secret/myth-bust), \`glitch-reveal\` (RGB slice jitter — scam/error/digital twist).
-  - **SHOCKING REVEAL B-ROLL QUALITY:** For every shocking reveal / \`holdFrame: true\` gap beat, write a dramatic, high-contrast, moody, unforgettable focal visual prompt (strong silhouette, stark lighting, emotional tension, macro/close-up drama — NEVER a flat/generic stock photo!).
-  - **MANDATORY 3-STAGE TENSION + DOUBLE-PRESSURE BEAT MONTAGE:** Before every shocking reveal, build pressure with **ONE distinct SFX recipe** from \`shock_reveal\`, \`heartbeat_tension\`, \`vacuum_silence\`, \`clock_tick_buildup\`, \`myth_bust_stop\`, \`evidence_zoom_hit\`, \`emotional_swell\`, or \`escalate_montage\` (DO NOT repeat the same boom on back-to-back beats!). Available dedicated synths: \`reverse-riser\` (with \`endAt\` = reveal frame), \`cinematic-riser\`, \`tape-stop\`, \`heartbeat\`, \`clock-tick\`, \`warm-swell\`, \`trailer-boom\`, \`subdrop\`, \`shutter\`, plus paired \`musicEffects[]\` (\`lowpass\` \`freq: 380–480\` during build, \`mute\`/\`drop\` \`0.2–0.6s\` before impact!).
-  - **DOUBLE-PRESSURE BEAT-SYNCED MULTI-IMAGE MONTAGE (for climax / big reveals):** Build tension in layers and accelerate multiple B-Roll image cuts to match the script's natural beat (vary count, durations, transitions, and silence pause every time — NO fixed cadence or formula!).
-  - **INTENTIONAL TEXT REPEATS:** Avoid accidental double titles, but if a design intentionally repeats text as a stylistic echo, watermark, stamp, outline, or background kinetic layer, set \`"allowDuplicate": true\` on that item so the app keeps both layers.
-  - **ZERO FIXED PATTERN / ANTI-TEMPLATE RULE (CRITICAL):** NEVER repeat the same layout, visual motif, transition, card style, montage rhythm, SFX recipe, color accent, or Outro design across consecutive beats or different videos! Every scene must be freshly invented from that exact video's topic, emotion, and spoken phrasing (treat all listed recipes/examples purely as creative options, NEVER a rigid template!).
-  - **TIMESTAMP LOCK:** ALL \`broll[]\`, \`dynamicGfx[]\`, \`sfx[]\`, \`musicTracks[]\`, and \`musicEffects[]\` timestamps MUST be on the post-gap master output timeline \`outT\`, NOT raw A-Roll \`srcT\`!` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
+- **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\` | \`shock_reveal\` | \`heartbeat_tension\` | \`vacuum_silence\` | \`clock_tick_buildup\` | \`myth_bust_stop\` | \`evidence_zoom_hit\` | \`emotional_swell\` | \`escalate_montage\`
+- **CONTINUOUS A-ROLL MODE (NO GAPS!):** Do NOT emit \`isGap: true\` or \`holdFrame: true\` clips. Keep A-Roll continuous on the real video timeline, and layer 2D/3D animations, B-Roll reveals, and sound design cleanly on top.
+- **SELECTIVE DRAMATIC REVEAL TRANSITIONS:** Keep routine B-Roll clean (\`fade\`, \`zoom\`, \`dissolve\`, \`slide\`, \`paper-roll\`, \`cut\`). Use dramatic reveal transitions **ONLY on genuine high-impact moments** (shocking reveal, warning, major twist, hard proof, myth-bust) — NEVER back-to-back: \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`. For those reveal beats, describe dramatic, high-contrast, moody focal visuals (never flat stock photos!).
+- **INTENTIONAL TEXT REPEATS:** Avoid accidental double titles, but if a design intentionally repeats text as a stylistic echo, watermark, stamp, outline, or background kinetic layer, set \`"allowDuplicate": true\` on that item so the app keeps both layers.
+- **CINEMATIC FX LAYER (OPTIONAL \`cinematicFx[]\` — Continuous A-Roll, Preview + Export Native!):** Use selectively to elevate key emotional, documentary, or explainer beats (NEVER spam on every second!):
+  - **Dynamic Letterbox:** \`{ "type": "letterbox", "start", "end", "ratio": 0.08–0.12, "fade": 0.35 }\` — smooth cinema bars for high-drama / trailer / emotional moments.
+  - **Spotlight Focus Dim:** \`{ "type": "spotlight", "start", "end", "xPct": 0.5, "yPct": 0.48, "radiusPct": 0.22, "alpha": 0.52 }\` — smooth radial vignette dim behind big stats, quotes, or 2.5D presentations.
+  - **Subtle Film Grain:** \`{ "type": "grain", "start", "end", "intensity": 0.05 }\` — crisp documentary film texture.
+  - **Live Hand-Drawn Marker Annotations (Johnny Harris Style):** \`{ "type": "annotation", "shape": "circle"|"underline"|"arrow"|"highlight", "start", "end", "drawDur": 0.45, "xPct", "yPct", "x2Pct", "y2Pct", "rPct": 0.13, "color": "#facc15" }\` — draws live on key subjects/phrases!
+  - **J-Cut / L-Cut Sound Bridges:** Add \`"leadIn": 0.2–0.5\` on \`sfx[]\` or \`"sfxLeadIn": 0.2–0.5\` on \`broll[]\` so risers/whooshes/ambient swells enter slightly BEFORE the visual cut!
+  - **Beat-Locked Energy Curve:** Pair B-Roll cuts and \`musicEffects[]\` (\`lowpass\` \`freq: 380–520\` tension build → brief \`0.25s\` \`drop\`/\`mute\` → bass return on impact word!).
+- **ZERO FIXED PATTERN / ANTI-TEMPLATE RULE (CRITICAL):** NEVER repeat the same layout, visual motif, transition, card style, montage rhythm, SFX recipe, color accent, or Outro design across consecutive beats or different videos! Every scene must be freshly invented from that exact video's topic, emotion, and spoken phrasing.\n`;
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
             const mvType = mvTypeSel ? mvTypeSel.value : "Cinematic Montage";
@@ -2636,7 +2645,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             const raw = localStorage.getItem(UI_PREFS_KEY);
             if (raw) {
               const p = JSON.parse(raw);
-              if (p.editMode && editModeSel) editModeSel.value = p.editMode;
+              if (p.editMode && editModeSel) editModeSel.value = (p.editMode === "documentary_gap" ? "talking" : p.editMode);
               if (p.aspect && typeof aspectSel !== "undefined" && aspectSel) aspectSel.value = p.aspect;
               if (p.aiColorGradeEnabled != null) state.aiColorGradeEnabled = Boolean(p.aiColorGradeEnabled);
               if (p.mvType && mvTypeSel) mvTypeSel.value = p.mvType;
@@ -3242,7 +3251,33 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
               if (partNum === 1 && data.styleLock && typeof data.styleLock === "object") {
                 state.partStyleLock = data.styleLock;
               }
-              const isAppendPart = partNum > 1 && state.brollCues.length > 0 && confirm(`Merge Part ${partNum} into existing timeline? (Cancel replaces timeline)`);
+              const _rawStarts = []
+                .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.start)) : [])
+                .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.start)) : [])
+                .concat(Array.isArray(data.arollClips) ? data.arollClips.map((x) => Number(x && x.start)) : [])
+                .filter((n) => Number.isFinite(n) && n >= 0);
+              const _minInStart = _rawStarts.length ? Math.min(..._rawStarts) : 0;
+              const _looksLikeLaterPart = partNum > 1 || (_minInStart >= 200 && state.brollCues.length > 0);
+              const isAppendPart = _looksLikeLaterPart && state.brollCues.length > 0 && confirm(`Merge Part ${partNum > 1 ? partNum : "Next"} into existing timeline? (Cancel replaces timeline)`);
+              if (isAppendPart) {
+                const _timeKeys = ["arollClips", "broll", "popups", "sfx", "cameraZoom", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects"];
+                let _existingEnd = 0;
+                [state.arollClips, state.brollCues, state.popupCues, state.cameraCues].forEach((arr) => {
+                  (arr || []).forEach((it) => { const ev = Number(it && (it.end != null ? it.end : it.start)); if (Number.isFinite(ev) && ev > _existingEnd) _existingEnd = ev; });
+                });
+                const _inEnds = []
+                  .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.arollClips) ? data.arollClips.map((x) => Number(x && x.end)) : [])
+                  .filter((n) => Number.isFinite(n) && n > 0);
+                const _maxInEnd = _inEnds.length ? Math.max(..._inEnds) : 0;
+                if (_existingEnd >= 120 && _minInStart < 25 && _maxInEnd > 1 && _maxInEnd <= 330 && typeof shiftPartTimestamps === "function") {
+                  const _offSec = Number(_existingEnd.toFixed(2));
+                  if (confirm(`Part ${partNum} timestamps 0s se start dikh rahe hain (relative). Sabko +${_offSec}s shift karein?`)) {
+                    data = shiftPartTimestamps(data, _timeKeys, _offSec);
+                  }
+                }
+              }
               const validLayouts = new Set(["fullscreen", "overlay", "card-square", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
               pushHistory();
               const newBrolls = (Array.isArray(data.broll) ? data.broll : []).map((b, i) => {
@@ -3339,15 +3374,56 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
               } else if (!isAppendPart) {
                 state.musicEffects = [];
               }
-              if (Array.isArray(data.arollClips) && data.arollClips.length) {
-                state.arollClips = data.arollClips
-                  .filter((c) => (c && c.isGap && Number(c.gapDur) > 0.05) || (c && Number(c.end) > Number(c.start)))
-                  .map((c) => c.isGap
-                    ? { ...c, isGap: true, gapDur: Math.max(0.05, Number(c.gapDur) || 1.5), holdFrame: Boolean(c.holdFrame), start: Math.max(0, Number(c.start) || 0), end: Math.max(0, Number(c.start) || 0), speed: 1, volume: 0, label: c.label || "B-Roll Gap" }
-                    : { ...c, start: Number(c.start), end: Number(c.end), speed: Number(c.speed) || 1, volume: c.volume != null ? Number(c.volume) : 1 })
-                  .sort((a, b) => (a.start - b.start) || ((b.isGap ? 1 : 0) - (a.isGap ? 1 : 0)));
-              } else {
+              if (Array.isArray(data.cinematicFx)) {
+                const _newCfx = data.cinematicFx
+                  .filter((fx) => fx && Number.isFinite(Number(fx.start)) && Number.isFinite(Number(fx.end)) && Number(fx.end) > Number(fx.start))
+                  .map((fx) => ({
+                    ...fx,
+                    type: String(fx.type || "letterbox").toLowerCase(),
+                    start: Math.max(0, Number(fx.start)),
+                    end: Math.max(0, Number(fx.end)),
+                  }));
+                if (isAppendPart) state.cinematicFx = (state.cinematicFx || []).concat(_newCfx);
+                else state.cinematicFx = _newCfx;
+              } else if (!isAppendPart) {
+                state.cinematicFx = [];
+              }
+              const _incomingAr = Array.isArray(data.arollClips)
+                ? data.arollClips
+                    .filter((c) => c && !c.isGap && Number(c.end) > Number(c.start))
+                    .map((c) => ({ ...c, isGap: false, holdFrame: false, start: Number(c.start), end: Number(c.end), speed: Number(c.speed) || 1, volume: c.volume != null ? Number(c.volume) : 1 }))
+                    .sort((a, b) => a.start - b.start)
+                : [];
+              if (_incomingAr.length) {
+                if (isAppendPart && Array.isArray(state.arollClips) && state.arollClips.length) {
+                  const _inStart = _incomingAr[0].start;
+                  const _inEnd = _incomingAr[_incomingAr.length - 1].end;
+                  const _kept = state.arollClips.filter((ac) => {
+                    if (!ac || ac.isGap) return false;
+                    return Number(ac.end) <= _inStart + 0.02 || Number(ac.start) >= _inEnd - 0.02;
+                  });
+                  state.arollClips = [..._kept, ..._incomingAr].sort((a, b) => a.start - b.start);
+                } else {
+                  state.arollClips = _incomingAr;
+                }
+              } else if (!isAppendPart || !Array.isArray(state.arollClips) || !state.arollClips.length) {
                 autoSegmentArollAtCues();
+              }
+              // Guarantee >5min videos are never cut off after Part 1 on timeline or export
+              {
+                const _fullVidDur = Number(state.duration || (mainVideo && mainVideo.duration) || 0);
+                if (_fullVidDur > 0.5 && Array.isArray(state.arollClips) && state.arollClips.length) {
+                  const _sAr = [...state.arollClips].sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
+                  const _firstStart = Number(_sAr[0].start || 0);
+                  const _lastEnd = Math.max(..._sAr.map((c) => Number(c.end || 0)));
+                  if (_firstStart > 5.0) {
+                    _sAr.unshift({ start: 0, end: Number(_firstStart.toFixed(2)), speed: 1, volume: 1, isGap: false, holdFrame: false });
+                  }
+                  if (_lastEnd < _fullVidDur - 0.5) {
+                    _sAr.push({ start: Number(_lastEnd.toFixed(2)), end: Number(_fullVidDur.toFixed(2)), speed: 1, volume: 1, isGap: false, holdFrame: false });
+                  }
+                  state.arollClips = _sAr.sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
+                }
               }
               if (state.arollClips.length && state.brollCues.length && !state.arollClips.some((c) => c.isGap)) {
                 const filledGaps = [];
@@ -4425,36 +4501,57 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
         }
         const copyContinuePromptBtn = $("copyContinuePromptBtn");
         if (copyContinuePromptBtn) {
-          copyContinuePromptBtn.addEventListener("click", async () => {
-            const dur = state.duration || 0;
-            if (!dur) { showToast("Load A-Roll video first"); return; }
-            let allCues = [...state.brollCues, ...state.popupCues, ...state.cameraCues];
-            let maxBIdx = state.brollCues.length;
-            let lockObj = state.partStyleLock || {};
-            if (recipeInput.value.trim()) {
-              try {
-                const m = recipeInput.value.trim().match(/\{[\s\S]*\}/);
-                if (m) {
-                  const p = JSON.parse(m[0]);
-                  const obj = Array.isArray(p.styles) && p.styles.length ? p.styles[0] : p;
-                  const pCues = [...(obj.broll || []), ...(obj.popups || []), ...(obj.cameraZoom || [])];
-                  if (pCues.length) allCues = pCues;
-                  if (Array.isArray(obj.broll)) maxBIdx = Math.max(maxBIdx, obj.broll.length);
-                  if (obj.styleLock) lockObj = obj.styleLock;
-                }
-              } catch {}
+          copyContinuePromptBtn.addEventListener("click", () => {
+            const parts = (typeof getPromptParts === "function") ? getPromptParts() : [];
+            const raw = (recipeInput && recipeInput.value ? recipeInput.value.trim() : "");
+            const dynState = (window.DynamicEngine && window.DynamicEngine.state) ? window.DynamicEngine.state : null;
+            if (raw) {
+              const lockObj = (typeof window.extractFullContinuationLock === "function")
+                ? window.extractFullContinuationLock(raw)
+                : null;
+              if (!lockObj) {
+                showToast("⚠️ Part JSON parse fail — valid JSON paste karo");
+                return;
+              }
+              state.partStyleLock = lockObj;
+              try { localStorage.setItem("executor_part_style_lock_v1", JSON.stringify(lockObj)); } catch (e) {}
+              if (dynState && Array.isArray(dynState.partsQueue)) {
+                dynState.partsQueue.push(raw);
+                try { localStorage.setItem("executor_parts_queue_v1", JSON.stringify(dynState.partsQueue)); } catch (e) {}
+                recipeInput.value = "";
+              }
+              if (typeof updatePartsQueueUI === "function") updatePartsQueueUI();
+            } else if (dynState && Array.isArray(dynState.partsQueue) && dynState.partsQueue.length) {
+              const lastRaw = dynState.partsQueue[dynState.partsQueue.length - 1];
+              const lockObj = (typeof window.extractFullContinuationLock === "function")
+                ? window.extractFullContinuationLock(lastRaw)
+                : null;
+              if (lockObj) {
+                state.partStyleLock = lockObj;
+                try { localStorage.setItem("executor_part_style_lock_v1", JSON.stringify(lockObj)); } catch (e) {}
+              }
+            } else if (!state.partStyleLock) {
+              showToast("Pehle Part 1 ka JSON paste karo");
+              return;
             }
-            const ends = allCues.map((c) => Number(c.end) || 0);
-            const fromT = ends.length ? Math.max(...ends) : 0;
-            if (fromT >= dur - 1.5) { showToast("Recipe already covers the full video!"); return; }
-            const ratioShort = getVideoAspectLabel().split(" ")[0];
-            const contPrompt = `Your previous JSON stopped at ${fromT.toFixed(1)}s, but this ${ratioShort} video is **${dur.toFixed(1)}s long**!
-Continue editing ONLY the remaining part from **${fromT.toFixed(1)}s to ${dur.toFixed(1)}s** using the EXACT SAME styleLock: ${JSON.stringify(lockObj)}.
-
-1. List STEP 2 extra image/PNG prompts needed for ${fromT.toFixed(1)}s–${dur.toFixed(1)}s starting at #${maxBIdx + 1}.
-2. Output ONE valid JSON object with "partIndex": 2 covering **${fromT.toFixed(1)}s to ${dur.toFixed(1)}s** all the way to the final CTA (${dur.toFixed(1)}s). Start "brollIndex" at ${maxBIdx + 1}.`;
-            const ok = await copyTextReliable(contPrompt);
-            showToast(ok ? `Copied Continue Prompt (${fromT.toFixed(1)}s → ${dur.toFixed(1)}s)!` : "Copy failed");
+            const nextIdx = (dynState && Array.isArray(dynState.partsQueue) && dynState.partsQueue.length)
+              ? Math.min(dynState.partsQueue.length, Math.max(0, parts.length - 1))
+              : Math.min((Number(state.activePartIdx) || 0) + 1, Math.max(0, parts.length - 1));
+            state.activePartIdx = nextIdx;
+            if (typeof saveUiPrefs === "function") saveUiPrefs();
+            if (typeof closeAllStudioWindows === "function") closeAllStudioWindows();
+            const pTxt = (window.DynamicEngine && typeof window.DynamicEngine.appendCreativeContract === "function")
+              ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt())
+              : getGeminiMasterPrompt();
+            const pvt = $("promptViewerText");
+            if (pvt) pvt.value = pTxt;
+            if (typeof renderPromptSplitAndChunkBar === "function") {
+              renderPromptSplitAndChunkBar(typeof getActualVideoDuration === "function" ? getActualVideoDuration() : 0, pTxt);
+            }
+            const wpv = $("winPromptViewer");
+            if (wpv) wpv.classList.add("open");
+            const np = parts[nextIdx];
+            showToast(np ? `Part ${nextIdx + 1} Prompt ready (${fmt(np.start)}–${fmt(np.end)}) ✓` : `Part ${nextIdx + 1} Prompt ready ✓`);
           });
         }
 
@@ -9317,7 +9414,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const dur = estimateSfxDuration(s.type, s.duration);
             return Math.max(0, Number((Number(s.endAt) - dur).toFixed(3)));
           }
-          return Math.max(0, Number(s.time || 0));
+          const _lead = (s.leadIn != null && Number.isFinite(Number(s.leadIn))) ? Math.max(0, Math.min(1.5, Number(s.leadIn))) : 0;
+          return Math.max(0, Number((Number(s.time || 0) - _lead).toFixed(3)));
         }
         function evalMusicEffectsAt(t) {
           const fxs = state.musicEffects;
@@ -10294,7 +10392,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             return c.toDataURL("image/jpeg", 0.9);
           } catch { return ""; }
         }
-        window.insertGapAtPlayhead = function (dur = 2.0, holdFrame = false) {
+        window.insertGapAtPlayhead = function () { if (typeof showToast === "function") showToast("Gap mode removed — use continuous 2D/3D B-Roll & transitions"); return; };
+        window._legacyInsertGapDisabled = function (dur = 2.0, holdFrame = false) {
           const curT = Number((mainVideo && mainVideo.currentTime) || 0);
           const gDur = Math.max(0.4, Math.min(12, Number(dur) || 2.0));
           const freezeImg = holdFrame ? captureFreezeDataUrl() : "";
@@ -12359,7 +12458,149 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         }
 
         
+        window.CinematicFX = (function () {
+          function easeOutCubic(u) { const c = Math.max(0, Math.min(1, u)); return 1 - Math.pow(1 - c, 3); }
+          function envAlpha(t, s, e, fade = 0.25) {
+            if (t < s || t > e) return 0;
+            const fd = Math.min(Math.max(0.05, fade), (e - s) * 0.45);
+            if (t < s + fd) return easeOutCubic((t - s) / fd);
+            if (t > e - fd) return easeOutCubic((e - t) / fd);
+            return 1;
+          }
+          function drawLetterbox(ctx2d, vx, vy, vw, vh, fx, t) {
+            const a = envAlpha(t, fx.start, fx.end, Number(fx.fade) || 0.35);
+            if (a <= 0.005) return;
+            const ratio = Math.max(0.05, Math.min(0.16, Number(fx.ratio) || 0.105));
+            const barH = Math.round(vh * ratio * a);
+            ctx2d.save();
+            ctx2d.fillStyle = fx.color || "#000000";
+            ctx2d.fillRect(vx, vy, vw, barH);
+            ctx2d.fillRect(vx, vy + vh - barH, vw, barH);
+            ctx2d.restore();
+          }
+          function drawSpotlight(ctx2d, vx, vy, vw, vh, fx, t) {
+            const a = envAlpha(t, fx.start, fx.end, Number(fx.fade) || 0.28);
+            if (a <= 0.005) return;
+            const dim = Math.max(0.15, Math.min(0.78, Number(fx.alpha) || 0.52)) * a;
+            const cx = vx + vw * (fx.xPct != null ? Number(fx.xPct) : 0.5);
+            const cy = vy + vh * (fx.yPct != null ? Number(fx.yPct) : 0.48);
+            const rIn = Math.min(vw, vh) * (fx.radiusPct != null ? Number(fx.radiusPct) : 0.22);
+            const rOut = Math.hypot(vw, vh) * 0.62;
+            ctx2d.save();
+            const g = ctx2d.createRadialGradient(cx, cy, rIn * 0.4, cx, cy, rOut);
+            g.addColorStop(0, "rgba(0,0,0,0)");
+            g.addColorStop(0.55, `rgba(0,0,0,${(dim * 0.48).toFixed(3)})`);
+            g.addColorStop(1, `rgba(0,0,0,${dim.toFixed(3)})`);
+            ctx2d.fillStyle = g;
+            ctx2d.fillRect(vx, vy, vw, vh);
+            ctx2d.restore();
+          }
+          function drawGrain(ctx2d, vx, vy, vw, vh, fx, t) {
+            const a = envAlpha(t, fx.start, fx.end, Number(fx.fade) || 0.25);
+            if (a <= 0.005) return;
+            const strength = Math.max(0.02, Math.min(0.14, Number(fx.intensity) || 0.055)) * a;
+            const seed = Math.floor(t * 18);
+            ctx2d.save();
+            ctx2d.fillStyle = `rgba(255,255,255,${strength.toFixed(3)})`;
+            const dots = Math.min(260, Math.round((vw * vh) / 6000));
+            for (let i = 0; i < dots; i++) {
+              const rx = ((Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453) % 1 + 1) % 1;
+              const ry = ((Math.sin((i + 1) * 93.9898 + seed * 67.345) * 24634.6345) % 1 + 1) % 1;
+              ctx2d.fillRect(vx + rx * vw, vy + ry * vh, 2, 2);
+            }
+            ctx2d.restore();
+          }
+          function drawAnnotation(ctx2d, vx, vy, vw, vh, fx, t) {
+            const fadeOut = envAlpha(t, fx.start, fx.end, 0.16);
+            if (fadeOut <= 0.005) return;
+            const drawDur = Math.max(0.22, Math.min(1.4, Number(fx.drawDur) || 0.52));
+            const prog = easeOutCubic((t - fx.start) / drawDur);
+            const shape = String(fx.shape || "circle").toLowerCase();
+            const color = fx.color || "#facc15";
+            const lw = Math.max(2, Math.round(Math.min(vw, vh) * (Number(fx.strokePct) || 0.0085)));
+            const x1 = vx + vw * (fx.xPct != null ? Number(fx.xPct) : 0.5);
+            const y1 = vy + vh * (fx.yPct != null ? Number(fx.yPct) : 0.45);
+            const x2 = vx + vw * (fx.x2Pct != null ? Number(fx.x2Pct) : (shape === "underline" ? 0.72 : 0.62));
+            const y2 = vy + vh * (fx.y2Pct != null ? Number(fx.y2Pct) : (shape === "underline" ? y1 / vh : 0.35));
+            ctx2d.save();
+            ctx2d.globalAlpha = fadeOut;
+            ctx2d.strokeStyle = color;
+            ctx2d.fillStyle = color;
+            ctx2d.lineWidth = lw;
+            ctx2d.lineCap = "round";
+            ctx2d.lineJoin = "round";
+            ctx2d.shadowColor = "rgba(0,0,0,0.45)";
+            ctx2d.shadowBlur = Math.max(2, lw * 1.2);
+            if (shape === "circle") {
+              const rx = Math.max(18, Math.min(vw, vh) * (Number(fx.rPct) || 0.13));
+              const ry = rx * (fx.aspect != null ? Number(fx.aspect) : 0.72);
+              const totalAng = Math.PI * 2 * 1.06 * prog;
+              ctx2d.beginPath();
+              ctx2d.ellipse(x1, y1, rx, ry, -0.08, -Math.PI * 0.5, -Math.PI * 0.5 + totalAng);
+              ctx2d.stroke();
+            } else if (shape === "underline") {
+              const curX = x1 + (x2 - x1) * prog;
+              ctx2d.beginPath();
+              ctx2d.moveTo(x1, y1);
+              ctx2d.quadraticCurveTo((x1 + curX) * 0.5, y1 + lw * 1.4, curX, y1 - lw * 0.3);
+              ctx2d.stroke();
+            } else if (shape === "highlight") {
+              const bh = Math.max(12, Math.min(vh, Math.round(Math.min(vw, vh) * (Number(fx.hPct) || 0.055))));
+              const wCur = (x2 - x1) * prog;
+              ctx2d.globalAlpha = fadeOut * 0.36;
+              ctx2d.fillRect(x1, y1 - bh * 0.5, wCur, bh);
+            } else if (shape === "arrow") {
+              const cx = (x1 + x2) * 0.5 + (y1 - y2) * 0.18;
+              const cy = (y1 + y2) * 0.5 + (x2 - x1) * 0.12;
+              const steps = 20;
+              const maxS = Math.max(1, Math.round(steps * prog));
+              ctx2d.beginPath();
+              let px = x1, py = y1, lx = x1, ly = y1;
+              for (let i = 0; i <= maxS; i++) {
+                const u = i / steps;
+                const inv = 1 - u;
+                const nx = inv * inv * x1 + 2 * inv * u * cx + u * u * x2;
+                const ny = inv * inv * y1 + 2 * inv * u * cy + u * u * y2;
+                if (i === 0) ctx2d.moveTo(nx, ny);
+                else ctx2d.lineTo(nx, ny);
+                lx = px; ly = py; px = nx; py = ny;
+              }
+              ctx2d.stroke();
+              if (prog > 0.72) {
+                const ang = Math.atan2(py - ly, px - lx);
+                const hl = Math.max(10, lw * 3.1);
+                ctx2d.beginPath();
+                ctx2d.moveTo(px, py);
+                ctx2d.lineTo(px - hl * Math.cos(ang - 0.55), py - hl * Math.sin(ang - 0.55));
+                ctx2d.moveTo(px, py);
+                ctx2d.lineTo(px - hl * Math.cos(ang + 0.55), py - hl * Math.sin(ang + 0.55));
+                ctx2d.stroke();
+              }
+            }
+            ctx2d.restore();
+          }
+          function render(ctx2d, vx, vy, vw, vh, t) {
+            const list = (typeof state !== "undefined" && Array.isArray(state.cinematicFx)) ? state.cinematicFx : null;
+            if (!list || !list.length) return;
+            for (let i = 0; i < list.length; i++) {
+              const fx = list[i];
+              if (!fx || t < fx.start || t > fx.end) continue;
+              const ty = String(fx.type || "").toLowerCase();
+              if (ty === "spotlight") drawSpotlight(ctx2d, vx, vy, vw, vh, fx, t);
+              else if (ty === "grain") drawGrain(ctx2d, vx, vy, vw, vh, fx, t);
+              else if (ty === "annotation") drawAnnotation(ctx2d, vx, vy, vw, vh, fx, t);
+              else if (ty === "letterbox") drawLetterbox(ctx2d, vx, vy, vw, vh, fx, t);
+            }
+          }
+          function hasActiveAt(t) {
+            const list = (typeof state !== "undefined" && Array.isArray(state.cinematicFx)) ? state.cinematicFx : null;
+            if (!list || !list.length) return false;
+            return list.some((fx) => fx && t >= fx.start && t <= fx.end);
+          }
+          return { render, hasActiveAt };
+        })();
         function drawBrandAndFinish(ctx2d, vx, vy, vw, vh, t) {
+          if (window.CinematicFX) window.CinematicFX.render(ctx2d, vx, vy, vw, vh, t);
           // 1. Hormozi Active-Word Captions
           if (state.captionCues && state.captionCues.length) {
             const cap = state.captionCues.find((c) => t >= c.start && t <= c.end);
@@ -13735,6 +13976,9 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (isOv) return st; // Overlay PNG transitions start strictly at b.start (zero premature SFX)
           const nm = String(b.sfx || "").toLowerCase();
           const isSweep = /whoosh|swoosh|whip|slide|paper|rise|swell|air|wind|fly|zoom/.test(nm);
+          if (b.sfxLeadIn != null && Number.isFinite(Number(b.sfxLeadIn)) && Number(b.sfxLeadIn) > 0) {
+            return Math.max(0, Number((st - Math.min(1.2, Number(b.sfxLeadIn))).toFixed(3)));
+          }
           const half = getBrollTransHalf(b);
           if (half > 0 && isSweep) return Math.max(0, Number((st - half).toFixed(3)));
           return st;
@@ -15174,6 +15418,15 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               const ovCtx = ovCvs.getContext("2d");
               const overlaysList = [];
               // Inject sparse 8fps timestamps ONLY during active dynamicGfx cues so AI animations animate smoothly in Android export
+              if (Array.isArray(state.cinematicFx) && state.cinematicFx.length) {
+                state.cinematicFx.forEach((fx) => {
+                  if (!fx) return;
+                  const fs = Math.max(0, Number(fx.start || 0)), fe = Math.min(outDur, Number(fx.end || 0));
+                  if (fe <= fs) return;
+                  for (let tt = fs; tt <= fe; tt += 0.04) addPt(tt);
+                  addPt(fe);
+                });
+              }
               if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList) && window.DynamicEngine.state.gfxList.length) {
                 const maxPt = pts.length ? pts[pts.length - 1] : 0;
                 const extraPts = [];
@@ -15216,7 +15469,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 const activePops = state.popupCues.filter((x) => midOutT >= x.start && midOutT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midOutT >= c.start && midOutT <= c.end);
                 const activeDynGfx = (window.DynamicEngine && typeof window.DynamicEngine.hasActiveGfxAt === "function" && window.DynamicEngine.hasActiveGfxAt(midOutT)) ? [true] : [];
-                if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeDynGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
+                const _activeCfx = (window.CinematicFX && window.CinematicFX.hasActiveAt(midOutT));
+                if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeDynGfx.length && !_activeCfx && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
                 exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
                 ovCtx.clearRect(0, 0, w, h);
@@ -16527,6 +16781,128 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 ctx.restore();
               }
             },
+            paper_match_cut: {
+              label: "Paper Match-Cut Flash",
+              schema: {
+                highlightWord: { type: "text", label: "Locked Word" },
+                highlightColor: { type: "color", label: "Highlight Color" },
+                paperTheme: { type: "text", label: "Theme (newsprint/cream/dark/blueprint)" },
+                cutInterval: { type: "number", label: "Cut Speed (sec)" }
+              },
+              render(ctx, t, dur, w, h, p) {
+                const word = String(p.highlightWord || p.word || p.headline || p.title || "TRUTH").trim();
+                const hlClr = p.highlightColor || p.accent || "#facc15";
+                const theme = String(p.paperTheme || "newsprint").toLowerCase();
+                const cutInt = Math.max(0.11, Math.min(0.65, Number(p.cutInterval) || 0.19));
+                const themes = {
+                  newsprint: { bg: "#ece8df", paper: "#f6f2e8", line: "rgba(30,30,30,0.22)", ink: "#111827", rule: "rgba(17,24,39,0.16)" },
+                  cream:     { bg: "#e8dfd1", paper: "#fbf6ee", line: "rgba(68,52,36,0.20)", ink: "#1f1a14", rule: "rgba(68,52,36,0.18)" },
+                  dark:      { bg: "#090d14", paper: "#141b26", line: "rgba(226,232,240,0.18)", ink: "#f8fafc", rule: "rgba(148,163,184,0.22)" },
+                  blueprint: { bg: "#0b2545", paper: "#13315c", line: "rgba(191,219,254,0.26)", ink: "#f0f9ff", rule: "rgba(147,197,253,0.25)" }
+                };
+                const th = themes[theme] || themes.newsprint;
+                const userImgs = p.assets ? Object.values(p.assets).filter((im) => im && im.complete && im.naturalWidth > 0) : [];
+                const idx = Math.floor(Math.max(0, t) / cutInt);
+                const subT = Math.max(0, t) - idx * cutInt;
+                const fadeIn = easeOutCubic(clamp01(t / Math.min(0.22, dur * 0.25)));
+                const fadeOut = clamp01((dur - t) / Math.min(0.18, dur * 0.2));
+                const alpha = Math.min(fadeIn, fadeOut);
+                if (alpha <= 0.005) return;
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = th.bg;
+                ctx.fillRect(0, 0, w, h);
+
+                if (userImgs.length) {
+                  const im = userImgs[idx % userImgs.length];
+                  const ang = ((idx % 5) - 2) * 0.022;
+                  const sc = 1.06 + (subT / cutInt) * 0.025;
+                  ctx.save();
+                  ctx.translate(w * 0.5, h * 0.5);
+                  ctx.rotate(ang);
+                  ctx.scale(sc, sc);
+                  const ir = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+                  ctx.drawImage(im, -im.naturalWidth * ir * 0.5, -im.naturalHeight * ir * 0.5, im.naturalWidth * ir, im.naturalHeight * ir);
+                  ctx.fillStyle = theme === "dark" || theme === "blueprint" ? "rgba(0,0,0,0.42)" : "rgba(255,250,240,0.48)";
+                  ctx.fillRect(-w * 0.6, -h * 0.6, w * 1.2, h * 1.2);
+                  ctx.restore();
+                } else {
+                  // Pre-rendered offscreen paper sheet cache for silky 60fps preview & export
+                  const sheetKey = `${w}x${h}:${theme}`;
+                  if (!window._pmcCache || window._pmcCache.key !== sheetKey) {
+                    const sheets = [];
+                    const tilts = [-0.062, 0.048, -0.032, 0.064, -0.018];
+                    const cw = Math.min(720, Math.max(320, Math.round(w * 0.92)));
+                    const ch = Math.min(1280, Math.max(320, Math.round(h * 0.92)));
+                    for (let si = 0; si < 5; si++) {
+                      const oc = document.createElement("canvas");
+                      oc.width = cw; oc.height = ch;
+                      const ox = oc.getContext("2d");
+                      ox.save();
+                      ox.translate(cw * 0.5, ch * 0.5);
+                      ox.rotate(tilts[si]);
+                      const pw = cw * 0.86, ph = ch * 0.72;
+                      ox.shadowColor = "rgba(0,0,0,0.28)";
+                      ox.shadowBlur = 24;
+                      ox.shadowOffsetY = 8;
+                      ox.fillStyle = th.paper;
+                      ox.fillRect(-pw * 0.5, -ph * 0.5, pw, ph);
+                      ox.shadowColor = "transparent";
+                      ox.strokeStyle = th.rule;
+                      ox.lineWidth = 2;
+                      ox.strokeRect(-pw * 0.5 + 14, -ph * 0.5 + 14, pw - 28, ph - 28);
+                      // Newspaper header rule + varied editorial text blocks
+                      ox.fillStyle = th.rule;
+                      ox.fillRect(-pw * 0.42, -ph * 0.39, pw * 0.84, 5);
+                      ox.fillRect(-pw * 0.42, -ph * 0.365, pw * 0.52, 2);
+                      const cols = (si % 2 === 0) ? 2 : 3;
+                      const gap = 14;
+                      const colW = (pw * 0.84 - gap * (cols - 1)) / cols;
+                      ox.fillStyle = th.line;
+                      for (let ci = 0; ci < cols; ci++) {
+                        const lx = -pw * 0.42 + ci * (colW + gap);
+                        for (let ry = -ph * 0.28; ry < ph * 0.38; ry += 18) {
+                          const rnd = (((si + 1) * 73 + ci * 31 + Math.abs(Math.round(ry)) * 17) % 100) / 100;
+                          const lw = colW * (0.62 + rnd * 0.38);
+                          ox.fillRect(lx, ry, lw, 6);
+                        }
+                      }
+                      ox.restore();
+                      sheets.push(oc);
+                    }
+                    window._pmcCache = { key: sheetKey, sheets };
+                  }
+                  const sheet = window._pmcCache.sheets[idx % window._pmcCache.sheets.length];
+                  const z = 1.0 + (subT / cutInt) * 0.02;
+                  const dw = w * z, dh = h * z;
+                  ctx.drawImage(sheet, (w - dw) * 0.5, (h - dh) * 0.5, dw, dh);
+                }
+
+                // Locked center focal word + animated highlighter bar
+                const hlProg = easeOutCubic(clamp01(t / Math.max(0.16, Math.min(0.32, dur * 0.28))));
+                const fSize = Math.max(30, Math.min(Math.round(w * 0.125), Math.round(h * 0.11)));
+                ctx.font = `900 ${fSize}px Inter, system-ui, sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                const tw = ctx.measureText(word).width;
+                const padX = Math.round(fSize * 0.34), padY = Math.round(fSize * 0.20);
+                const bx = w * 0.5 - tw * 0.5 - padX;
+                const by = h * 0.5 - fSize * 0.5 - padY;
+                const bw = (tw + padX * 2) * hlProg;
+                const bh = fSize + padY * 2;
+                ctx.save();
+                ctx.shadowColor = "rgba(0,0,0,0.28)";
+                ctx.shadowBlur = 16;
+                ctx.fillStyle = hlClr;
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(bx, by, Math.max(8, bw), bh, Math.round(fSize * 0.14)); ctx.fill(); }
+                else ctx.fillRect(bx, by, Math.max(8, bw), bh);
+                ctx.restore();
+                ctx.fillStyle = "#0b0f17";
+                ctx.fillText(word, w * 0.5, h * 0.5 + fSize * 0.04);
+                ctx.restore();
+              }
+            },
             torn_paper_reveal: {
               label: "Torn Paper Reveal",
               schema: {
@@ -17250,6 +17626,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const addBtn = document.getElementById("addRecipePartBtn");
           const clrBtn = document.getElementById("clearRecipePartsBtn");
           if (addBtn) addBtn.textContent = `+ Part ${dyn.partsQueue.length + 2}`;
+          const _contBtn = document.getElementById("copyContinuePromptBtn");
+          if (_contBtn) _contBtn.textContent = `Part ${dyn.partsQueue.length + 2} Prompt →`;
           if (clrBtn) clrBtn.style.display = dyn.partsQueue.length ? "inline-flex" : "none";
           if (!bar) return;
           if (!dyn.partsQueue.length) {
@@ -17293,17 +17671,23 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             bar.appendChild(nextHint);
           }
         }
+        if (window.DynamicEngine && !window.DynamicEngine.state) window.DynamicEngine.state = dyn;
         window.extractFullContinuationLock = function (rawJson) {
           try {
             const cleaned = sanitizeJsonString(String(rawJson || ""));
             const obj = JSON.parse(cleaned);
             if (!obj || typeof obj !== "object") return null;
             const tail3 = (arr, fn) => Array.isArray(arr) ? arr.slice(-3).map(fn).filter(Boolean) : [];
-            const arList = Array.isArray(obj.arollClips) ? obj.arollClips : [];
+            const arList = Array.isArray(obj.arollClips) ? obj.arollClips.filter((c) => c && !c.isGap) : [];
             const lastAr = arList.length ? arList[arList.length - 1] : null;
             const mTracks = Array.isArray(obj.musicTracks) ? obj.musicTracks : [];
             const mEffects = Array.isArray(obj.musicEffects) ? obj.musicEffects : [];
-            const endT = lastAr ? Number(lastAr.end || lastAr.start || 0) : 0;
+            let endT = lastAr ? Number(lastAr.end || lastAr.start || 0) : 0;
+            [obj.broll, obj.popups, obj.dynamicGfx, obj.cameraZoom, obj.cinematicFx].forEach((arr) => {
+              if (!Array.isArray(arr)) return;
+              arr.forEach((it) => { const ev = Number(it && (it.end != null ? it.end : it.start)); if (Number.isFinite(ev) && ev > endT) endT = ev; });
+            });
+            if (Array.isArray(obj.sfx)) obj.sfx.forEach((sx) => { const tv = Number(sx && sx.time); if (Number.isFinite(tv) && tv > endT) endT = tv; });
             const activeBgm = mTracks.filter((m) => m && (m.end == null || Number(m.end) >= endT - 2)).slice(-2).map((m) => ({
               trackName: m.trackName || m.name || m.mood || "",
               mood: m.mood || obj.musicMood || "",
@@ -17318,6 +17702,9 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               vibe: obj.vibe || "",
               pacing: obj.pacing || "",
               colorGrade: lastAr && lastAr.colorGrade ? lastAr.colorGrade : "none",
+              partIndex: Number(obj.partIndex) || 1,
+              lastPartEndSec: Number(endT.toFixed(1)),
+              nextPartCue: obj.nextPartCue || "",
               styleLock: obj.styleLock || null,
               lastTransitions: tail3(obj.broll, (b) => b && b.transition),
               lastPopupStyles: tail3(obj.popups, (p) => p && p.style),
@@ -17470,14 +17857,73 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           }
         }
 
+        function getPartTimeBounds(obj, keys) {
+          let minT = Infinity, maxT = -Infinity;
+          keys.forEach((k) => {
+            const arr = obj && obj[k];
+            if (!Array.isArray(arr)) return;
+            arr.forEach((it) => {
+              if (!it || typeof it !== "object") return;
+              const s = Number(it.start != null ? it.start : it.time);
+              const e = Number(it.end != null ? it.end : (it.time != null ? it.time : it.start));
+              if (Number.isFinite(s) && s >= 0 && s < minT) minT = s;
+              if (Number.isFinite(e) && e >= 0 && e > maxT) maxT = e;
+            });
+          });
+          return { minT, maxT };
+        }
+        function shiftPartTimestamps(obj, keys, offsetSec) {
+          if (!obj || !offsetSec) return obj;
+          const off = Number(offsetSec) || 0;
+          const clone = { ...obj };
+          keys.forEach((k) => {
+            if (!Array.isArray(obj[k])) return;
+            clone[k] = obj[k].map((it) => {
+              if (!it || typeof it !== "object") return it;
+              const c = { ...it };
+              if (c.start != null && Number.isFinite(Number(c.start))) c.start = Number((Number(c.start) + off).toFixed(2));
+              if (c.end != null && Number.isFinite(Number(c.end))) c.end = Number((Number(c.end) + off).toFixed(2));
+              if (c.time != null && Number.isFinite(Number(c.time))) c.time = Number((Number(c.time) + off).toFixed(2));
+              if (Array.isArray(c.keyframes)) {
+                c.keyframes = c.keyframes.map((kf) => (kf && Number.isFinite(Number(kf.t))) ? { ...kf, t: Number((Number(kf.t) + off).toFixed(2)) } : kf);
+              }
+              return c;
+            });
+          });
+          return clone;
+        }
         function mergeParsedObjects(parsed) {
           if (!parsed.length) throw new Error("No JSON parts to apply");
           if (parsed.length === 1) return parsed[0];
-          const merged = { ...parsed[0] };
-          const arrayKeys = ["arollClips", "broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "cuts", "graphics", "dynamicGfx", "musicClips", "musicTracks", "musicEffects", "bgmTracks", "beatMarkers"];
+          const arrayKeys = ["arollClips", "broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "cuts", "graphics", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects", "bgmTracks", "beatMarkers"];
+          const promptParts = (typeof getPromptParts === "function") ? getPromptParts() : [];
+          const normalized = [parsed[0]];
+          let prevBounds = getPartTimeBounds(parsed[0], arrayKeys);
+          let runningEnd = Number.isFinite(prevBounds.maxT) ? prevBounds.maxT : (promptParts[0] ? promptParts[0].end : 0);
+          const shiftedMsgs = [];
+          for (let i = 1; i < parsed.length; i++) {
+            let cur = parsed[i];
+            const b = getPartTimeBounds(cur, arrayKeys);
+            const expectedStart = (promptParts[i] && Number(promptParts[i].start) > 0) ? Number(promptParts[i].start) : runningEnd;
+            const partSpan = promptParts[i] ? (Number(promptParts[i].end) - Number(promptParts[i].start)) : 310;
+            const looksRelative = runningEnd >= 120 && Number.isFinite(b.minT) && b.minT < 25 && Number.isFinite(b.maxT) && b.maxT > 1 && b.maxT <= Math.max(partSpan + 45, 330);
+            if (looksRelative) {
+              const offset = Number(expectedStart.toFixed(2));
+              cur = shiftPartTimestamps(cur, arrayKeys, offset);
+              shiftedMsgs.push(`Part ${i + 1} (+${offset.toFixed(1)}s)`);
+              runningEnd = Math.max(runningEnd, b.maxT + offset);
+            } else if (Number.isFinite(b.maxT)) {
+              runningEnd = Math.max(runningEnd, b.maxT);
+            }
+            normalized.push(cur);
+          }
+          if (shiftedMsgs.length && typeof showToast === "function") {
+            setTimeout(() => showToast(`⏱️ Auto-shifted relative timestamps: ${shiftedMsgs.join(", ")}`), 300);
+          }
+          const merged = { ...normalized[0] };
           arrayKeys.forEach((k) => {
             const combined = [];
-            parsed.forEach((p) => { if (Array.isArray(p[k])) combined.push(...p[k]); });
+            normalized.forEach((p) => { if (Array.isArray(p[k])) combined.push(...p[k]); });
             if (combined.length) merged[k] = combined;
           });
           return merged;
