@@ -1439,6 +1439,7 @@
           <div class="win-title">Gemini Master Prompt <span class="win-tag">Select / Copy</span></div>
           <button class="btn" data-close-win="winPromptViewer" type="button">✕</button>
         </div>
+        <div id="promptChunkBar" style="display:none;flex-shrink:0;flex-direction:column;gap:6px;margin-bottom:8px;padding:8px;border-radius:8px;background:rgba(0,229,255,.07);border:1px solid rgba(0,229,255,.26);font-size:11px;color:#e2e8f0;"></div>
         <textarea id="promptViewerText" readonly style="flex:1 1 0;min-height:0;height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--mono);font-size:11px;line-height:1.45;user-select:text;-webkit-user-select:text;resize:none;"></textarea>
         <div class="win-actions-bar" style="flex-shrink:0;margin-top:8px;">
           <button class="btn" data-close-win="winPromptViewer" type="button">Close</button>
@@ -2468,6 +2469,104 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           }
         }
 
+        function splitPromptIntoChunks(fullText, maxChars = 11500) {
+          if (!fullText || fullText.length <= maxChars) return [fullText || ""];
+          const chunks = [];
+          let pos = 0;
+          while (pos < fullText.length) {
+            if (fullText.length - pos <= maxChars) { chunks.push(fullText.slice(pos)); break; }
+            let cut = fullText.lastIndexOf("\n", pos + maxChars);
+            if (cut <= pos + Math.floor(maxChars * 0.5)) cut = pos + maxChars;
+            chunks.push(fullText.slice(pos, cut));
+            pos = cut;
+          }
+          return chunks;
+        }
+        function renderPromptSplitAndChunkBar(actualDur, pTxt) {
+          const bar = $("promptChunkBar");
+          if (!bar) return;
+          bar.replaceChildren();
+          const maxPart = 295;
+          const needVidSplit = Number(actualDur) > maxPart;
+          const chunks = splitPromptIntoChunks(pTxt, 11500);
+          const needPromptSplit = chunks.length > 1;
+          if (!needVidSplit && !needPromptSplit) {
+            bar.style.display = "none";
+            return;
+          }
+          bar.style.display = "flex";
+          if (needVidSplit) {
+            const totalParts = Math.ceil(actualDur / maxPart);
+            const ranges = [];
+            for (let pi = 0; pi < totalParts; pi++) {
+              const s = pi * maxPart;
+              const e = Math.min(actualDur, (pi + 1) * maxPart);
+              ranges.push(`P${pi + 1}: ${fmt(s)}–${fmt(e)}`);
+            }
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;";
+            const lbl = document.createElement("span");
+            lbl.innerHTML = `🎬 Video <b>${fmt(actualDur)}</b> &gt; 4:55 · Timeline untouched · Upload parts: <span style="color:#5ef2ff;">${ranges.join(" · ")}</span>`;
+            const sBtn = document.createElement("button");
+            sBtn.type = "button";
+            sBtn.className = "btn btn-accent";
+            sBtn.style.cssText = "height:26px;font-size:10.5px;";
+            sBtn.textContent = "✂ Export Upload Parts";
+            sBtn.onclick = async () => {
+              const gpu = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
+              const srcUri = (state.nativeVideoUri || state.videoUrl || "").trim();
+              if (gpu && typeof gpu.splitVideoForUpload === "function" && srcUri && !srcUri.startsWith("blob:")) {
+                sBtn.disabled = true;
+                sBtn.textContent = "Splitting…";
+                try {
+                  const res = await gpu.splitVideoForUpload({ videoUri: srcUri, maxPartSec: maxPart });
+                  const pts = (res && Array.isArray(res.parts)) ? res.parts : [];
+                  sBtn.textContent = `Done (${pts.length} MP4s) ✓`;
+                  showToast(`${pts.length} upload parts ready in cache (no re-encode) ✓`);
+                  const info = document.createElement("div");
+                  info.style.cssText = "font-family:var(--mono);font-size:10px;color:#34d399;";
+                  info.textContent = pts.map((pt) => `Part ${pt.index}: ${fmt(pt.startSec)}–${fmt(pt.endSec)} (${(pt.sizeBytes / 1048576).toFixed(1)} MB) -> ${pt.path}`).join(" | ");
+                  bar.appendChild(info);
+                } catch (err) {
+                  sBtn.disabled = false;
+                  sBtn.textContent = "✂ Export Upload Parts";
+                  showToast("Split failed: " + (err && err.message ? err.message : err));
+                }
+              } else {
+                showToast("Fast stream-copy split Android APK par available hai — web par time markers follow karein: " + ranges.join(", "));
+              }
+            };
+            row.append(lbl, sBtn);
+            bar.appendChild(row);
+          }
+          if (needPromptSplit) {
+            const cRow = document.createElement("div");
+            cRow.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;gap:6px;";
+            const cLbl = document.createElement("span");
+            cLbl.textContent = `📋 Long prompt (${Math.round(pTxt.length / 1000)}k chars) split into ${chunks.length} parts:`;
+            cRow.appendChild(cLbl);
+            chunks.forEach((ck, ci) => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn";
+              btn.style.cssText = "height:24px;font-size:10.5px;border-color:rgba(0,229,255,.45);color:#5ef2ff;";
+              btn.textContent = `Copy ${ci + 1}/${chunks.length}`;
+              btn.onclick = async () => {
+                if ($("promptViewerText")) $("promptViewerText").value = ck;
+                const ok = await copyTextReliable(ck);
+                if (ok) {
+                  btn.textContent = `Copied ${ci + 1}/${chunks.length} ✓`;
+                  setTimeout(() => { btn.textContent = `Copy ${ci + 1}/${chunks.length}`; }, 1500);
+                  showToast(`Prompt chunk ${ci + 1}/${chunks.length} copied ✓`);
+                } else {
+                  showToast("Long-press karke Select All & Copy karein");
+                }
+              };
+              cRow.appendChild(btn);
+            });
+            bar.appendChild(cRow);
+          }
+        }
         copyPromptBtn.addEventListener("click", () => {
           const actualDur = getActualVideoDuration();
           if (!state.videoUrl && !actualDur) {
@@ -2480,6 +2579,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           }
           const pTxt = window.DynamicEngine ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt()) : getGeminiMasterPrompt();
           if ($("promptViewerText")) $("promptViewerText").value = pTxt;
+          renderPromptSplitAndChunkBar(actualDur, pTxt);
           closeAllStudioWindows();
           if ($("winPromptViewer")) $("winPromptViewer").classList.add("open");
         });
