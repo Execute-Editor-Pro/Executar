@@ -2450,4 +2450,155 @@ public class GpuExportPlugin extends Plugin {
         }
     }
 
+
+    /**
+     * Zero-reencode stream-copy splitter for Gemini Free Tier upload parts (default <= 295s / 4:55).
+     * Never modifies the original video; writes lightweight gemini_part_N.mp4 files to cache.
+     */
+    @PluginMethod
+    public void splitVideoForUpload(PluginCall call) {
+        final String videoUriStr = call.getString("videoUri", call.getString("inputPath", ""));
+        final double maxPartSec = Math.max(30.0, call.getDouble("maxPartSec", 295.0));
+        if (videoUriStr == null || videoUriStr.trim().isEmpty()) {
+            call.reject("Missing videoUri");
+            return;
+        }
+        new Thread(() -> {
+            MediaMetadataRetriever mmr = null;
+            try {
+                Context ctx = getContext();
+                Uri srcUri = Uri.parse(videoUriStr);
+                boolean isContent = "content".equalsIgnoreCase(srcUri.getScheme());
+                String cleanPath = videoUriStr.startsWith("file://") ? srcUri.getPath() : videoUriStr;
+
+                mmr = new MediaMetadataRetriever();
+                if (isContent) mmr.setDataSource(ctx, srcUri);
+                else mmr.setDataSource(cleanPath);
+                String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                String rotStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                long totalUs = (durStr != null ? Long.parseLong(durStr) : 0L) * 1000L;
+                int rotDeg = rotStr != null ? Integer.parseInt(rotStr) : 0;
+                if (totalUs <= 0L) {
+                    call.reject("Unable to read video duration");
+                    return;
+                }
+
+                long maxPartUs = (long) (maxPartSec * 1_000_000.0);
+                JSArray partsArr = new JSArray();
+                java.nio.ByteBuffer buf = java.nio.ByteBuffer.allocate(1024 * 1024);
+                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+
+                int partIdx = 0;
+                long cursorUs = 0L;
+                while (cursorUs < totalUs - 100_000L) {
+                    long partEndUs = Math.min(totalUs, cursorUs + maxPartUs);
+                    java.io.File outFile = new java.io.File(ctx.getCacheDir(), "gemini_part_" + (partIdx + 1) + ".mp4");
+                    if (outFile.exists()) { try { outFile.delete(); } catch (Exception ignored) {} }
+
+                    MediaExtractor vEx = new MediaExtractor();
+                    MediaExtractor aEx = new MediaExtractor();
+                    MediaMuxer muxer = null;
+                    try {
+                        if (isContent) {
+                            vEx.setDataSource(ctx, srcUri, null);
+                            aEx.setDataSource(ctx, srcUri, null);
+                        } else {
+                            vEx.setDataSource(cleanPath);
+                            aEx.setDataSource(cleanPath);
+                        }
+                        int vSrcTrack = -1, aSrcTrack = -1;
+                        for (int ti = 0; ti < vEx.getTrackCount(); ti++) {
+                            MediaFormat fmt = vEx.getTrackFormat(ti);
+                            String mime = fmt.getString(MediaFormat.KEY_MIME);
+                            if (mime != null && mime.startsWith("video/") && vSrcTrack < 0) vSrcTrack = ti;
+                            else if (mime != null && mime.startsWith("audio/") && aSrcTrack < 0) aSrcTrack = ti;
+                        }
+                        if (vSrcTrack < 0) {
+                            call.reject("No video track found");
+                            return;
+                        }
+
+                        muxer = new MediaMuxer(outFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                        if (rotDeg != 0) muxer.setOrientationHint(rotDeg);
+                        int vMuxTrack = muxer.addTrack(vEx.getTrackFormat(vSrcTrack));
+                        int aMuxTrack = aSrcTrack >= 0 ? muxer.addTrack(aEx.getTrackFormat(aSrcTrack)) : -1;
+                        muxer.start();
+
+                        vEx.selectTrack(vSrcTrack);
+                        vEx.seekTo(cursorUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+                        long actualStartUs = vEx.getSampleTime();
+                        if (actualStartUs < 0) actualStartUs = cursorUs;
+                        long actualEndUs = actualStartUs;
+
+                        while (true) {
+                            buf.clear();
+                            int sz = vEx.readSampleData(buf, 0);
+                            if (sz < 0) break;
+                            long sampleTime = vEx.getSampleTime();
+                            if (sampleTime > partEndUs && (vEx.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0) break;
+                            if (sampleTime > partEndUs + 2_000_000L) break;
+                            info.offset = 0;
+                            info.size = sz;
+                            info.presentationTimeUs = Math.max(0L, sampleTime - actualStartUs);
+                            int sFlags = vEx.getSampleFlags();
+                            info.flags = ((sFlags & MediaExtractor.SAMPLE_FLAG_SYNC) != 0) ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                            muxer.writeSampleData(vMuxTrack, buf, info);
+                            if (sampleTime > actualEndUs) actualEndUs = sampleTime;
+                            vEx.advance();
+                        }
+
+                        if (aMuxTrack >= 0 && aSrcTrack >= 0) {
+                            aEx.selectTrack(aSrcTrack);
+                            aEx.seekTo(actualStartUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
+                            while (true) {
+                                buf.clear();
+                                int sz = aEx.readSampleData(buf, 0);
+                                if (sz < 0) break;
+                                long sampleTime = aEx.getSampleTime();
+                                if (sampleTime < actualStartUs - 20_000L) { aEx.advance(); continue; }
+                                if (sampleTime > actualEndUs + 50_000L) break;
+                                info.offset = 0;
+                                info.size = sz;
+                                info.presentationTimeUs = Math.max(0L, sampleTime - actualStartUs);
+                                info.flags = 0;
+                                muxer.writeSampleData(aMuxTrack, buf, info);
+                                aEx.advance();
+                            }
+                        }
+
+                        muxer.stop();
+                        muxer.release();
+                        muxer = null;
+
+                        JSObject pObj = new JSObject();
+                        pObj.put("index", partIdx + 1);
+                        pObj.put("startSec", Math.round((actualStartUs / 1000.0)) / 1000.0);
+                        pObj.put("endSec", Math.round((Math.min(totalUs, actualEndUs) / 1000.0)) / 1000.0);
+                        pObj.put("path", outFile.getAbsolutePath());
+                        pObj.put("uri", Uri.fromFile(outFile).toString());
+                        pObj.put("sizeBytes", outFile.length());
+                        partsArr.put(pObj);
+
+                        if (actualEndUs <= cursorUs + 100_000L) break;
+                        cursorUs = actualEndUs;
+                        partIdx++;
+                    } finally {
+                        if (muxer != null) { try { muxer.stop(); } catch (Exception ignored) {} try { muxer.release(); } catch (Exception ignored) {} }
+                        try { vEx.release(); } catch (Exception ignored) {}
+                        try { aEx.release(); } catch (Exception ignored) {}
+                    }
+                }
+
+                JSObject res = new JSObject();
+                res.put("parts", partsArr);
+                res.put("totalDurationSec", totalUs / 1_000_000.0);
+                call.resolve(res);
+            } catch (Exception e) {
+                call.reject("Split failed: " + e.getMessage());
+            } finally {
+                if (mmr != null) { try { mmr.release(); } catch (Exception ignored) {} }
+            }
+        }).start();
+    }
+
 }
