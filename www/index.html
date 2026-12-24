@@ -2278,7 +2278,7 @@
             ? `MULTI-PART MODE: Full video ${totalDur.toFixed(1)}s. Editing **Part ${pt.idx + 1}/${pt.totalParts}** (${pStart}s → ${pEnd}s, output absolute timestamps).`
             : `Full duration: **0.0s → ${totalDur.toFixed(1)}s**.`;
           const consistencyLock = (isMultiPart && pt.idx > 0 && state.partStyleLock)
-            ? `\nCONSISTENCY LOCK FROM PART 1:\n${JSON.stringify(state.partStyleLock)}\n`
+            ? `\nFULL EDITING, BGM & SUSPENSE CONTINUITY LOCK FROM PREVIOUS PART (MANDATORY):\n${JSON.stringify(state.partStyleLock)}\nCONTINUE seamlessly from the previous part — keep the SAME color palette, typography, editing vibe, pacing, and **SAME active background music track** (do NOT reset BGM or create a fresh intro!). Carry forward any active suspense/tension/lowpass mood into this part's opening beat, and avoid repeating the exact \`lastTransitions\`, \`lastPopupStyles\`, \`lastTechniques\`, or \`lastSfxTypes\` back-to-back.\n`
             : "";
           const dnaNote = consistencyLock + (state.activeStyleDna
             ? `\nACTIVE STYLE DNA ("${state.activeStyleDna.name || "Saved Style"}") — VISUAL & MOTION ONLY:\n${JSON.stringify(state.activeStyleDna)}\nFollow this Style DNA palette, typography, backgrounds, motionLanguage, and presentationStyle. Build any unsupported presentation/animation technique via Canvas 2D \`customCanvasJs\`, and emit any needed \`externalAssetTemplates\` as **image-only Step 3 B-Roll prompts** so the app animates them after upload. Decide **BGM, SFX timing, and camera colorGrade freshly** from this video's actual visuals & speaker voice!\n`
@@ -2514,12 +2514,36 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             sBtn.textContent = "✂ Export Upload Parts";
             sBtn.onclick = async () => {
               const gpu = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.GpuExport;
-              const srcUri = (state.nativeVideoUri || state.videoUrl || "").trim();
-              if (gpu && typeof gpu.splitVideoForUpload === "function" && srcUri && !srcUri.startsWith("blob:")) {
+              const gpuFs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+              if (gpu && typeof gpu.splitVideoForUpload === "function") {
                 sBtn.disabled = true;
-                sBtn.textContent = "Splitting…";
+                sBtn.textContent = "Preparing video…";
                 try {
-                  const res = await gpu.splitVideoForUpload({ videoUri: srcUri, maxPartSec: maxPart });
+                  const toFsPath = (u) => String(u || "").replace(/^file:\/\//, "");
+                  if (state._arollSavingPromise) {
+                    try { await state._arollSavingPromise; } catch {}
+                  }
+                  let arPath = state.arollNativeUri ? toFsPath(state.arollNativeUri) : "";
+                  if (!arPath && gpuFs) {
+                    const srcBlob = state.arollFile || (state.videoUrl ? await (await fetch(state.videoUrl)).blob() : null);
+                    if (!srcBlob) throw new Error("A-Roll video file not found");
+                    const CH = 8 * 1024 * 1024;
+                    if (srcBlob.size > 3 * 1024 * 1024 && typeof gpuFs.appendFile === "function") {
+                      for (let off = 0; off < srcBlob.size; off += CH) {
+                        const b64 = await blobToBase64(srcBlob.slice(off, Math.min(srcBlob.size, off + CH)));
+                        if (off === 0) await gpuFs.writeFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                        else await gpuFs.appendFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                      }
+                    } else {
+                      const b64 = await blobToBase64(srcBlob);
+                      await gpuFs.writeFile({ path: "gpu_aroll_tmp.mp4", data: b64, directory: "CACHE" });
+                    }
+                    const u = await gpuFs.getUri({ path: "gpu_aroll_tmp.mp4", directory: "CACHE" });
+                    arPath = toFsPath(u.uri);
+                  }
+                  if (!arPath) throw new Error("Native video path unavailable (APK plugin required)");
+                  sBtn.textContent = "Splitting…";
+                  const res = await gpu.splitVideoForUpload({ videoUri: arPath, maxPartSec: maxPart });
                   const pts = (res && Array.isArray(res.parts)) ? res.parts : [];
                   sBtn.textContent = `Done (${pts.length} MP4s) ✓`;
                   showToast(`${pts.length} upload parts ready in cache (no re-encode) ✓`);
@@ -2533,7 +2557,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                   showToast("Split failed: " + (err && err.message ? err.message : err));
                 }
               } else {
-                showToast("Fast stream-copy split Android APK par available hai — web par time markers follow karein: " + ranges.join(", "));
+                showToast("Fast stream-copy split Android APK par available hai (rebuild required if plugin missing) — ranges: " + ranges.join(", "));
               }
             };
             row.append(lbl, sBtn);
@@ -2567,6 +2591,52 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             bar.appendChild(cRow);
           }
         }
+
+        // Persistent UI Default Preferences (survives app reload/reopen until workspace reset)
+        const UI_PREFS_KEY = "executor_ui_prefs_v1";
+        function saveUiPrefs() {
+          try {
+            const prefs = {
+              editMode: editModeSel ? editModeSel.value : undefined,
+              aspect: (typeof aspectSel !== "undefined" && aspectSel) ? aspectSel.value : undefined,
+              aiColorGradeEnabled: Boolean(state.aiColorGradeEnabled),
+              mvType: mvTypeSel ? mvTypeSel.value : undefined,
+              mvDesc: mvDescInp ? mvDescInp.value : undefined,
+              topProgBar: Boolean(state.topProgBar),
+              voiceVol: (typeof voiceVolSlider !== "undefined" && voiceVolSlider) ? voiceVolSlider.value : undefined,
+              musicVol: (typeof musicVolSlider !== "undefined" && musicVolSlider) ? musicVolSlider.value : undefined,
+              sfxVol: (typeof sfxVolSlider !== "undefined" && sfxVolSlider) ? sfxVolSlider.value : undefined,
+              userScript: document.getElementById("userScriptInp") ? document.getElementById("userScriptInp").value : undefined,
+              activePartIdx: Number(state.activePartIdx || 0),
+            };
+            localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs));
+          } catch {}
+        }
+        function restoreUiPrefs() {
+          try {
+            const raw = localStorage.getItem(UI_PREFS_KEY);
+            if (raw) {
+              const p = JSON.parse(raw);
+              if (p.editMode && editModeSel) editModeSel.value = p.editMode;
+              if (p.aspect && typeof aspectSel !== "undefined" && aspectSel) aspectSel.value = p.aspect;
+              if (p.aiColorGradeEnabled != null) state.aiColorGradeEnabled = Boolean(p.aiColorGradeEnabled);
+              if (p.mvType && mvTypeSel) mvTypeSel.value = p.mvType;
+              if (p.mvDesc != null && mvDescInp) mvDescInp.value = String(p.mvDesc);
+              if (p.topProgBar != null) state.topProgBar = Boolean(p.topProgBar);
+              if (p.voiceVol != null && typeof voiceVolSlider !== "undefined" && voiceVolSlider) voiceVolSlider.value = String(p.voiceVol);
+              if (p.musicVol != null && typeof musicVolSlider !== "undefined" && musicVolSlider) musicVolSlider.value = String(p.musicVol);
+              if (p.sfxVol != null && typeof sfxVolSlider !== "undefined" && sfxVolSlider) sfxVolSlider.value = String(p.sfxVol);
+              if (p.userScript != null && document.getElementById("userScriptInp")) document.getElementById("userScriptInp").value = String(p.userScript);
+              if (Number.isFinite(Number(p.activePartIdx))) state.activePartIdx = Math.max(0, Number(p.activePartIdx));
+            }
+            const lockRaw = localStorage.getItem("executor_part_style_lock_v1");
+            if (lockRaw && !state.partStyleLock) state.partStyleLock = JSON.parse(lockRaw);
+          } catch {}
+        }
+        restoreUiPrefs();
+        [editModeSel, (typeof aspectSel !== "undefined" ? aspectSel : null), mvTypeSel, mvDescInp, (typeof voiceVolSlider !== "undefined" ? voiceVolSlider : null), (typeof musicVolSlider !== "undefined" ? musicVolSlider : null), (typeof sfxVolSlider !== "undefined" ? sfxVolSlider : null), document.getElementById("userScriptInp")].forEach((el) => {
+          if (el) { el.addEventListener("change", saveUiPrefs); el.addEventListener("input", saveUiPrefs); }
+        });
         copyPromptBtn.addEventListener("click", () => {
           const actualDur = getActualVideoDuration();
           if (!state.videoUrl && !actualDur) {
@@ -3786,6 +3856,8 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             if (window.DynamicEngine && typeof window.DynamicEngine.clearDynState === "function") window.DynamicEngine.clearDynState();
             localStorage.removeItem("executor_dynamic_state_v1");
             localStorage.removeItem("executor_parts_queue_v1");
+            localStorage.removeItem("executor_ui_prefs_v1");
+            localStorage.removeItem("executor_part_style_lock_v1");
             localStorage.removeItem("executorActiveProjectId");
             localStorage.setItem("executor_workspace_reset_v1", "1");
           } catch {}
@@ -17174,11 +17246,76 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             chip.textContent = `Part ${i + 1} ✓`;
             bar.appendChild(chip);
           });
-          const nextHint = document.createElement("span");
-          nextHint.style.cssText = "opacity:.85;margin-left:auto;";
-          nextHint.textContent = `Ab Part ${dyn.partsQueue.length + 1} paste karke Apply dabayein`;
-          bar.appendChild(nextHint);
+          const _parts = (typeof getPromptParts === "function") ? getPromptParts() : [];
+          const _nextIdx = dyn.partsQueue.length;
+          if (_parts.length > 1 && _nextIdx < _parts.length) {
+            const _np = _parts[_nextIdx];
+            const nextBtn = document.createElement("button");
+            nextBtn.type = "button";
+            nextBtn.className = "btn btn-accent";
+            nextBtn.style.cssText = "height:26px;font-size:10.5px;margin-left:auto;";
+            nextBtn.textContent = `✨ Part ${_nextIdx + 1} Prompt (${typeof fmt === "function" ? `${fmt(_np.start)}–${fmt(_np.end)}` : `${Math.round(_np.start)}s`}) →`;
+            nextBtn.onclick = () => {
+              if (typeof state !== "undefined") state.activePartIdx = _nextIdx;
+              if (typeof saveUiPrefs === "function") saveUiPrefs();
+              if (typeof closeAllStudioWindows === "function") closeAllStudioWindows();
+              const pTxt = window.DynamicEngine ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt()) : getGeminiMasterPrompt();
+              const pvt = document.getElementById("promptViewerText");
+              if (pvt) pvt.value = pTxt;
+              if (typeof renderPromptSplitAndChunkBar === "function") renderPromptSplitAndChunkBar(typeof getActualVideoDuration === "function" ? getActualVideoDuration() : 0, pTxt);
+              const wpv = document.getElementById("winPromptViewer");
+              if (wpv) wpv.classList.add("open");
+            };
+            bar.appendChild(nextBtn);
+          } else {
+            const nextHint = document.createElement("span");
+            nextHint.style.cssText = "opacity:.85;margin-left:auto;";
+            nextHint.textContent = _parts.length > 1 ? `All ${_parts.length} parts ready — Apply dabao!` : `Ab Part ${dyn.partsQueue.length + 1} paste karke Apply dabayein`;
+            bar.appendChild(nextHint);
+          }
         }
+        window.extractFullContinuationLock = function (rawJson) {
+          try {
+            const cleaned = sanitizeJsonString(String(rawJson || ""));
+            const obj = JSON.parse(cleaned);
+            if (!obj || typeof obj !== "object") return null;
+            const tail3 = (arr, fn) => Array.isArray(arr) ? arr.slice(-3).map(fn).filter(Boolean) : [];
+            const arList = Array.isArray(obj.arollClips) ? obj.arollClips : [];
+            const lastAr = arList.length ? arList[arList.length - 1] : null;
+            const mTracks = Array.isArray(obj.musicTracks) ? obj.musicTracks : [];
+            const mEffects = Array.isArray(obj.musicEffects) ? obj.musicEffects : [];
+            const endT = lastAr ? Number(lastAr.end || lastAr.start || 0) : 0;
+            const activeBgm = mTracks.filter((m) => m && (m.end == null || Number(m.end) >= endT - 2)).slice(-2).map((m) => ({
+              trackName: m.trackName || m.name || m.mood || "",
+              mood: m.mood || obj.musicMood || "",
+              volume: m.volume != null ? Number(m.volume) : (obj.musicVolume != null ? Number(obj.musicVolume) : null),
+              sourceUrl: m.sourceUrl || ""
+            }));
+            const activeFx = mEffects.filter((fx) => fx && (fx.end == null || Number(fx.end) >= endT - 3)).slice(-3).map((fx) => ({
+              type: fx.type || "drop", freq: fx.freq, gain: fx.gain
+            }));
+            return {
+              styleName: obj.styleName || "",
+              vibe: obj.vibe || "",
+              pacing: obj.pacing || "",
+              colorGrade: lastAr && lastAr.colorGrade ? lastAr.colorGrade : "none",
+              styleLock: obj.styleLock || null,
+              lastTransitions: tail3(obj.broll, (b) => b && b.transition),
+              lastPopupStyles: tail3(obj.popups, (p) => p && p.style),
+              lastTechniques: tail3(obj.dynamicGfx, (g) => g && g.technique),
+              lastSfxTypes: tail3(obj.sfx, (s) => s && s.type),
+              activeMusicTracks: activeBgm.length ? activeBgm : (obj.musicMood ? [{ mood: obj.musicMood, volume: obj.musicVolume ?? null }] : []),
+              activeMusicEffects: activeFx,
+              endingState: {
+                endSec: endT,
+                hasOpenGap: Boolean(lastAr && lastAr.isGap),
+                openGapHold: Boolean(lastAr && lastAr.isGap && lastAr.holdFrame)
+              }
+            };
+          } catch (e) {
+            return null;
+          }
+        };
 
         function sanitizeJsonString(raw) {
           let s = stripPartWrappers(raw);
@@ -17414,6 +17551,13 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               if (!raw) { alert("Pehle current part ka JSON paste karein."); return; }
               dyn.partsQueue.push(raw);
               try { localStorage.setItem("executor_parts_queue_v1", JSON.stringify(dyn.partsQueue)); } catch (e) {}
+              if (typeof window.extractFullContinuationLock === "function") {
+                const _lock = window.extractFullContinuationLock(raw);
+                if (_lock && typeof state !== "undefined") {
+                  state.partStyleLock = _lock;
+                  try { localStorage.setItem("executor_part_style_lock_v1", JSON.stringify(_lock)); } catch (e) {}
+                }
+              }
               recipeTa.value = "";
               updatePartsQueueUI();
               recipeTa.focus();
