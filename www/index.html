@@ -2040,6 +2040,7 @@
           decodedMusic: null,
           decodedCustomSfx: null,
           sfxAssetMap: {},
+          sfxMetaMap: {},
           brollFiles: [],
           brollCues: [],
           popupCues: [],
@@ -2324,11 +2325,16 @@
    - **Exact Built-In \`sfx[].type\` Names:** \`"pop"\`, \`"whoosh"\`, \`"whoosh-fast"\`, \`"swoosh-up"\`, \`"cinematic-whoosh"\`, \`"ding-bright"\`, \`"sparkle"\`, \`"subdrop"\`, \`"bass-drop"\`, \`"riser-short"\`, \`"shutter"\`, \`"click"\`, \`"tick"\`, \`"boom-deep"\` (or provide \`customSfxJs\`).
    - **Dynamic Multi-BGM Mood Mix:** Assign distinct \`musicTracks[]\` mood segments (with per-track \`fadeIn\`, \`fadeOut\`, \`crossfadeSec\`, \`volume\`) matching video energy shifts (Hook / Tips / Caution / Outro).
 9. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` — for **short cues/TIP pills (\`dur <= 1.8s\`) use instant \`0.00s\` on/off (NO fade delay!)**; for longer beats (\`dur > 1.8s\`) use staggered In (0–0.32s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.18s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
-9. **NO Double Text + Graphic Overlap:** Never emit a \`popups[]\` entry during an active \`dynamicGfx[]\` window! Match every B-Roll strictly to what is being spoken at that exact second.
+9. **HYBRID BUILT-IN TEXT STYLES + CUSTOM GRAPHICS (USE BOTH!):** Do NOT code every headline, badge, quote, hook, stat, checklist, or CTA from scratch in \`customCanvasJs\`! **Actively mix BOTH** the app's **26 built-in \`popups[]\` styles** (faster, sharper, 100% manually editable) AND bespoke \`dynamicGfx[]\` (for complex multi-layer diagrams, 3D scenes, or custom animations). **Recolor built-in styles freely** using \`textColor\`, \`bgColor\`, \`highlightColor\`, \`strokeColor\`, \`shadowColor\`, \`bgOpacity\`, and \`font\` to match the video's exact topic & \`styleLock\` palette (NEVER repeat the same style back-to-back!). Avoid accidental double-text overlap with \`dynamicGfx[]\` (unless intentionally adding a stylized echo/watermark/stamp layer with \`"allowDuplicate": true\`). Match every B-Roll strictly to what is being spoken at that exact second.
 10. **Color Grade:** ${gradeRule}
 11. **Safe Area:** ${safeBands}
 12. **Editable Text & Colors (ZERO Hardcoding):** Inside \`customCanvasJs\`, NEVER hardcode visible strings or hex colors! ALWAYS read text from \`params.label\` / \`params.title\` / \`params.subtitle\` and colors from \`params.accent\` / \`params.textColor\` / \`params.bgColor\` so manual edits in the inspector work live!
-13. **Word-Level Timestamp & Precise Cut Lock (MANDATORY):** FIRST extract word-by-word timestamps (\`[start] word\`) from the spoken audio in Step 1. Then lock EVERY \`arollClips\`, \`broll\`, \`cameraZoom\`, \`dynamicGfx\`, and \`sfx\` timestamp **word-to-word** to the exact spoken trigger word (\`0.05s\` precision, NO rough rounding or guessing!). Every transition \`sfx[].time\` MUST equal the **exact \`start\` timestamp** of its matching cut/B-Roll/graphic (\`0.00s\` drift).\n14. **Cinematic Sound Design & Music Mixing (Story Feel!):** Visuals explain the story, **sound makes viewers FEEL it**. Follow the emotional arc **Hook → Context → Tension → Reveal → CTA**:\n   - **Riser Anticipation (\`endAt\`):** For \`riser\`/\`swell\`/\`reverse-whoosh\`, set \`endAt\` equal to the EXACT trigger word/cut timestamp so the riser **PEAKS** right at the reveal!\n   - **SFX Role Hierarchy (NO Spam!):** Set \`layer\`: \`"micro"\` (subtle ticks/pills), \`"transition"\` (whoosh/paper/card slides), or \`"impact"\` (boom/subdrop on key emotional beats). Use \`pan\` (\`-1.0\` left → \`+1.0\` right) on directional slides/whip-pans!\n   - **Dramatic BGM Drops & Filter Sweeps (\`musicEffects[]\`):** Use \`"drop"\` or \`"mute"\` (0.4s–1.8s) right before shocking stats/punchlines, \`"lowpass"\` (\`freq: 380–520\`) during suspense/story tension, and \`"swell"\` on emotional peaks/outro. (The app auto-applies vocal-pocket EQ ducking & a master limiter.)`;
+13. **Word-Level Timestamp & Precise Cut Lock (MANDATORY):** FIRST extract word-by-word timestamps (\`[start] word\`) from the spoken audio in Step 1. Then lock EVERY \`arollClips\`, \`broll\`, \`cameraZoom\`, \`dynamicGfx\`, and \`sfx\` timestamp **word-to-word** to the exact spoken trigger word (\`0.05s\` precision, NO rough rounding or guessing!). Every transition \`sfx[].time\` MUST equal the **exact \`start\` timestamp** of its matching cut/B-Roll/graphic (\`0.00s\` drift).\n14. **2.5D KEYFRAME PARALLAX & LAYERED WIPE PRESENTATIONS (Preview + Export Native!):** Use \`keyframes[]\` (supported natively in BOTH Preview AND Android GPU Export!) to turn key explanations, comparisons, timelines, anatomy, or multi-part concepts into **3D-like layered animated presentations** instead of flat static images:
+   - **How to Compose:** Place a clean **base plate** (\`track: 0\`, slow drift \`scale: 1.0 → 1.08\`), then stack **1–3 staggered transparent PNG cutouts / vectors / badges** (\`track: 1, 2, 3\`, \`mediaType: "png"\`, \`layout: "overlay"\`) that **wipe/draw in 1-by-1** using \`wipe: 0 → 1\` + \`wipeDir\` (\`"left"\` | \`"right"\` | \`"up"\` | \`"down"\`) and faster parallax \`xPct\`/\`yPct\`/\`scale\`/\`rotate\`!
+   - **Keyframe Format (on \`broll[]\` & \`popups[]\`):** \`keyframes: [{ time, scale, xPct, yPct, opacity, rotate, ease: "ease-out"|"ease-in-out"|"spring", wipe: 0..1, wipeDir: "right"|"left"|"up"|"down" }]\`.
+   - **Asset Request Rule (Material Box):** ALWAYS declare EVERY required base-plate image AND every transparent PNG cutout/vector/3D icon inside \`broll[]\` (with clear \`imagePrompt\` describing isolated transparent background for PNG cutouts!) or \`dynamicGfx[].assets[]\` so the user gets exact generation/upload slots in the Material Box!
+   - **ZERO FIXED PATTERN:** Vary camera moves every time (zoom-in reveal, zoom-out pull-back, left→right pan tour, top→bottom stack, diagonal drift — NEVER repeat the same choreography!).
+15. **Cinematic Sound Design & Music Mixing (Story Feel!):** Visuals explain the story, **sound makes viewers FEEL it**. Follow the emotional arc **Hook → Context → Tension → Reveal → CTA**:\n   - **Riser Anticipation (\`endAt\`):** For \`riser\`/\`swell\`/\`reverse-whoosh\`, set \`endAt\` equal to the EXACT trigger word/cut timestamp so the riser **PEAKS** right at the reveal!\n   - **SFX Role Hierarchy (NO Spam!):** Set \`layer\`: \`"micro"\` (subtle ticks/pills), \`"transition"\` (whoosh/paper/card slides), or \`"impact"\` (boom/subdrop on key emotional beats). Use \`pan\` (\`-1.0\` left → \`+1.0\` right) on directional slides/whip-pans!\n   - **Dramatic BGM Drops & Filter Sweeps (\`musicEffects[]\`):** Use \`"drop"\` or \`"mute"\` (0.4s–1.8s) right before shocking stats/punchlines, \`"lowpass"\` (\`freq: 380–520\`) during suspense/story tension, and \`"swell"\` on emotional peaks/outro. (The app auto-applies vocal-pocket EQ ducking & a master limiter.)`;
 
           const isDocGapMode = editModeSel && editModeSel.value === "documentary_gap";
           const builtInSkillsCatalog = `\n### APP BUILT-IN TECHNIQUES CATALOG (Prefer These — Faster, Cleaner & 100% Manually Editable!)
@@ -2338,8 +2344,12 @@ Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` neede
 - **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\`
 ${isDocGapMode ? `- **DOCUMENTARY BREATHER GAP MODE ACTIVE (Nitish Rajput Trailer Style!):** Between punchy A-Roll dialogue beats, INSERT \`{ "isGap": true, "gapDur": 1.8, "holdFrame": false, "start": <prevEnd>, "end": <prevEnd>, "label": "Hook Beat" }\` inside \`arollClips[]\`!
   - **FREEZED IMAGE RULE (\`holdFrame: true\`):** Use \`holdFrame: true\` **ONLY for shocking reveals, big stats, warnings, twists, or myth-busts** (NEVER on routine lines!).
+  - **SELECTIVE DRAMATIC REVEAL TRANSITIONS (NOT ON EVERY GAP!):** Keep routine breather gaps clean (\`fade\`, \`zoom\`, \`dissolve\`, \`slide\`, \`paper-roll\`, \`cut\`). Use dramatic reveal transitions **ONLY on genuine high-impact moments** (shocking reveal, grave warning, major twist, hard proof, myth-bust) — NEVER on every gap and NEVER repeat the same transition back-to-back: \`crimson-bleed\` (B&W + red ink bleed — danger/medical/urgent twist), \`ink-bleed\` (B&W + custom \`accentColor\` ink spread), \`noir-slam\` (instant B&W punch + heavy vignette slam), \`red-flash\` (brief crimson strobe burn), \`film-burn\` (warm amber light-leak sweep — emotional/history twist), \`shutter-snap\` (camera shutter open + B&W proof lock), \`split-tear\` (jagged vertical rip open — secret/myth-bust), \`glitch-reveal\` (RGB slice jitter — scam/error/digital twist).
+  - **SHOCKING REVEAL B-ROLL QUALITY:** For every shocking reveal / \`holdFrame: true\` gap beat, write a dramatic, high-contrast, moody, unforgettable focal visual prompt (strong silhouette, stark lighting, emotional tension, macro/close-up drama — NEVER a flat/generic stock photo!).
   - **MANDATORY 3-STAGE TENSION + DOUBLE-PRESSURE BEAT MONTAGE:** Before every shocking reveal, build pressure with **ONE distinct SFX recipe** from \`shock_reveal\`, \`heartbeat_tension\`, \`vacuum_silence\`, \`clock_tick_buildup\`, \`myth_bust_stop\`, \`evidence_zoom_hit\`, \`emotional_swell\`, or \`escalate_montage\` (DO NOT repeat the same boom on back-to-back beats!). Available dedicated synths: \`reverse-riser\` (with \`endAt\` = reveal frame), \`cinematic-riser\`, \`tape-stop\`, \`heartbeat\`, \`clock-tick\`, \`warm-swell\`, \`trailer-boom\`, \`subdrop\`, \`shutter\`, plus paired \`musicEffects[]\` (\`lowpass\` \`freq: 380–480\` during build, \`mute\`/\`drop\` \`0.2–0.6s\` before impact!).
-  - **DOUBLE-PRESSURE BEAT-SYNCED MULTI-IMAGE MONTAGE (for climax / big reveals):** Build Stage 1 pressure (\`reverse-riser\`), then **DOUBLE the pressure** in Stage 2 with \`cinematic-riser\` + accelerating \`clock-tick\`/\`heartbeat\` + **3–4 rapid-fire fullscreen/split B-Roll image animations synced to the beat** with accelerating durations (e.g. \`0.55s → 0.40s → 0.28s → 0.20s\`, using \`zoom\`/\`flash\`/\`whip-pan\` transitions), then \`0.2s\` vacuum silence, then land the **massive reveal hit** (\`trailer-boom\` + \`subdrop\` + \`shutter\`) on the final hero/freezed image!
+  - **DOUBLE-PRESSURE BEAT-SYNCED MULTI-IMAGE MONTAGE (for climax / big reveals):** Build tension in layers and accelerate multiple B-Roll image cuts to match the script's natural beat (vary count, durations, transitions, and silence pause every time — NO fixed cadence or formula!).
+  - **INTENTIONAL TEXT REPEATS:** Avoid accidental double titles, but if a design intentionally repeats text as a stylistic echo, watermark, stamp, outline, or background kinetic layer, set \`"allowDuplicate": true\` on that item so the app keeps both layers.
+  - **ZERO FIXED PATTERN / ANTI-TEMPLATE RULE (CRITICAL):** NEVER repeat the same layout, visual motif, transition, card style, montage rhythm, SFX recipe, color accent, or Outro design across consecutive beats or different videos! Every scene must be freshly invented from that exact video's topic, emotion, and spoken phrasing (treat all listed recipes/examples purely as creative options, NEVER a rigid template!).
   - **TIMESTAMP LOCK:** ALL \`broll[]\`, \`dynamicGfx[]\`, \`sfx[]\`, \`musicTracks[]\`, and \`musicEffects[]\` timestamps MUST be on the post-gap master output timeline \`outT\`, NOT raw A-Roll \`srcT\`!` : `- **CONTINUOUS MODE:** Do NOT emit \`isGap: true\` clips; keep A-Roll continuous.`}\n`;
           const isMusicVideoMode = editModeSel && editModeSel.value === "music_video";
           if (isMusicVideoMode) {
@@ -2360,9 +2370,9 @@ ${sharedDesignRules}${builtInSkillsCatalog}
 ### COMPACT EXACT JSON SCHEMA
 Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`musicVolume\`, \`arollClips\`, \`broll\` ([]), \`cameraZoom\`, \`musicTracks\`, \`musicEffects\`, \`popups\`, \`sfx\`, \`dynamicGfx\`.
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
-- \`musicTracks[]\`: \`{ name, source, downloadUrl, sourceUrl, start, end, clipStart, clipEnd, volume }\` (CRITICAL: put a REAL verified **direct audio download URL** ending in \`.mp3\`/\`.wav\`/\`.m4a\`/\`.ogg\` in \`downloadUrl\` — click karte hi music seedha download ho! **DO NOT** put search-result pages like \`/music/search/...\` in \`downloadUrl\`! Only if no verified direct file URL exists, leave \`downloadUrl: ""\` and put the exact track page in \`sourceUrl\` — NEVER invent fake URLs!)
+- \`musicTracks[]\`: \`{ name, source, downloadUrl, sourceUrl, start, end, clipStart, clipEnd, volume }\` (CRITICAL: put a REAL verified **direct audio download URL** ending in \`.mp3\`/\`.wav\`/\`.m4a\`/\`.ogg\` in \`downloadUrl\` — click karte hi music seedha download ho! **DO NOT** put search-result pages like \`/music/search/...\` in \`downloadUrl\`! Only if no verified direct file URL exists, leave \`downloadUrl: ""\` and put the exact track page in \`sourceUrl\` — NEVER invent fake URLs! **MAX LENGTH:** Pick ONLY short tracks (**<= 4 min, < 8 MB**) — NEVER 20–30 min ambient/compilation videos!)
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
-- \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ONLY where no \`dynamicGfx\` is active)
+- \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, bgOpacity, highlight, highlightColor, letterSpacing, strokeWidth, strokeColor, shadowBlur, shadowColor, allowDuplicate, track }\` — **USE & RECOLOR these 26 built-in styles** for headlines/hooks/stats/quotes/CTAs instead of coding them from scratch: \`kinetic\`, \`editorial\`, \`editorial-stack\`, \`minimal\`, \`badge\`, \`hook\`, \`callout\`, \`cta\`, \`social\`, \`stat\`, \`quote\`, \`checklist\`, \`hero\`, \`script-mix\`, \`serif-mix\`, \`contrast\`, \`glow\`, \`marker\`, \`gradient\`, \`outline-mix\`, \`shadow-3d\`, \`glass\`, \`underline-fx\`, \`bracket\`, \`mint-hero\`, \`donut-stat\` (vary styles; customize colors to fit the video!)
 - \`musicEffects[]\`: \`{ start, end, type: "drop"|"mute"|"lowpass"|"swell", freq, gain, fade }\` (dramatic silence drops, muffled tension sweeps & emotional swells)
 - \`sfx[]\`: \`{ time, endAt, type, volume, pan, layer: "micro"|"transition"|"impact", downloadUrl, sourceUrl, customSfxJs }\` (use \`endAt\` for risers so they PEAK on the exact word/cut! Put a REAL verified direct \`.mp3\`/\`.wav\` URL in \`downloadUrl\` if available, else \`""\` — NEVER fake URLs! Reference **Nitish Rajput / Johnny Harris / Ali Abdaal** documentary sound design: clean voice first, restrained micro-SFX, atmospheric tension beds, vacuum silence before punchlines, and layered riser→impact ONLY on major reveals!)
 - \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, assets, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
@@ -2406,8 +2416,8 @@ Keys: \`styleName\`, \`vibe\`, \`pacing\`, \`styleLock\`, \`musicMood\`, \`music
 - \`arollClips[]\`: \`{ start, end, speed, volume, transition, colorGrade }\`
 - \`broll[]\`: \`{ brollIndex, start, end, mediaType, layout, aspectRatio, description, transition, mask, motion, overlayScale, colorGrade, source, sourceUrl, highlights }\`
 - \`cameraZoom[]\`: \`{ start, end, effect, intensity }\`
-- \`musicTracks[]\`: \`{ name, source, downloadUrl, sourceUrl, start, end, clipStart, clipEnd, volume }\` (CRITICAL: put a REAL verified **direct audio download URL** ending in \`.mp3\`/\`.wav\`/\`.m4a\`/\`.ogg\` in \`downloadUrl\` — click karte hi music seedha download ho! **DO NOT** put search-result pages like \`/music/search/...\` in \`downloadUrl\`! Only if no verified direct file URL exists, leave \`downloadUrl: ""\` and put the exact track page in \`sourceUrl\` — NEVER invent fake URLs!)
-- \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, highlightColor, letterSpacing, strokeWidth, shadowBlur, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; NEVER overlap an active \`dynamicGfx\` window!)
+- \`musicTracks[]\`: \`{ name, source, downloadUrl, sourceUrl, start, end, clipStart, clipEnd, volume }\` (CRITICAL: put a REAL verified **direct audio download URL** ending in \`.mp3\`/\`.wav\`/\`.m4a\`/\`.ogg\` in \`downloadUrl\` — click karte hi music seedha download ho! **DO NOT** put search-result pages like \`/music/search/...\` in \`downloadUrl\`! Only if no verified direct file URL exists, leave \`downloadUrl: ""\` and put the exact track page in \`sourceUrl\` — NEVER invent fake URLs! **MAX LENGTH:** Pick ONLY short tracks (**<= 4 min, < 8 MB**) — NEVER 20–30 min ambient/compilation videos!)
+- \`popups[]\`: \`{ start, end, title, text, style, anim, font, position, textColor, bgColor, bgOpacity, highlight, highlightColor, letterSpacing, strokeWidth, strokeColor, shadowBlur, shadowColor, allowDuplicate, track }\` (ALWAYS populate BOTH \`title\` & \`text\`; **USE & RECOLOR these 26 built-in styles** mixed with \`dynamicGfx[]\` — customize \`textColor\`/\`bgColor\`/\`highlightColor\` per video instead of coding plain text in \`customCanvasJs\`: \`kinetic\`, \`editorial\`, \`editorial-stack\`, \`minimal\`, \`badge\`, \`hook\`, \`callout\`, \`cta\`, \`social\`, \`stat\`, \`quote\`, \`checklist\`, \`hero\`, \`script-mix\`, \`serif-mix\`, \`contrast\`, \`glow\`, \`marker\`, \`gradient\`, \`outline-mix\`, \`shadow-3d\`, \`glass\`, \`underline-fx\`, \`bracket\`, \`mint-hero\`, \`donut-stat\`; avoid accidental double-text during \`dynamicGfx\` unless \`allowDuplicate: true\`! **ANTI-DUPLICATE & READABILITY LOCK:** NEVER set \`kicker\`/\`badge\` equal to \`headline\`/\`title\` in \`dynamicGfx\` (no "MYTH CHECK" twice!), NEVER draw offset double-outline ghost text over solid text, on \`9:16\` make every icon/checklist card **at least 18–22% of screen width** with crisp \`>= 24px\` text in clean safe zones (never tiny squares over chin/neck!), and design a **fresh, topic-matched visual Outro CTA card** unique to this video rather than a plain empty black screen or repeated template!)
 - \`musicEffects[]\`: \`{ start, end, type: "drop"|"mute"|"lowpass"|"swell", freq, gain, fade }\` (dramatic silence drops, muffled tension sweeps & emotional swells)
 - \`sfx[]\`: \`{ time, endAt, type, volume, pan, layer: "micro"|"transition"|"impact", downloadUrl, sourceUrl, customSfxJs }\` (use \`endAt\` for risers so they PEAK on the exact word/cut! Put a REAL verified direct \`.mp3\`/\`.wav\` URL in \`downloadUrl\` if available, else \`""\` — NEVER fake URLs! Reference **Nitish Rajput / Johnny Harris / Ali Abdaal** documentary sound design: clean voice first, restrained micro-SFX, atmospheric tension beds, vacuum silence before punchlines, and layered riser→impact ONLY on major reveals!)
 - \`dynamicGfx[]\`: \`{ id, sceneId, name, start, end, zIndex, layer, behindSpeaker, assets, params, paramsSchema, customCanvasJs }\` (\`sceneId\` groups layers of the same frame; \`zIndex\`: 0=bg, 1=anim, 2=text; independent \`start\`/\`end\` per animation choreography; unique \`id\`; single-line escaped JS!)
@@ -2885,6 +2895,19 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             return true;
           } catch (e) { console.warn("Auto-attach music:", e); return false; }
         }
+        const STREAM_MUSIC_THRESHOLD = 8 * 1024 * 1024;
+        function createStreamMusicEntry(fileOrBlob, name) {
+          const url = URL.createObjectURL(fileOrBlob);
+          const el = new Audio();
+          el.preload = "auto";
+          el.src = url;
+          return { el, url, name: name || "stream-music", isStream: true };
+        }
+        function disposeStreamMusic(entry) {
+          if (!entry) return;
+          try { if (entry.el) { entry.el.pause(); entry.el.removeAttribute("src"); entry.el.load(); } } catch {}
+          try { if (entry.url) URL.revokeObjectURL(entry.url); } catch {}
+        }
         musicInput.addEventListener("change", async () => {
           const file = musicInput.files && musicInput.files[0];
           musicInput.value = "";
@@ -2893,16 +2916,23 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           try {
             const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
             if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
-            if (file.size > 35 * 1024 * 1024) {
-              showToast("Music file > 35MB! Use compressed MP3 to prevent phone crash.");
+            const useStream = file.size > STREAM_MUSIC_THRESHOLD;
+            let _streamEntry = null;
+            if (useStream) {
+              disposeStreamMusic(state._streamMusic);
+              _streamEntry = createStreamMusicEntry(file, file.name);
+              state._streamMusic = _streamEntry;
+              state.decodedMusic = null;
+              showToast("Large music (>8MB) → Streaming mode (zero crash). Export mix ke liye 2–4 min MP3 use karein.");
+            } else {
+              let ab = await file.arrayBuffer();
+              state.decodedMusic = await ctx.decodeAudioData(ab);
+              ab = null;
+              await new Promise((r) => setTimeout(r, 60));
             }
-            let ab = await file.arrayBuffer();
-            state.decodedMusic = await ctx.decodeAudioData(ab);
-            ab = null;
-            await new Promise((r) => setTimeout(r, 60));
             state.musicName = file.name;
-            const mEnd = Math.max(1, state.duration || state.decodedMusic.duration || 30);
-            state.musicClips = [{ start: 0, end: mEnd, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
+            const mEnd = Math.max(1, state.duration || (state.decodedMusic ? state.decodedMusic.duration : 30));
+            state.musicClips = [{ start: 0, end: mEnd, offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10, isStream: useStream, streamObj: _streamEntry }];
             const recTrackName = (state.musicTracks && state.musicTracks[0] && state.musicTracks[0].name) || state.musicMood || "";
             if (isCapNative()) {
               const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(file.name, "audio.mp3")}`;
@@ -5694,8 +5724,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const arollSpanMap = (kind === "aroll") ? getArollOutSpanMap() : null;
             items.forEach(({ item, idx }) => {
               const arSpan = arollSpanMap ? arollSpanMap.get(item) : null;
-              const s = isPoint ? Number(item.time || 0) : (arSpan ? arSpan.start : Number(item.start || 0));
-              const e = isPoint ? s + Math.max(0.4, dur * 0.018) : (arSpan ? arSpan.end : Number(item.end || s + 1));
+              const s = kind === "sfx" ? resolveSfxStartTime(item) : (isPoint ? Number(item.time || 0) : (arSpan ? arSpan.start : Number(item.start || 0)));
+              const e = kind === "sfx" ? (s + Math.max(0.25, getSfxVisualDur(item))) : (isPoint ? s + Math.max(0.4, dur * 0.018) : (arSpan ? arSpan.end : Number(item.end || s + 1)));
               const leftPct = Math.max(0, Math.min(99, (s / dur) * 100));
               const widthPct = Math.max(1.4, Math.min(100 - leftPct, ((e - s) / dur) * 100));
               const div = document.createElement("div");
@@ -5793,6 +5823,58 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   }
                 } else {
                   div.style.backgroundImage = "linear-gradient(180deg,rgba(14,165,233,.44),rgba(3,105,161,.56))";
+                }
+              } else if (kind === "sfx") {
+                const sKey = String(item.type || "").toLowerCase();
+                const sMeta = typeof getSfxMeta === "function" ? getSfxMeta(sKey) : null;
+                const sBuf = state.sfxAssetMap && (state.sfxAssetMap[sKey] || state.sfxAssetMap[String(item.type || "")]);
+                const effDur = getSfxVisualDur(item);
+                if (effDur >= 1.2) {
+                  div.textContent = `${_blkLbl} · ${effDur.toFixed(1)}s`;
+                }
+                if (sBuf && sMeta && Array.isArray(sMeta.peaks) && sMeta.peaks.length) {
+                  const sOff = Number.isFinite(Number(item.offset)) ? Math.max(0, Number(item.offset)) : (sMeta.trimStart || 0);
+                  const sPlay = Number.isFinite(Number(item.duration)) && Number(item.duration) > 0.05 ? Number(item.duration) : (sMeta.trimmedDur || effDur);
+                  const wKey = `${sBuf.length}:${sOff.toFixed(2)}:${sPlay.toFixed(2)}`;
+                  if (item._sfxWaveKey !== wKey || !item._sfxWaveUrl) {
+                    try {
+                      const wc = document.createElement("canvas");
+                      wc.width = 240; wc.height = 32;
+                      const wx = wc.getContext("2d");
+                      wx.fillStyle = "rgba(88,28,55,0.68)";
+                      wx.fillRect(0, 0, wc.width, wc.height);
+                      const bars = sMeta.peaks.length;
+                      const stepX = wc.width / bars;
+                      const rawDur = Math.max(0.05, sMeta.rawDur || sBuf.duration || sPlay);
+                      const tBase = sMeta.trimStart || 0;
+                      const tSpan = Math.max(0.05, sMeta.trimmedDur || rawDur);
+                      for (let bi = 0; bi < bars; bi++) {
+                        const tSample = sOff + (bi / bars) * sPlay;
+                        const normIdx = Math.max(0, Math.min(bars - 1, Math.round(((tSample - tBase) / tSpan) * (bars - 1))));
+                        const r = Math.max(0.04, Math.min(1, sMeta.peaks[normIdx] || 0));
+                        const bh = Math.max(2, r * (wc.height - 6));
+                        wx.fillStyle = r > 0.72 ? "rgba(251,191,36,0.92)" : r > 0.40 ? "rgba(244,114,182,0.82)" : "rgba(244,114,182,0.45)";
+                        wx.fillRect(bi * stepX + 0.4, (wc.height - bh) * 0.5, Math.max(1.1, stepX - 0.8), bh);
+                      }
+                      // Bright vertical peak transient marker line for visual cut/reveal alignment
+                      const peakAbsT = tBase + (sMeta.peakOffset || 0);
+                      const peakRel = (peakAbsT - sOff) / Math.max(0.05, sPlay);
+                      if (peakRel >= 0 && peakRel <= 1) {
+                        const px = Math.round(peakRel * wc.width);
+                        wx.fillStyle = "rgba(94,242,255,0.95)";
+                        wx.fillRect(Math.max(0, px - 1), 0, 2, wc.height);
+                      }
+                      item._sfxWaveKey = wKey;
+                      item._sfxWaveUrl = wc.toDataURL();
+                    } catch {}
+                  }
+                  if (item._sfxWaveUrl) {
+                    div.style.setProperty("background-image", `url("${item._sfxWaveUrl}")`, "important");
+                    div.style.backgroundSize = "100% 100%";
+                    div.style.backgroundRepeat = "no-repeat";
+                    div.style.justifyContent = "flex-start";
+                    div.style.textShadow = "0 1px 3px rgba(0,0,0,0.92)";
+                  }
                 }
               }
 
@@ -6115,17 +6197,28 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             });
           }
           const sfxLanes = [];
-          const minSfxPxSec = trackW > 0 ? (28 / trackW) * dur : 0;
-          const sfxSpanSec = Math.max(0.5, dur * 0.02, minSfxPxSec);
-          state.sfxCues.map((item, idx) => ({ item, idx })).sort((a, b) => Number(a.item.time || 0) - Number(b.item.time || 0)).forEach((entry) => {
-            const st = Number(entry.item.time || 0);
-            let placed = false;
-            for (const ln of sfxLanes) {
-              const last = ln[ln.length - 1];
-              if (st >= Number(last.item.time || 0) + sfxSpanSec) { ln.push(entry); placed = true; break; }
-            }
-            if (!placed) sfxLanes.push([entry]);
-          });
+          const minSfxVisSec = Math.max(dur * 0.014, trackW > 0 ? (24 / trackW) * dur : 0);
+          const sfxGapSec = trackW > 0 ? (4 / trackW) * dur : 0.04;
+          const getSfxSpan = (it) => {
+            const st = resolveSfxStartTime(it);
+            const visDur = Math.max(0.25, getSfxVisualDur(it), minSfxVisSec);
+            return { st, end: st + visDur };
+          };
+          state.sfxCues
+            .map((item, idx) => ({ item, idx, _span: getSfxSpan(item) }))
+            .sort((a, b) => a._span.st - b._span.st || b._span.end - a._span.end)
+            .forEach((entry) => {
+              const { st, end } = entry._span;
+              let placed = false;
+              for (const ln of sfxLanes) {
+                const overlaps = ln.some((ex) => {
+                  const es = ex._span;
+                  return st < es.end + sfxGapSec && end + sfxGapSec > es.st;
+                });
+                if (!overlaps) { ln.push(entry); placed = true; break; }
+              }
+              if (!placed) sfxLanes.push([entry]);
+            });
           if (!sfxLanes.length) {
             createTrackRow("SFX", [], "sfx", (s) => s.type || "sfx", true);
           } else {
@@ -7238,20 +7331,31 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 try {
                   const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
                   if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
-                  if (f.size > 35 * 1024 * 1024) {
-                    showToast("Music file > 35MB! Use compressed MP3 to prevent phone crash.");
-                  }
-                  let ab = await f.arrayBuffer();
-                  const buf = await ctx.decodeAudioData(ab);
-                  ab = null;
-                  await new Promise((r) => setTimeout(r, 60));
-                  mc.decodedAudio = buf;
-                  mc.musicFileName = f.name;
-                  if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
-                  if (state.musicClips.length <= 1 || !state.decodedMusic) {
-                    if (state.musicClips.length <= 1) state.decodedMusic = buf;
+                  const useStream = f.size > STREAM_MUSIC_THRESHOLD;
+                  if (useStream) {
+                    disposeStreamMusic(mc.streamObj);
+                    mc.streamObj = createStreamMusicEntry(f, f.name);
+                    mc.isStream = true;
+                    mc.decodedAudio = null;
+                    mc.musicFileName = f.name;
+                    if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
                     state.musicName = f.name;
-                    if (musicLabel) musicLabel.textContent = `Music: ${f.name}`;
+                    if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
+                    showToast("Large music (>8MB) → Streaming mode (zero crash). Export mix ke liye 2–4 min MP3 use karein.");
+                  } else {
+                    let ab = await f.arrayBuffer();
+                    const buf = await ctx.decodeAudioData(ab);
+                    ab = null;
+                    await new Promise((r) => setTimeout(r, 60));
+                    mc.decodedAudio = buf;
+                    mc.isStream = false;
+                    mc.musicFileName = f.name;
+                    if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
+                    if (state.musicClips.length <= 1 || !state.decodedMusic) {
+                      if (state.musicClips.length <= 1) state.decodedMusic = buf;
+                      state.musicName = f.name;
+                      if (musicLabel) musicLabel.textContent = `Music: ${f.name}`;
+                    }
                   }
                   if (isCapNative()) {
                     const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(f.name, "audio.mp3")}`;
@@ -7317,12 +7421,36 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   <span style="font-family:var(--mono);font-size:10px;color:#fbbf24;">SFX · ${escapeHtml(sl.type)} (×${sl.count})</span>
                   <span class="plan-badge ${hasUp ? "confirmed" : "missing"}">${hasUp ? "Custom ✓" : "Synth"}</span>
                 </div>
-                <div class="row-sub">${hasUp && sl.fileName ? `File: ${escapeHtml(sl.fileName)}` : "Upload real MP3/WAV to replace built-in synth"}</div>
+                <div class="row-sub">${(() => {
+                  if (!hasUp) return "Upload real MP3/WAV to replace built-in synth";
+                  const _m = typeof getSfxMeta === "function" ? getSfxMeta(sl.key) : null;
+                  const _durInfo = _m ? ` · ${_m.trimmedDur.toFixed(2)}s (peak @ ${_m.peakOffset.toFixed(2)}s)` : "";
+                  return `${sl.fileName ? `File: ${escapeHtml(sl.fileName)}` : "Custom SFX"}${_durInfo}`;
+                })()}</div>
                 <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
                   ${dlBtn}
+                  ${hasUp ? `<button class="btn mat-s-trim" type="button" style="height:26px;" title="Auto-trim leading/trailing silence on all matching cues">🎯 Trim & Sync</button>` : ""}
                   <button class="btn mat-s-test" type="button" style="height:26px;">▶ Test</button>
                   <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasUp ? "🔄 Replace" : "📁 Upload SFX"}<input type="file" accept="audio/*" class="mat-s-file" hidden /></label>
                 </div>`;
+              const _trimBtn = sRow.querySelector(".mat-s-trim");
+              if (_trimBtn) {
+                _trimBtn.onclick = () => {
+                  const _m = typeof getSfxMeta === "function" ? getSfxMeta(sl.key) : null;
+                  if (!_m) { showToast("SFX metadata unavailable"); return; }
+                  let upd = 0;
+                  (state.sfxCues || []).forEach((sc) => {
+                    if (String(sc.type || "").toLowerCase() === sl.key) {
+                      sc.offset = Number(_m.trimStart.toFixed(3));
+                      sc.duration = Number(_m.trimmedDur.toFixed(3));
+                      sc._sfxWaveKey = "";
+                      upd++;
+                    }
+                  });
+                  renderTimeline();
+                  showToast(`Synced ${upd} "${sl.type}" cue(s) · ${_m.trimmedDur.toFixed(2)}s ✓`);
+                };
+              }
               sRow.querySelector(".mat-s-test").onclick = () => {
                 auditionSfx(sl.type, Number(sfxVolSlider && sfxVolSlider.value) || 1);
               };
@@ -7337,11 +7465,18 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   const buf = await ctx.decodeAudioData(ab);
                   ab = null;
                   if (!state.sfxAssetMap) state.sfxAssetMap = {};
+                  if (!state.sfxMetaMap) state.sfxMetaMap = {};
                   state.sfxAssetMap[sl.key] = buf;
                   state.sfxAssetMap[`__name_${sl.key}`] = f.name;
+                  const meta = analyzeSfxBuffer(buf);
+                  state.sfxMetaMap[sl.key] = meta;
+                  (state.sfxCues || []).forEach((sc) => {
+                    if (String(sc.type || "").toLowerCase() === sl.key) { sc._sfxWaveKey = ""; }
+                  });
                   await new Promise((r) => setTimeout(r, 40));
+                  renderTimeline();
                   openMaterialUploadCard();
-                  showToast(`SFX "${sl.type}" upgraded to ${f.name} ✓`);
+                  showToast(`SFX "${sl.type}" upgraded · ${meta.trimmedDur.toFixed(2)}s (peak @ ${meta.peakOffset.toFixed(2)}s) ✓`);
                 } catch (err) {
                   console.warn("SFX upload failed:", err);
                   showToast("SFX decode failed");
@@ -7974,7 +8109,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               <div class="cc-set-stage">
                 <div class="cc-set-pane active" id="popP_txt"><div class="form-grid"><div class="form-field"><label>Title</label><textarea class="form-inp" id="edTitle" rows="2" placeholder="Enter ya | se new line" style="height:auto !important;min-height:46px;resize:vertical;line-height:1.3;">${escapeHtml(item.title || "")}</textarea></div><div class="form-field"><label>Subtitle</label><textarea class="form-inp" id="edSub" rows="2" placeholder="Enter ya | se new line" style="height:auto !important;min-height:46px;resize:vertical;line-height:1.3;">${escapeHtml(item.subtitle || "")}</textarea></div><div class="form-field"><label>Style</label><select class="form-sel" id="edStyle"><option value="kinetic" ${item.style==="kinetic"?"selected":""}>kinetic (no card)</option><option value="editorial" ${item.style==="editorial"?"selected":""}>editorial (underline)</option><option value="editorial-stack" ${item.style==="editorial-stack"?"selected":""}>editorial-stack (hero middle)</option><option value="minimal" ${item.style==="minimal"?"selected":""}>minimal (floating)</option><option value="badge" ${item.style==="badge"?"selected":""}>badge (card)</option><option value="hook" ${item.style==="hook"?"selected":""}>hook (card)</option><option value="callout" ${item.style==="callout"?"selected":""}>callout (card)</option><option value="cta" ${item.style==="cta"?"selected":""}>cta (card)</option><option value="social" ${item.style==="social"?"selected":""}>social (icon + @handle)</option><option value="stat" ${item.style==="stat"?"selected":""}>stat (metric card)</option><option value="quote" ${item.style==="quote"?"selected":""}>quote (editorial)</option><option value="checklist" ${item.style==="checklist"?"selected":""}>checklist (✓ card)</option><option value="hero" ${item.style==="hero"?"selected":""}>hero (big keyword)</option><option value="script-mix" ${item.style==="script-mix"?"selected":""}>script-mix (sans + script)</option><option value="serif-mix" ${item.style==="serif-mix"?"selected":""}>serif-mix (sans + serif)</option><option value="contrast" ${item.style==="contrast"?"selected":""}>contrast (wide + giant)</option><option value="glow" ${item.style==="glow"?"selected":""}>glow (neon glow)</option><option value="marker" ${item.style==="marker"?"selected":""}>marker (highlight strip)</option><option value="gradient" ${item.style==="gradient"?"selected":""}>gradient (2-tone fill)</option><option value="outline-mix" ${item.style==="outline-mix"?"selected":""}>outline-mix (hollow + solid)</option><option value="shadow-3d" ${item.style==="shadow-3d"?"selected":""}>shadow-3d (3D punch)</option><option value="glass" ${item.style==="glass"?"selected":""}>glass (frosted card)</option><option value="underline-fx" ${item.style==="underline-fx"?"selected":""}>underline-fx (accent line)</option><option value="bracket" ${item.style==="bracket"?"selected":""}>bracket ([ KEYWORD ])</option><option value="mint-hero" ${item.style==="mint-hero"?"selected":""}>mint-hero (white + mint)</option><option value="donut-stat" ${item.style==="donut-stat"?"selected":""}>donut-stat (progress ring)</option></select></div><div class="form-field"><label>Highlight Word(s)</label><input class="form-inp" id="edHighlightWord" placeholder="e.g. THIS or *word*" value="${escapeHtml(item.highlight || "")}" /></div></div></div>
                 <div class="cc-set-pane" id="popP_fnt"><div class="form-grid"><div class="form-field full"><label>Font</label><select class="form-sel" id="edFont"><option value="Inter" ${!item.font||item.font==="Inter"?"selected":""}>Inter Sans</option><option value="Impact" ${item.font==="Impact"?"selected":""}>Impact Bold</option><option value="Anton" ${item.font==="Anton"?"selected":""}>Anton</option><option value="Bebas Neue" ${item.font==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Oswald" ${item.font==="Oswald"?"selected":""}>Oswald</option><option value="Archivo Black" ${item.font==="Archivo Black"?"selected":""}>Archivo Black</option><option value="Teko" ${item.font==="Teko"?"selected":""}>Teko</option><option value="Russo One" ${item.font==="Russo One"?"selected":""}>Russo One</option><option value="Righteous" ${item.font==="Righteous"?"selected":""}>Righteous</option><option value="Bangers" ${item.font==="Bangers"?"selected":""}>Bangers</option><option value="Black Ops One" ${item.font==="Black Ops One"?"selected":""}>Black Ops One</option><option value="Montserrat" ${item.font==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.font==="Poppins"?"selected":""}>Poppins</option><option value="Space Grotesk" ${item.font==="Space Grotesk"?"selected":""}>Space Grotesk</option><option value="Syne" ${item.font==="Syne"?"selected":""}>Syne</option><option value="Outfit" ${item.font==="Outfit"?"selected":""}>Outfit</option><option value="DM Sans" ${item.font==="DM Sans"?"selected":""}>DM Sans</option><option value="Plus Jakarta Sans" ${item.font==="Plus Jakarta Sans"?"selected":""}>Plus Jakarta Sans</option><option value="Sora" ${item.font==="Sora"?"selected":""}>Sora</option><option value="Rubik" ${item.font==="Rubik"?"selected":""}>Rubik</option><option value="Manrope" ${item.font==="Manrope"?"selected":""}>Manrope</option><option value="Playfair Display" ${item.font==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Cinzel" ${item.font==="Cinzel"?"selected":""}>Cinzel</option><option value="Cormorant Garamond" ${item.font==="Cormorant Garamond"?"selected":""}>Cormorant Garamond</option><option value="DM Serif Display" ${item.font==="DM Serif Display"?"selected":""}>DM Serif Display</option><option value="Lora" ${item.font==="Lora"?"selected":""}>Lora</option><option value="Georgia" ${item.font==="Georgia"?"selected":""}>Editorial Serif</option><option value="Roboto Condensed" ${item.font==="Roboto Condensed"?"selected":""}>Roboto Condensed</option><option value="Mono" ${item.font==="Mono"?"selected":""}>JetBrains Mono</option><option value="Space Mono" ${item.font==="Space Mono"?"selected":""}>Space Mono</option><option value="Caveat" ${item.font==="Caveat"?"selected":""}>Caveat (Script)</option><option value="Permanent Marker" ${item.font==="Permanent Marker"?"selected":""}>Permanent Marker</option><option value="Pacifico" ${item.font==="Pacifico"?"selected":""}>Pacifico</option></select></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon Size":"Size"} (<span id="edFontSizeLbl">${((window._selectedSubTarget==="icon"&&item.socialPlatform)?(item.iconScale||1):(item.fontSize||1)).toFixed(2)}</span>x)</label><input id="edFontSize" type="range" data-def="1" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0.5":"0.7"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"2.2":"1.5"}" step="0.05" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?(item.iconScale||1):(item.fontSize||1)}" /></div><div class="form-field"><label>Highlight Font</label><select class="form-sel" id="edHlFont"><option value="" ${!item.highlightFont?"selected":""}>Auto (Style Default)</option><option value="Inter" ${item.highlightFont==="Inter"?"selected":""}>Inter Sans</option><option value="Impact" ${item.highlightFont==="Impact"?"selected":""}>Impact Bold</option><option value="Anton" ${item.highlightFont==="Anton"?"selected":""}>Anton</option><option value="Bebas Neue" ${item.highlightFont==="Bebas Neue"?"selected":""}>Bebas Neue</option><option value="Oswald" ${item.highlightFont==="Oswald"?"selected":""}>Oswald</option><option value="Archivo Black" ${item.highlightFont==="Archivo Black"?"selected":""}>Archivo Black</option><option value="Teko" ${item.highlightFont==="Teko"?"selected":""}>Teko</option><option value="Russo One" ${item.highlightFont==="Russo One"?"selected":""}>Russo One</option><option value="Righteous" ${item.highlightFont==="Righteous"?"selected":""}>Righteous</option><option value="Bangers" ${item.highlightFont==="Bangers"?"selected":""}>Bangers</option><option value="Black Ops One" ${item.highlightFont==="Black Ops One"?"selected":""}>Black Ops One</option><option value="Montserrat" ${item.highlightFont==="Montserrat"?"selected":""}>Montserrat</option><option value="Poppins" ${item.highlightFont==="Poppins"?"selected":""}>Poppins</option><option value="Space Grotesk" ${item.highlightFont==="Space Grotesk"?"selected":""}>Space Grotesk</option><option value="Syne" ${item.highlightFont==="Syne"?"selected":""}>Syne</option><option value="Outfit" ${item.highlightFont==="Outfit"?"selected":""}>Outfit</option><option value="DM Sans" ${item.highlightFont==="DM Sans"?"selected":""}>DM Sans</option><option value="Plus Jakarta Sans" ${item.highlightFont==="Plus Jakarta Sans"?"selected":""}>Plus Jakarta Sans</option><option value="Sora" ${item.highlightFont==="Sora"?"selected":""}>Sora</option><option value="Rubik" ${item.highlightFont==="Rubik"?"selected":""}>Rubik</option><option value="Manrope" ${item.highlightFont==="Manrope"?"selected":""}>Manrope</option><option value="Playfair Display" ${item.highlightFont==="Playfair Display"?"selected":""}>Playfair Display</option><option value="Cinzel" ${item.highlightFont==="Cinzel"?"selected":""}>Cinzel</option><option value="Cormorant Garamond" ${item.highlightFont==="Cormorant Garamond"?"selected":""}>Cormorant Garamond</option><option value="DM Serif Display" ${item.highlightFont==="DM Serif Display"?"selected":""}>DM Serif Display</option><option value="Lora" ${item.highlightFont==="Lora"?"selected":""}>Lora</option><option value="Georgia" ${item.highlightFont==="Georgia"?"selected":""}>Editorial Serif</option><option value="Roboto Condensed" ${item.highlightFont==="Roboto Condensed"?"selected":""}>Roboto Condensed</option><option value="Mono" ${item.highlightFont==="Mono"?"selected":""}>JetBrains Mono</option><option value="Space Mono" ${item.highlightFont==="Space Mono"?"selected":""}>Space Mono</option><option value="Caveat" ${item.highlightFont==="Caveat"?"selected":""}>Caveat (Script)</option><option value="Permanent Marker" ${item.highlightFont==="Permanent Marker"?"selected":""}>Permanent Marker</option><option value="Pacifico" ${item.highlightFont==="Pacifico"?"selected":""}>Pacifico</option></select></div><div class="form-field full"><label>Highlight Word Size (<span id="edHlScaleLbl">${Number(item.highlightScale || 1.45).toFixed(2)}</span>x)</label><input id="edHlScale" type="range" data-def="1.45" min="0.8" max="2.5" step="0.05" value="${Number(item.highlightScale || 1.45)}" /></div><div class="form-field"><label>Weight</label><select class="form-sel" id="edWeight"><option value="600" ${item.fontWeight==="600"?"selected":""}>SemiBold</option><option value="700" ${item.fontWeight==="700"?"selected":""}>Bold</option><option value="800" ${!item.fontWeight||item.fontWeight==="800"?"selected":""}>ExtraBold</option><option value="900" ${item.fontWeight==="900"?"selected":""}>Black</option></select></div><div class="form-field"><label>Case</label><select class="form-sel" id="edTransform"><option value="none" ${!item.textTransform||item.textTransform==="none"?"selected":""}>Normal</option><option value="uppercase" ${item.textTransform==="uppercase"?"selected":""}>UPPERCASE</option><option value="lowercase" ${item.textTransform==="lowercase"?"selected":""}>lowercase</option><option value="capitalize" ${item.textTransform==="capitalize"?"selected":""}>Title Case</option></select></div><div class="form-field full"><label>Letter Spacing (<span id="edSpacingLbl">${Number(item.letterSpacing || 0)}</span>px)</label><input id="edSpacing" type="range" data-def="0" min="-4" max="16" step="0.5" value="${Number(item.letterSpacing || 0)}" /></div><div class="form-field full"><label>Line / Stack Spacing (<span id="edLineGapLbl">${Number(item.lineSpacing != null ? item.lineSpacing : 1).toFixed(2)}</span>x)</label><input id="edLineGap" type="range" data-def="1" min="0.7" max="1.8" step="0.05" value="${Number(item.lineSpacing != null ? item.lineSpacing : 1)}" /></div><div class="form-field"><label>Align</label><select class="form-sel" id="edAlign"><option value="center" ${!item.textAlign||item.textAlign==="center"?"selected":""}>Center</option><option value="left" ${item.textAlign==="left"?"selected":""}>Left</option><option value="right" ${item.textAlign==="right"?"selected":""}>Right</option></select></div></div></div>
-                <div class="cc-set-pane" id="popP_clr"><div class="form-grid"><div class="form-field"><label>Text</label><input class="form-inp" id="edTxtClr" type="color" value="${item.textColor || defTxt}" /></div><div class="form-field"><label>Background</label><input class="form-inp" id="edBgClr" type="color" value="${item.bgColor || defBg}" /></div><div class="form-field"><label>Highlight Color</label><input class="form-inp" id="edHighlightClr" type="color" value="${item.highlightColor || "#fde047"}" /></div><div class="form-field full"><label>BG Opacity (<span id="edBgOpLbl">${Math.round((item.bgOpacity != null ? item.bgOpacity : 0.94) * 100)}</span>%)</label><input id="edBgOp" type="range" data-def="0.94" min="0" max="1" step="0.05" value="${item.bgOpacity != null ? item.bgOpacity : 0.94}" /></div></div></div>
+                <div class="cc-set-pane" id="popP_clr"><div class="form-grid"><div class="form-field"><label>Text</label><input class="form-inp" id="edTxtClr" type="color" value="${item.textColor || defTxt}" /></div><div class="form-field"><label>Background</label><input class="form-inp" id="edBgClr" type="color" value="${item.bgColor || defBg}" /></div><div class="form-field"><label>Highlight Color</label><input class="form-inp" id="edHighlightClr" type="color" value="${item.highlightColor || "#fde047"}" /></div><div class="form-field full"><label>BG Opacity (<span id="edBgOpLbl">${Math.round((item.bgOpacity != null ? item.bgOpacity : 0.94) * 100)}</span>%)</label><input id="edBgOp" type="range" data-def="0.94" min="0" max="1" step="0.05" value="${item.bgOpacity != null ? item.bgOpacity : 0.94}" /></div><div class="form-field full"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input id="edAllowDup" type="checkbox" ${item.allowDuplicate ? "checked" : ""} /> Allow Duplicate Text (Echo / Stamp Style)</label></div></div></div>
                 <div class="cc-set-pane" id="popP_out"><div class="form-grid"><div class="form-field full"><label>Outline (<span id="edStWidthLbl">${item.strokeWidth != null ? Number(item.strokeWidth) : (item.textStroke ? 3 : 0)}</span>px)</label><input id="edStWidth" type="range" data-def="0" min="0" max="8" step="0.5" value="${item.strokeWidth != null ? Number(item.strokeWidth) : (item.textStroke ? 3 : 0)}" /></div><div class="form-field"><label>Outline Color</label><input class="form-inp" id="edStClr" type="color" value="${item.strokeColor || "#000000"}" /></div><div class="form-field"><label>Shadow Color</label><input class="form-inp" id="edShClr" type="color" value="${item.shadowColor || "#000000"}" /></div><div class="form-field full"><label>Shadow (<span id="edShBlurLbl">${item.shadowBlur != null ? Number(item.shadowBlur) : 10}</span>px)</label><input id="edShBlur" type="range" data-def="10" min="0" max="24" step="1" value="${item.shadowBlur != null ? Number(item.shadowBlur) : 10}" /></div></div></div>
                 <div class="cc-set-pane" id="popP_anim"><div class="form-grid"><div class="form-field"><label>Animation</label><select class="form-sel" id="edAnim"><option value="pop" ${item.anim==="pop"?"selected":""}>pop</option><option value="word-pop" ${item.anim==="word-pop"?"selected":""}>word-pop</option><option value="elastic" ${item.anim==="elastic"?"selected":""}>elastic</option><option value="slide-up" ${item.anim==="slide-up"?"selected":""}>slide-up</option><option value="slide-left" ${item.anim==="slide-left"?"selected":""}>slide-left</option><option value="flip-up" ${item.anim==="flip-up"?"selected":""}>flip-up</option><option value="blur-fade" ${item.anim==="blur-fade"?"selected":""}>blur-fade</option><option value="glitch-in" ${item.anim==="glitch-in"?"selected":""}>glitch-in</option><option value="typewriter" ${item.anim==="typewriter"?"selected":""}>typewriter</option><option value="bounce" ${item.anim==="bounce"?"selected":""}>bounce</option><option value="paper-roll" ${item.anim==="paper-roll"?"selected":""}>paper-roll</option><option value="paper-cut" ${item.anim==="paper-cut"?"selected":""}>paper-cut</option><option value="fade" ${item.anim==="fade"?"selected":""}>fade</option></select></div><div class="form-field"><label>Icon / Social</label><select class="form-sel" id="edSocialPlatform"><option value="" ${!item.socialPlatform?"selected":""}>None</option><option value="instagram" ${item.socialPlatform==="instagram"?"selected":""}>Instagram</option><option value="youtube" ${item.socialPlatform==="youtube"?"selected":""}>YouTube</option><option value="tiktok" ${item.socialPlatform==="tiktok"?"selected":""}>TikTok</option><option value="x" ${item.socialPlatform==="x"?"selected":""}>X</option><option value="linkedin" ${item.socialPlatform==="linkedin"?"selected":""}>LinkedIn</option><option value="whatsapp" ${item.socialPlatform==="whatsapp"?"selected":""}>WhatsApp</option><option value="telegram" ${item.socialPlatform==="telegram"?"selected":""}>Telegram</option><option value="website" ${item.socialPlatform==="website"?"selected":""}>Website</option><option value="check" ${item.socialPlatform==="check"?"selected":""}>Check ✓</option><option value="star" ${item.socialPlatform==="star"?"selected":""}>Star ★</option><option value="fire" ${item.socialPlatform==="fire"?"selected":""}>Fire 🔥</option><option value="arrow-up" ${item.socialPlatform==="arrow-up"?"selected":""}>Arrow ↗</option></select></div><div class="form-field full"><label>Text SFX <button type="button" class="cue-ed-btn" id="edTestPopSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edPopSfx">${[["none","None"],["pop-bubble","pop-bubble"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["riser-short","riser-short"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${(item.sfx||"none")===v||(v==="pop-bubble"&&item.sfx==="pop")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","pop-bubble","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","riser-short","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","pop"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div></div>
                 <div class="cc-set-pane" id="popP_pos"><div class="form-grid"><div class="form-field"><label>Preset</label><select class="form-sel" id="edPos"><option value="top" ${item.position==="top"?"selected":""}>top</option><option value="top-left" ${item.position==="top-left"?"selected":""}>top-left</option><option value="top-right" ${item.position==="top-right"?"selected":""}>top-right</option><option value="bottom" ${item.position==="bottom"?"selected":""}>bottom</option><option value="bottom-left" ${item.position==="bottom-left"?"selected":""}>bottom-left</option><option value="bottom-right" ${item.position==="bottom-right"?"selected":""}>bottom-right</option><option value="center" ${item.position==="center"?"selected":""}>center</option></select></div><div class="form-field"><label>Track Layer</label><input class="form-inp" id="edTrack" type="number" min="0" max="5" value="${Number(item.track)||0}" /></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon X":"X Position"} (<span id="edPosXLbl">${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffX||0)):Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}</span>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"px":"%"})</label><input id="edPosX" type="range" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"-160":"-50"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"160":"150"}" step="1" data-def="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0":"50"}" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffX||0)):Math.round((typeof item.xPct==="number"?item.xPct:(item.position==="top-left"||item.position==="bottom-left"?0.22:item.position==="top-right"||item.position==="bottom-right"?0.78:0.5))*100)}" /></div><div class="form-field full"><label>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"Icon Y":"Y Position"} (<span id="edPosYLbl">${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffY||0)):Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}</span>${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"px":"%"})</label><input id="edPosY" type="range" min="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"-100":"-50"}" max="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"100":"150"}" step="1" data-def="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?"0":String(Math.round((1-(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100))}" value="${(window._selectedSubTarget==="icon"&&item.socialPlatform)?Math.round(Number(item.iconOffY||0)):Math.round((typeof item.yPct==="number"?item.yPct:(item.position==="top"||item.position==="top-left"||item.position==="top-right"?0.18:item.position==="bottom"||item.position==="bottom-left"||item.position==="bottom-right"?0.75:0.5))*100)}" /></div></div><div class="pos-nudge-row"><button class="pos-nudge-btn" id="edMoveL" type="button">←</button><button class="pos-nudge-btn" id="edMoveU" type="button">↑</button><button class="pos-nudge-btn" id="edMoveD" type="button">↓</button><button class="pos-nudge-btn" id="edMoveR" type="button">→</button><button class="pos-nudge-btn" id="edMoveReset" type="button" style="font-size:12px;">Center</button></div></div>
@@ -8028,6 +8163,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             $("edShClr").oninput = (e) => { item.shadowColor = e.target.value; refreshAll(); };
             $("edHighlightWord").oninput = (e) => { item.highlight = e.target.value; refreshAll(); };
             $("edHighlightClr").oninput = (e) => { item.highlightColor = e.target.value; refreshAll(); };
+            if ($("edAllowDup")) $("edAllowDup").onchange = (e) => { pushHistory(); item.allowDuplicate = Boolean(e.target.checked); refreshAll(); };
             $("edSocialPlatform").onchange = (e) => {
               pushHistory();
               item.socialPlatform = e.target.value;
@@ -8131,7 +8267,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     <button class="btn" id="edZBackward" type="button">↓ Send Backward</button>
                     <button class="btn" id="edZForward" type="button">↑ Bring Forward</button>
                   </div></div>
-                <div class="cc-set-pane" id="brP_msk"><div class="form-grid"><div class="form-field"><label>Mask</label><select class="form-sel" id="edMask"><option value="none" ${!item.mask||item.mask==="none"||item.mask==="fullscreen"?"selected":""}>Full Screen (None)</option><option value="circle" ${item.mask==="circle"?"selected":""}>Circle</option><option value="rounded" ${item.mask==="rounded"?"selected":""}>Rounded</option><option value="pill" ${item.mask==="pill"?"selected":""}>Pill</option><option value="diamond" ${item.mask==="diamond"?"selected":""}>Diamond</option><option value="split-left" ${item.mask==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.mask==="split-right"?"selected":""}>Split Right</option><option value="split-up" ${item.mask==="split-up"?"selected":""}>Split Up</option><option value="split-down" ${item.mask==="split-down"?"selected":""}>Split Down</option></select></div><div class="form-field"><label>Transition${((Number(item.end||0)-Number(item.start||0))<1.0) ? " <span style=\"color:#fbbf24;font-size:10px;\">(Blocked &lt;1.0s)</span>" : ""}</label><select class="form-sel" id="edTrans"><option value="zoom" ${item.transition==="zoom"?"selected":""}>zoom</option><option value="whip-pan" ${item.transition==="whip-pan"?"selected":""}>whip-pan</option><option value="paper-roll" ${item.transition==="paper-roll"?"selected":""}>paper-roll</option><option value="paper-cut" ${item.transition==="paper-cut"?"selected":""}>paper-cut</option><option value="dissolve" ${item.transition==="dissolve"?"selected":""}>dissolve</option><option value="fade" ${item.transition==="fade"?"selected":""}>fade</option><option value="slide" ${item.transition==="slide"?"selected":""}>slide (right)</option><option value="slide-left" ${item.transition==="slide-left"?"selected":""}>slide-left</option><option value="slide-up" ${item.transition==="slide-up"?"selected":""}>slide-up</option><option value="slide-down" ${item.transition==="slide-down"?"selected":""}>slide-down</option><option value="glitch" ${item.transition==="glitch"?"selected":""}>glitch</option><option value="iris-circle" ${item.transition==="iris-circle"?"selected":""}>iris-circle</option><option value="curtain" ${item.transition==="curtain"?"selected":""}>curtain</option><option value="spin-zoom" ${item.transition==="spin-zoom"?"selected":""}>spin-zoom</option><option value="blur-in" ${item.transition==="blur-in"?"selected":""}>blur-in</option><option value="light-leak" ${item.transition==="light-leak"?"selected":""}>light-leak</option><option value="flash" ${item.transition==="flash"?"selected":""}>flash</option><option value="film-roll" ${item.transition==="film-roll"?"selected":""}>film-roll</option><option value="bw-fade" ${item.transition==="bw-fade"?"selected":""}>bw-fade</option><option value="cut" ${item.transition==="cut"?"selected":""}>cut</option></select></div><div class="form-field full"><label>Mask Feather (<span id="edBrMskFthLbl">${Number(item.maskFeather || 0)}</span>px)</label><input id="edBrMskFth" type="range" data-def="0" min="0" max="48" step="1" value="${Number(item.maskFeather || 0)}" /></div></div></div>
+                <div class="cc-set-pane" id="brP_msk"><div class="form-grid"><div class="form-field"><label>Mask</label><select class="form-sel" id="edMask"><option value="none" ${!item.mask||item.mask==="none"||item.mask==="fullscreen"?"selected":""}>Full Screen (None)</option><option value="circle" ${item.mask==="circle"?"selected":""}>Circle</option><option value="rounded" ${item.mask==="rounded"?"selected":""}>Rounded</option><option value="pill" ${item.mask==="pill"?"selected":""}>Pill</option><option value="diamond" ${item.mask==="diamond"?"selected":""}>Diamond</option><option value="split-left" ${item.mask==="split-left"?"selected":""}>Split Left</option><option value="split-right" ${item.mask==="split-right"?"selected":""}>Split Right</option><option value="split-up" ${item.mask==="split-up"?"selected":""}>Split Up</option><option value="split-down" ${item.mask==="split-down"?"selected":""}>Split Down</option></select></div><div class="form-field"><label>Transition${((Number(item.end||0)-Number(item.start||0))<1.0) ? " <span style=\"color:#fbbf24;font-size:10px;\">(Blocked &lt;1.0s)</span>" : ""}</label><select class="form-sel" id="edTrans"><option value="zoom" ${item.transition==="zoom"?"selected":""}>zoom</option><option value="whip-pan" ${item.transition==="whip-pan"?"selected":""}>whip-pan</option><option value="paper-roll" ${item.transition==="paper-roll"?"selected":""}>paper-roll</option><option value="paper-cut" ${item.transition==="paper-cut"?"selected":""}>paper-cut</option><option value="dissolve" ${item.transition==="dissolve"?"selected":""}>dissolve</option><option value="fade" ${item.transition==="fade"?"selected":""}>fade</option><option value="slide" ${item.transition==="slide"?"selected":""}>slide (right)</option><option value="slide-left" ${item.transition==="slide-left"?"selected":""}>slide-left</option><option value="slide-up" ${item.transition==="slide-up"?"selected":""}>slide-up</option><option value="slide-down" ${item.transition==="slide-down"?"selected":""}>slide-down</option><option value="glitch" ${item.transition==="glitch"?"selected":""}>glitch</option><option value="iris-circle" ${item.transition==="iris-circle"?"selected":""}>iris-circle</option><option value="curtain" ${item.transition==="curtain"?"selected":""}>curtain</option><option value="spin-zoom" ${item.transition==="spin-zoom"?"selected":""}>spin-zoom</option><option value="blur-in" ${item.transition==="blur-in"?"selected":""}>blur-in</option><option value="light-leak" ${item.transition==="light-leak"?"selected":""}>light-leak</option><option value="flash" ${item.transition==="flash"?"selected":""}>flash</option><option value="film-roll" ${item.transition==="film-roll"?"selected":""}>film-roll</option><option value="bw-fade" ${item.transition==="bw-fade"?"selected":""}>bw-fade</option><option value="crimson-bleed" ${item.transition==="crimson-bleed"?"selected":""}>crimson-bleed (B&amp;W + Red)</option><option value="ink-bleed" ${item.transition==="ink-bleed"?"selected":""}>ink-bleed (B&amp;W + Accent)</option><option value="noir-slam" ${item.transition==="noir-slam"?"selected":""}>noir-slam</option><option value="red-flash" ${item.transition==="red-flash"?"selected":""}>red-flash</option><option value="film-burn" ${item.transition==="film-burn"?"selected":""}>film-burn</option><option value="shutter-snap" ${item.transition==="shutter-snap"?"selected":""}>shutter-snap</option><option value="split-tear" ${item.transition==="split-tear"?"selected":""}>split-tear</option><option value="glitch-reveal" ${item.transition==="glitch-reveal"?"selected":""}>glitch-reveal</option><option value="cut" ${item.transition==="cut"?"selected":""}>cut</option></select></div><div class="form-field"><label>Reveal Ink Color</label><input id="edBrAccentClr" type="color" value="${escapeHtml(item.accentColor || "#b91c1c")}" style="height:28px;padding:2px;background:transparent;border:1px solid rgba(255,255,255,0.2);border-radius:6px;width:100%;" /></div><div class="form-field full"><label>Mask Feather (<span id="edBrMskFthLbl">${Number(item.maskFeather || 0)}</span>px)</label><input id="edBrMskFth" type="range" data-def="0" min="0" max="48" step="1" value="${Number(item.maskFeather || 0)}" /></div></div></div>
                 <div class="cc-set-pane" id="brP_sfx"><div class="form-field"><label>SFX <button type="button" class="cue-ed-btn" id="edTestSfx" style="height:18px;padding:0 5px;">🔊</button></label><select class="form-sel" id="edSfx">${[["none","None"],["whoosh-fast","whoosh-fast"],["whoosh-deep","whoosh-deep"],["cinematic-whoosh","cinematic-whoosh"],["swoosh-up","swoosh-up"],["swoosh-down","swoosh-down"],["whip-pan","whip-pan"],["slide-sfx","slide-sfx"],["transition-sweep","transition-sweep"],["zoom-whoosh","zoom-whoosh"],["subdrop","subdrop"],["bass-drop","bass-drop"],["boom-deep","boom-deep"],["trailer-boom","trailer-boom"],["riser-short","riser-short"],["pop-bubble","pop-bubble"],["click-ui","click-ui"],["snap","snap"],["ding-bright","ding-bright"],["bell-soft","bell-soft"],["sparkle","sparkle"],["paper-flip","paper-flip"],["paper-tear","paper-tear"],["camera-snap","camera-snap"],["shutter","shutter"],["glitch-short","glitch-short"],["zap","zap"]].map(([v,lbl])=>`<option value="${v}" ${item.sfx===v||(v==="whoosh-fast"&&item.sfx==="whoosh")?"selected":""}>${lbl}</option>`).join("")}${item.sfx && !["none","whoosh-fast","whoosh-deep","cinematic-whoosh","swoosh-up","swoosh-down","whip-pan","slide-sfx","transition-sweep","zoom-whoosh","subdrop","bass-drop","boom-deep","trailer-boom","riser-short","pop-bubble","click-ui","snap","ding-bright","bell-soft","sparkle","paper-flip","paper-tear","camera-snap","shutter","glitch-short","zap","whoosh"].includes(item.sfx) ? `<option value="${escapeHtml(item.sfx)}" selected>${escapeHtml(item.sfx)}</option>` : ""}</select></div></div>
                 <div class="cc-set-pane" id="brP_flip"><div class="form-grid"><div class="form-field"><label>Mirror / Flip</label><select class="form-sel" id="edFlip"><option value="0" ${!item.flipH?"selected":""}>Normal</option><option value="1" ${item.flipH?"selected":""}>Mirror H</option></select></div><div class="form-field"><label>Rotate</label><select class="form-sel" id="edRot"><option value="0" ${!item.rotate?"selected":""}>0°</option><option value="90" ${item.rotate===90?"selected":""}>90°</option><option value="180" ${item.rotate===180?"selected":""}>180°</option><option value="270" ${item.rotate===270?"selected":""}>270°</option></select></div></div></div>
 
@@ -8210,7 +8346,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             $("edTrans").onchange = (e) => {
               pushHistory();
               item.transition = e.target.value;
-              const trSfxMap = { "whip-pan": "whip-pan", "slide": "whoosh-fast", "slide-left": "slide-sfx", "slide-up": "swoosh-up", "slide-down": "swoosh-down", "zoom": "zoom-whoosh", "spin-zoom": "cinematic-whoosh", "paper-roll": "paper-flip", "paper-cut": "paper-tear", "glitch": "glitch-short", "flash": "camera-snap", "light-leak": "sparkle", "fade": "whoosh-fast", "dissolve": "bell-soft", "blur-in": "whoosh-fast", "cut": "none" };
+              const trSfxMap = { "whip-pan": "whip-pan", "slide": "whoosh-fast", "slide-left": "slide-sfx", "slide-up": "swoosh-up", "slide-down": "swoosh-down", "zoom": "zoom-whoosh", "spin-zoom": "cinematic-whoosh", "paper-roll": "paper-flip", "paper-cut": "paper-tear", "glitch": "glitch-short", "glitch-reveal": "glitch-short", "flash": "camera-snap", "red-flash": "camera-snap", "crimson-bleed": "subdrop", "ink-bleed": "subdrop", "noir-slam": "trailer-boom", "film-burn": "warm-swell", "shutter-snap": "shutter", "split-tear": "paper-tear", "light-leak": "sparkle", "fade": "whoosh-fast", "dissolve": "bell-soft", "blur-in": "whoosh-fast", "cut": "none" };
               if (trSfxMap[item.transition] && (!item.sfx || item.sfx === "whoosh" || item.sfx === "whoosh-fast" || item.sfx === "none")) {
                 item.sfx = trSfxMap[item.transition];
                 if ($("edSfx")) $("edSfx").value = item.sfx;
@@ -8218,6 +8354,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               refreshAll();
             };
             $("edMask").onchange = (e) => { pushHistory(); item.mask = e.target.value; refreshAll(); };
+            if ($("edBrAccentClr")) $("edBrAccentClr").oninput = (e) => { item.accentColor = e.target.value; refreshAll(); };
             $("edTrack").onchange = (e) => { pushHistory(); item.track = Math.max(0, parseInt(e.target.value, 10) || 0); state.mediaTracks = Math.max(state.mediaTracks, item.track + 1); refreshAll(); };
             $("edSfx").onchange = (e) => { pushHistory(); item.sfx = e.target.value; auditionSfx(item.sfx); refreshAll(); };
             $("edTestSfx").onclick = () => auditionSfx(item.sfx || "whoosh");
@@ -8897,8 +9034,84 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
         addCamCueBtn.addEventListener("click", () => addCueAtPlayhead("cam"));
 
         // Cinematic SFX Helpers (Layer Hierarchy + Riser endAt Anchor + Music Effects Evaluator)
+        function analyzeSfxBuffer(buf) {
+          const rawDur = Math.max(0.05, Number(buf && buf.duration) || 0.25);
+          const fallback = { rawDur, trimStart: 0, trimEnd: rawDur, trimmedDur: rawDur, peakOffset: 0, peaks: new Array(120).fill(0.1) };
+          if (!buf || typeof buf.getChannelData !== "function" || !buf.length) return fallback;
+          try {
+            const sr = buf.sampleRate || 44100;
+            const totalS = buf.length;
+            const nCh = Math.max(1, Math.min(2, buf.numberOfChannels || 1));
+            const chs = [];
+            for (let c = 0; c < nCh; c++) chs.push(buf.getChannelData(c));
+            // Stride so even 30s 48kHz stereo SFX finishes in <5ms on mobile
+            const stride = Math.max(1, Math.floor(totalS / 48000));
+            let maxAmp = 0;
+            let peakIdx = 0;
+            for (let i = 0; i < totalS; i += stride) {
+              let v = 0;
+              for (let c = 0; c < nCh; c++) {
+                const a = Math.abs(chs[c][i] || 0);
+                if (a > v) v = a;
+              }
+              if (v > maxAmp) { maxAmp = v; peakIdx = i; }
+            }
+            const thresh = Math.max(0.008, maxAmp * 0.025);
+            let iStart = 0;
+            for (let i = 0; i < totalS; i += stride) {
+              let v = 0;
+              for (let c = 0; c < nCh; c++) { const a = Math.abs(chs[c][i] || 0); if (a > v) v = a; }
+              if (v >= thresh) { iStart = i; break; }
+            }
+            let iEnd = totalS - 1;
+            for (let i = totalS - 1; i >= iStart; i -= stride) {
+              let v = 0;
+              for (let c = 0; c < nCh; c++) { const a = Math.abs(chs[c][i] || 0); if (a > v) v = a; }
+              if (v >= thresh) { iEnd = Math.min(totalS - 1, i + stride); break; }
+            }
+            const trimStart = Math.max(0, Math.min(rawDur - 0.05, iStart / sr));
+            const trimEnd = Math.max(trimStart + 0.05, Math.min(rawDur, iEnd / sr));
+            const trimmedDur = Math.max(0.05, trimEnd - trimStart);
+            const peakOffset = Math.max(0, Math.min(trimmedDur, (peakIdx / sr) - trimStart));
+            const bars = 120;
+            const peaks = new Array(bars);
+            const spanS = Math.max(1, iEnd - iStart);
+            const barS = Math.max(1, Math.floor(spanS / bars));
+            const innerHop = Math.max(1, Math.floor(barS / 18));
+            const normMax = Math.max(0.001, maxAmp);
+            for (let b = 0; b < bars; b++) {
+              const s0 = iStart + b * barS;
+              const s1 = Math.min(iEnd, s0 + barS);
+              let pk = 0;
+              for (let j = s0; j < s1; j += innerHop) {
+                for (let c = 0; c < nCh; c++) {
+                  const a = Math.abs(chs[c][j] || 0);
+                  if (a > pk) pk = a;
+                }
+              }
+              peaks[b] = Number((pk / normMax).toFixed(3));
+            }
+            return { rawDur, trimStart, trimEnd, trimmedDur, peakOffset, peaks };
+          } catch (e) {
+            return fallback;
+          }
+        }
+        function getSfxMeta(type) {
+          if (!state.sfxMetaMap) return null;
+          const tk = String(type || "").toLowerCase();
+          return state.sfxMetaMap[tk] || state.sfxMetaMap[String(type || "")] || null;
+        }
+        function getSfxVisualDur(s) {
+          if (!s) return 0.4;
+          if (Number.isFinite(Number(s.duration)) && Number(s.duration) > 0.05) return Number(s.duration);
+          const meta = getSfxMeta(s.type);
+          if (meta && Number.isFinite(meta.trimmedDur) && meta.trimmedDur > 0.05) return meta.trimmedDur;
+          return estimateSfxDuration(s.type, s.duration);
+        }
         function estimateSfxDuration(type, explicitDur) {
           if (Number.isFinite(Number(explicitDur)) && Number(explicitDur) > 0.05) return Number(explicitDur);
+          const meta = getSfxMeta(type);
+          if (meta && Number.isFinite(meta.trimmedDur) && meta.trimmedDur > 0.05) return meta.trimmedDur;
           const tk = String(type || "").toLowerCase();
           if (/riser-long/.test(tk)) return 1.35;
           if (/rise|riser|swell|reverse-whoosh|build-up|warp/.test(tk)) return 0.65;
@@ -8997,12 +9210,28 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const _upSfxBuf = (state.sfxAssetMap && (state.sfxAssetMap[tKey] || state.sfxAssetMap[String(type)])) || null;
           if (_upSfxBuf) {
             try {
+              const _meta = getSfxMeta(tKey);
+              const _bufDur = Math.max(0.05, Number(_upSfxBuf.duration) || 0.25);
+              const _rawOff = (opts && Number.isFinite(Number(opts.offset))) ? Number(opts.offset) : (_meta ? _meta.trimStart : 0);
+              const _off = Math.max(0, Math.min(_bufDur - 0.05, _rawOff));
+              const _rawPlay = (opts && Number.isFinite(Number(opts.duration)) && Number(opts.duration) > 0.05)
+                ? Number(opts.duration)
+                : (_meta ? _meta.trimmedDur : (_bufDur - _off));
+              const _playDur = Math.max(0.05, Math.min(_bufDur - _off, _rawPlay));
+              const _t0 = Math.max(0, atTime);
               const s = audioCtx.createBufferSource();
               s.buffer = _upSfxBuf;
+              if (Math.abs(pitchJ - 1.0) > 0.002) s.playbackRate.setValueAtTime(pitchJ, _t0);
               const g = audioCtx.createGain();
-              g.gain.value = 0.85;
+              // destNode already carries sfxV (volume * layer * gainJ) and stereo pan; apply click-free 25ms tail fade
+              const _fadeT = Math.min(0.025, _playDur * 0.25);
+              g.gain.setValueAtTime(1.0, _t0);
+              if (_playDur > _fadeT + 0.01) {
+                g.gain.setValueAtTime(1.0, _t0 + _playDur - _fadeT);
+              }
+              g.gain.linearRampToValueAtTime(0.0001, _t0 + _playDur);
               s.connect(g); g.connect(destNode);
-              s.start(atTime);
+              s.start(_t0, _off, _playDur);
               return;
             } catch (e) { console.warn("Uploaded SFX playback fallback:", e); }
           }
@@ -9283,7 +9512,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
         const syncFsControls = (t) => {
-          const d = state.duration || 0;
+          const d = (typeof getTimelineDur === "function" ? getTimelineDur() : state.duration) || state.duration || 0;
           if ($("fsTimeLbl")) $("fsTimeLbl").textContent = `${fmt(t)} / ${fmt(d)}`;
           if ($("fsSeekSlider") && d > 0 && !window._fsSeeking) {
             $("fsSeekSlider").value = String(Math.round((t / d) * 1000));
@@ -9709,17 +9938,27 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const a = kfs[i], b = kfs[i + 1];
             const ta = Number(a.time || 0), tb = Number(b.time || 0);
             if (t >= ta && t <= tb) {
-              const u = tb > ta ? (t - ta) / (tb - ta) : 0;
+              const rawU = tb > ta ? Math.max(0, Math.min(1, (t - ta) / (tb - ta))) : 0;
+              const easeName = String(b.ease || a.ease || item.kfEase || "ease-out").toLowerCase();
+              let u = rawU;
+              if (easeName === "ease-out" || easeName === "out") u = 1 - Math.pow(1 - rawU, 3);
+              else if (easeName === "ease-in" || easeName === "in") u = rawU * rawU * rawU;
+              else if (easeName === "ease-in-out" || easeName === "smooth") u = rawU < 0.5 ? 4 * rawU * rawU * rawU : 1 - Math.pow(-2 * rawU + 2, 3) / 2;
+              else if (easeName === "spring") { const c1 = 1.4, c3 = c1 + 1; u = 1 + c3 * Math.pow(rawU - 1, 3) + c1 * Math.pow(rawU - 1, 2); }
               const lerp = (ka, kb, def) => {
                 const va = ka != null ? Number(ka) : def, vb = kb != null ? Number(kb) : def;
                 return va + (vb - va) * u;
               };
+              const hasWipe = a.wipe != null || b.wipe != null;
+              const wipeVal = hasWipe ? Math.max(0, Math.min(1, lerp(a.wipe, b.wipe, 1))) : null;
               return {
                 scale: lerp(a.scale, b.scale, Number(item.scale || item.overlayScale || 1)),
                 xPct: lerp(a.xPct, b.xPct, typeof item.xPct === "number" ? item.xPct : 0.5),
                 yPct: lerp(a.yPct, b.yPct, typeof item.yPct === "number" ? item.yPct : 0.5),
                 opacity: lerp(a.opacity, b.opacity, item.opacity != null ? Number(item.opacity) : 1),
                 rotate: lerp(a.rotate, b.rotate, Number(item.rotate || 0)),
+                wipe: wipeVal,
+                wipeDir: String(b.wipeDir || a.wipeDir || item.wipeDir || "right").toLowerCase(),
               };
             }
           }
@@ -10217,6 +10456,16 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (bClrCss !== "none") ctx2d.filter = bClrCss;
           ctx2d.imageSmoothingEnabled = true;
           ctx2d.imageSmoothingQuality = "high";
+          if (bKf && bKf.wipe != null && bKf.wipe < 0.999) {
+            const wp = Math.max(0, Math.min(1, Number(bKf.wipe)));
+            const wd = String(bKf.wipeDir || "right").toLowerCase();
+            ctx2d.beginPath();
+            if (wd === "left") ctx2d.rect(vx + vw * (1 - wp), vy, vw * wp, vh);
+            else if (wd === "up") ctx2d.rect(vx, vy + vh * (1 - wp), vw, vh * wp);
+            else if (wd === "down") ctx2d.rect(vx, vy, vw, vh * wp);
+            else ctx2d.rect(vx, vy, vw * wp, vh);
+            ctx2d.clip();
+          }
           if (bCue.flipH || kfBRot) {
             const cx = vx + vw * 0.5, cy = vy + vh * 0.5;
             ctx2d.translate(cx, cy);
@@ -10740,6 +10989,149 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               const sc = 1.15 - 0.15 * ease;
               ctx2d.globalAlpha = Math.min(1, ease * 2) * op;
               drawSrc(rx + (rw - rw * sc) * 0.5, ry + (rh - rh * sc) * 0.5, rw * sc, rh * sc);
+            } else if (tr === "crimson-bleed" || tr === "ink-bleed") {
+              const bleedClr = tr === "crimson-bleed" ? "#b91c1c" : String(bCue.accentColor || "#b91c1c");
+              const cDur = Math.max(0.45, Math.min(0.85, (bCue.end - bCue.start) * 0.52));
+              const bp = Math.max(0, Math.min(1, elapsed / cDur));
+              const be = 1 - Math.pow(1 - bp, 3);
+              const sc = 1.08 - 0.08 * be;
+              ctx2d.save();
+              ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + "grayscale(100%) contrast(1.24) brightness(0.92)";
+              ctx2d.globalAlpha = Math.min(1, bp * 3.2) * op;
+              drawSrc(rx + (rw - rw * sc) * 0.5, ry + (rh - rh * sc) * 0.5, rw * sc, rh * sc);
+              ctx2d.restore();
+              // Organic multi-lobe ink bleed wash spreading across the B&W image
+              ctx2d.save();
+              ctx2d.beginPath();
+              ctx2d.rect(vx, vy, vw, vh);
+              ctx2d.clip();
+              const maxR = Math.hypot(vw, vh) * (0.28 + 0.55 * be);
+              const cxB = vx + vw * 0.52;
+              const cyB = vy + vh * 0.44;
+              const rg = ctx2d.createRadialGradient(cxB, cyB, maxR * 0.04, cxB, cyB, maxR);
+              rg.addColorStop(0, hexToRgba(bleedClr, 0.72 * (1 - bp * 0.42)));
+              rg.addColorStop(0.55, hexToRgba(bleedClr, 0.36 * (1 - bp * 0.32)));
+              rg.addColorStop(1, "rgba(0,0,0,0)");
+              ctx2d.globalCompositeOperation = "multiply";
+              ctx2d.fillStyle = rg;
+              ctx2d.fillRect(vx, vy, vw, vh);
+              // Subtle secondary splatter edge lobes
+              ctx2d.globalCompositeOperation = "source-over";
+              ctx2d.fillStyle = hexToRgba(bleedClr, 0.38 * Math.max(0, 1 - bp * 0.65));
+              const lobes = [[0.22, 0.18, 0.16], [0.80, 0.24, 0.14], [0.16, 0.78, 0.18], [0.78, 0.82, 0.15]];
+              for (let li = 0; li < lobes.length; li++) {
+                const [lx, ly, lr] = lobes[li];
+                ctx2d.beginPath();
+                ctx2d.arc(vx + vw * lx, vy + vh * ly, Math.hypot(vw, vh) * lr * be, 0, Math.PI * 2);
+                ctx2d.fill();
+              }
+              ctx2d.restore();
+            } else if (tr === "noir-slam") {
+              const sp = Math.max(0, Math.min(1, elapsed / 0.28));
+              const se = 1 - Math.pow(1 - sp, 4);
+              const sc = 1.24 - 0.24 * se;
+              const shAmp = sp < 0.65 ? (1 - sp / 0.65) * Math.min(vw, vh) * 0.012 : 0;
+              const sx = shAmp ? Math.sin(elapsed * 95) * shAmp : 0;
+              const sy = shAmp ? Math.cos(elapsed * 112) * shAmp : 0;
+              ctx2d.save();
+              ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + "grayscale(100%) contrast(1.32) brightness(0.90)";
+              ctx2d.globalAlpha = op;
+              drawSrc(rx + sx + (rw - rw * sc) * 0.5, ry + sy + (rh - rh * sc) * 0.5, rw * sc, rh * sc);
+              ctx2d.restore();
+              const vg = ctx2d.createRadialGradient(vx + vw * 0.5, vy + vh * 0.5, Math.min(vw, vh) * 0.22, vx + vw * 0.5, vy + vh * 0.5, Math.hypot(vw, vh) * 0.58);
+              vg.addColorStop(0, "rgba(0,0,0,0)");
+              vg.addColorStop(1, `rgba(0,0,0,${0.72 * op})`);
+              ctx2d.fillStyle = vg;
+              ctx2d.fillRect(vx, vy, vw, vh);
+            } else if (tr === "red-flash") {
+              drawSrc(rx, ry, rw, rh);
+              if (elapsed < 0.16) {
+                const a = 1 - elapsed / 0.16;
+                ctx2d.fillStyle = `rgba(220,38,38,${0.88 * a})`;
+                ctx2d.fillRect(vx, vy, vw, vh);
+              }
+            } else if (tr === "film-burn") {
+              const fp = Math.max(0, Math.min(1, elapsed / 0.45));
+              drawSrc(rx, ry, rw, rh);
+              if (fp < 1) {
+                const sweepX = vx + vw * (fp * 1.4 - 0.2);
+                const bg = ctx2d.createLinearGradient(sweepX - vw * 0.35, vy, sweepX + vw * 0.35, vy + vh * 0.4);
+                bg.addColorStop(0, "rgba(0,0,0,0)");
+                bg.addColorStop(0.42, `rgba(245,158,11,${0.72 * (1 - fp)})`);
+                bg.addColorStop(0.55, `rgba(254,243,199,${0.65 * (1 - fp)})`);
+                bg.addColorStop(0.75, `rgba(234,88,12,${0.55 * (1 - fp)})`);
+                bg.addColorStop(1, "rgba(0,0,0,0)");
+                ctx2d.save();
+                ctx2d.globalCompositeOperation = "screen";
+                ctx2d.fillStyle = bg;
+                ctx2d.fillRect(vx, vy, vw, vh);
+                ctx2d.restore();
+              }
+            } else if (tr === "shutter-snap") {
+              const kp = Math.max(0, Math.min(1, elapsed / 0.26));
+              const ke = 1 - Math.pow(1 - kp, 3);
+              ctx2d.save();
+              ctx2d.filter = (ctx2d.filter && ctx2d.filter !== "none" ? ctx2d.filter + " " : "") + "grayscale(100%) contrast(1.22)";
+              drawSrc(rx, ry, rw, rh);
+              ctx2d.restore();
+              if (kp < 1) {
+                const bladeH = vh * 0.52 * (1 - ke);
+                ctx2d.fillStyle = "#05070a";
+                ctx2d.fillRect(vx, vy, vw, bladeH);
+                ctx2d.fillRect(vx, vy + vh - bladeH, vw, bladeH);
+              }
+              if (elapsed < 0.08) {
+                ctx2d.fillStyle = `rgba(255,255,255,${0.55 * (1 - elapsed / 0.08)})`;
+                ctx2d.fillRect(vx, vy, vw, vh);
+              }
+            } else if (tr === "split-tear") {
+              const tp = Math.max(0, Math.min(1, elapsed / 0.36));
+              const te = 1 - Math.pow(1 - tp, 3);
+              const halfGap = (vw * 0.55) * te;
+              const midX = vx + vw * 0.5;
+              ctx2d.save();
+              ctx2d.beginPath();
+              const segs = 12;
+              for (let si = 0; si <= segs; si++) {
+                const yy = vy + (si / segs) * vh;
+                const jag = ((si % 2 === 0 ? -1 : 1) * vw * 0.018);
+                if (si === 0) ctx2d.moveTo(midX - halfGap + jag, yy);
+                else ctx2d.lineTo(midX - halfGap + jag, yy);
+              }
+              for (let si = segs; si >= 0; si--) {
+                const yy = vy + (si / segs) * vh;
+                const jag = ((si % 2 === 0 ? 1 : -1) * vw * 0.018);
+                ctx2d.lineTo(midX + halfGap + jag, yy);
+              }
+              ctx2d.closePath();
+              ctx2d.clip();
+              drawSrc(rx, ry, rw, rh);
+              ctx2d.restore();
+              if (tp < 0.92) {
+                ctx2d.save();
+                ctx2d.strokeStyle = `rgba(248,250,252,${0.75 * (1 - tp)})`;
+                ctx2d.lineWidth = Math.max(2, vw * 0.004);
+                ctx2d.beginPath();
+                ctx2d.moveTo(midX - halfGap, vy); ctx2d.lineTo(midX - halfGap, vy + vh);
+                ctx2d.moveTo(midX + halfGap, vy); ctx2d.lineTo(midX + halfGap, vy + vh);
+                ctx2d.stroke();
+                ctx2d.restore();
+              }
+            } else if (tr === "glitch-reveal") {
+              const gp = Math.max(0, Math.min(1, elapsed / 0.28));
+              if (gp < 1) {
+                const offX = (1 - gp) * vw * 0.035 * Math.sin(elapsed * 120);
+                drawSrc(rx + offX, ry, rw, rh);
+                ctx2d.save();
+                ctx2d.globalCompositeOperation = "screen";
+                ctx2d.fillStyle = `rgba(239,68,68,${0.26 * (1 - gp)})`;
+                ctx2d.fillRect(vx + offX, vy + vh * 0.18, vw, vh * 0.14);
+                ctx2d.fillStyle = `rgba(34,211,238,${0.26 * (1 - gp)})`;
+                ctx2d.fillRect(vx - offX, vy + vh * 0.56, vw, vh * 0.12);
+                ctx2d.restore();
+              } else {
+                drawSrc(rx, ry, rw, rh);
+              }
             } else if (tr === "flash") {
               drawSrc(rx, ry, rw, rh);
               if (elapsed < 0.12) { ctx2d.fillStyle = `rgba(255,255,255,${1 - elapsed / 0.12})`; ctx2d.fillRect(vx, vy, vw, vh); }
@@ -11161,16 +11553,37 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             if (t < x.start || t > x.end) return false;
             if (!String(x.title || x.text || "").trim().length) return false;
             if (x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId)) return false;
-            if (dynActiveNow && !x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state) {
-              const xLbl = String(x.title || x.text || "").trim().toLowerCase();
-              const isDup = window.DynamicEngine.state.gfxList.some((g) => {
-                if (!g) return false;
-                const gs = Number(g.start || 0), ge = Number(g.end != null ? g.end : gs + 3);
-                if (t < gs || t > ge) return false;
-                const gLbl = String((g.params && (g.params.label || g.params.title || g.params.text)) || g.name || "").trim().toLowerCase();
-                return gLbl && xLbl && (gLbl === xLbl || gLbl.includes(xLbl) || xLbl.includes(gLbl));
-              });
-              if (isDup) return false;
+            if (dynActiveNow && !x.isDynamicGfx && !x.allowDuplicate && window.DynamicEngine && window.DynamicEngine.state) {
+              // Intentional stylized repeat layers (echo, watermark, stamp, outline, kinetic-bg, marquee, ticker, low-opacity bg) bypass dedup
+              const _xStyle = String(x.style || "").toLowerCase();
+              const _xOp = x.opacity != null ? Number(x.opacity) : (x.bgOpacity != null ? Number(x.bgOpacity) : 1);
+              const _isStylizedRepeat = /(echo|watermark|outline|stamp|kinetic-bg|marquee|shadow-repeat|ticker)/.test(_xStyle) || _xOp < 0.45;
+              if (!_isStylizedRepeat) {
+                const xNorm = String(x.title || x.text || "").replace(/\s+/g, " ").trim().toLowerCase();
+                const _yFromPos = (pos, yPct) => {
+                  if (yPct != null && Number.isFinite(Number(yPct))) return Number(yPct) / 100;
+                  const ps = String(pos || "").toLowerCase();
+                  if (/top/.test(ps)) return 0.16;
+                  if (/bottom|lower/.test(ps)) return 0.80;
+                  return 0.50;
+                };
+                const _xY = _yFromPos(x.position, x.yPct);
+                const isDup = window.DynamicEngine.state.gfxList.some((g) => {
+                  if (!g || g.allowDuplicate) return false;
+                  const gs = Number(g.start || 0), ge = Number(g.end != null ? g.end : gs + 3);
+                  if (t < gs || t > ge) return false;
+                  const gp = g.params || {};
+                  const gCands = [gp.label, gp.title, gp.text, gp.headline, gp.heading, gp.line1, gp.word, gp.copy, gp.badge, g.name]
+                    .map((v) => String(v || "").replace(/\s+/g, " ").trim().toLowerCase())
+                    .filter(Boolean);
+                  // Strict exact normalized match only (never block short accent words via .includes())
+                  if (!gCands.some((gLbl) => gLbl === xNorm)) return false;
+                  // Only suppress when both elements sit in a nearby vertical zone (allow top stamp + center/bottom headline)
+                  const _gY = g.anchorY != null && Number.isFinite(Number(g.anchorY)) ? Number(g.anchorY) : _yFromPos(g.position || gp.position, g.yPct);
+                  return Math.abs(_xY - _gY) < 0.24;
+                });
+                if (isDup) return false;
+              }
             }
             return true;
           }).sort((a, b) => (Number(a.track) || 0) - (Number(b.track) || 0));
@@ -12964,6 +13377,18 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const curT = Number(atSec || 0);
           const rawClips = (state.musicClips && state.musicClips.length) ? state.musicClips : (state.decodedMusic ? [{ start: 0, end: Math.max(1, state.duration || 999), offset: state.musicOffset || 0 }] : []);
           if (state.trackFlags["BGM"] && state.trackFlags["BGM"].muted) return;
+          const streamClips = rawClips.filter((mc) => !mc.muted && (mc.streamObj && mc.streamObj.el) && Number(mc.end || 0) > curT + 0.02);
+          streamClips.forEach((mc) => {
+            try {
+              const el = mc.streamObj.el;
+              const off = Math.max(0, Number(mc.offset || 0)) + Math.max(0, curT - Number(mc.start || 0));
+              el.volume = Math.max(0, Math.min(1, Number(mc.volume != null ? mc.volume : (parseFloat(musicVolSlider && musicVolSlider.value) || 0.10))));
+              if (Math.abs((el.currentTime || 0) - off) > 0.25) el.currentTime = off;
+              el.play().catch(() => {});
+              if (!window._activeStreamMusicEls) window._activeStreamMusicEls = [];
+              window._activeStreamMusicEls.push(el);
+            } catch {}
+          });
           const clips = rawClips.filter((mc) => !mc.muted && (mc.decodedAudio || state.decodedMusic) && Number(mc.end || 0) > curT + 0.02).sort((a, b) => Number(a.start || 0) - Number(b.start || 0));
           if (!clips.length) return;
           const ctx = ensurePreviewAudio();
@@ -13089,6 +13514,10 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
 
         function stopPreviewMusic() {
           _previewMusicGen++;
+          if (Array.isArray(window._activeStreamMusicEls)) {
+            window._activeStreamMusicEls.forEach((el) => { try { el.pause(); } catch {} });
+            window._activeStreamMusicEls = [];
+          }
           if (previewMusicNodes.length) {
             previewMusicNodes.forEach((n) => { try { n.src.stop(); } catch {} });
             previewMusicNodes = [];
@@ -13292,7 +13721,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               }
             }
           };
-          state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, resolveSfxStartTime(s), s.type, s.volume != null ? Number(s.volume) : 1.0, true, { pan: s.pan, layer: s.layer, duration: s.duration }));
+          state.sfxCues.forEach((s, i) => checkFire(`s_${i}`, resolveSfxStartTime(s), s.type, s.volume != null ? Number(s.volume) : 1.0, true, { pan: s.pan, layer: s.layer, duration: s.duration, offset: s.offset }));
           state.brollCues.forEach((b, i) => { if (getBrollTransHalf(b) > 0 || b.mediaType === "png") checkFire(`b_${i}`, getBrollSfxTriggerTime(b), b.sfx, 1.0, false, { layer: "transition" }); });
           state.popupCues.forEach((p, i) => checkFire(`p_${i}`, p.start, p.sfx, 1.0, false, { layer: "micro" }));
           lastAudioT = t;
@@ -14165,7 +14594,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 if (!s.type || s.type === "none" || !isTimeInAroll(effSfxT)) return;
                 const atT = Math.max(0, mapSrcToOut(effSfxT));
                 expScheduledTimes.push(atT);
-                scheduleSfxOrRecipe(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0, { pan: s.pan, layer: s.layer, duration: s.duration });
+                scheduleSfxOrRecipe(off, sfxMaster, s.type, atT, s.volume != null ? Number(s.volume) : 1.0, { pan: s.pan, layer: s.layer, duration: s.duration, offset: s.offset });
               });
               const expAutoCues = [];
               state.brollCues.forEach((b) => {
@@ -14415,6 +14844,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 const mot = bc.motion || "zoom-in";
                 if (!["none", "zoom-in", "ken-burns", "zoom-out", "pan-left", "pan-right"].includes(mot)) return false;
                 const tr = bc.transition || "fade";
+                if (/^(crimson-bleed|ink-bleed|noir-slam|red-flash|film-burn|shutter-snap|split-tear|glitch-reveal|bw-fade)$/.test(tr)) return false;
                 if (tr !== "cut" && tr !== "slide-right" && !Object.prototype.hasOwnProperty.call(GL_TRANS_MODE_MAP, tr)) return false;
                 return true;
               };
@@ -14457,8 +14887,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   else if (bg === "punchy") { bct *= 1.22; bs *= 1.28; bb *= 1.03; }
                   else if (bg === "bw") { bgr = 1; bct *= 1.20; }
                   brollImgsList.push({
-                    start: mapSrcToOut(bc.start),
-                    end: mapSrcToOut(bc.end),
+                    start: (Array.isArray(state.arollClips) && state.arollClips.some((c) => c && c.isGap)) ? Math.max(0, Math.min(outDur, Number(bc.start || 0))) : mapSrcToOut(bc.start),
+                    end: (Array.isArray(state.arollClips) && state.arollClips.some((c) => c && c.isGap)) ? Math.max(0, Math.min(outDur, Number(bc.end || 0))) : mapSrcToOut(bc.end),
                     path: ip,
                     layout: bc.layout || "fullscreen",
                     transition: bc.transition || "fade",
@@ -14490,15 +14920,22 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 }
               }
 
+              const _hasGapClips = Array.isArray(state.arollClips) && state.arollClips.some((c) => c && c.isGap);
+              const toExportOutT = (t) => _hasGapClips ? Math.max(0, Math.min(outDur, Number(t || 0))) : mapSrcToOut(t);
               const ptsSet = new Set([0, outDur]);
               const addPt = (v) => { if (Number.isFinite(v) && v >= 0 && v <= outDur) ptsSet.add(Number(v.toFixed(3))); };
-              const motionStep = 0.05;
+              const motionStep = 0.04;
               state.brollCues.forEach((b) => {
                 const fo = resolveMediaForCue(b);
                 if ((!fo || fo.isImage) && !nativeImgCueSet.has(b)) {
-                  const bs = mapSrcToOut(b.start), be = mapSrcToOut(b.end);
+                  const bs = toExportOutT(b.start), be = toExportOutT(b.end);
                   addPt(bs); addPt(be);
                   if (b.transition && b.transition !== "cut") {
+                    const trNm = String(b.transition || "");
+                    if (/^(crimson-bleed|ink-bleed|noir-slam|red-flash|film-burn|shutter-snap|split-tear|glitch-reveal|bw-fade)$/.test(trNm)) {
+                      const trLen = trNm === "bw-fade" ? Math.max(0.25, be - bs) : (trNm === "crimson-bleed" || trNm === "ink-bleed") ? Math.min(0.90, Math.max(0.45, (be - bs) * 0.55)) : trNm === "film-burn" ? 0.50 : trNm === "split-tear" ? 0.42 : trNm === "red-flash" ? 0.22 : 0.34;
+                      for (let dt = 0; dt <= Math.min(trLen, Math.max(0.05, be - bs)); dt += 0.04) addPt(bs + dt);
+                    }
                     const h = getBrollTransHalf(b); if (h > 0)
                     for (let dt = -h; dt <= h; dt += 0.05) { addPt(bs + dt); addPt(be + dt); }
                   }
@@ -14511,13 +14948,13 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 if (Array.isArray(b.highlights)) {
                   b.highlights.forEach((hl) => {
                     if (!hl) return;
-                    addPt(mapSrcToOut(Number(hl.start || 0)));
-                    addPt(mapSrcToOut(Number(hl.end || 0)));
+                    addPt(toExportOutT(Number(hl.start || 0)));
+                    addPt(toExportOutT(Number(hl.end || 0)));
                   });
                 }
               });
               state.popupCues.forEach((p) => {
-                const ps = mapSrcToOut(p.start), pe = mapSrcToOut(p.end);
+                const ps = toExportOutT(p.start), pe = toExportOutT(p.end);
                 addPt(ps); addPt(pe);
                 for (let dt = 0.05; dt <= 0.34; dt += 0.05) addPt(ps + dt);
                 for (let dt = 0.05; dt <= 0.21; dt += 0.05) addPt(pe - dt);
@@ -14529,7 +14966,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 }
               });
               (state.captionCues || []).forEach((c) => {
-                const cs = mapSrcToOut(c.start), ce = mapSrcToOut(c.end);
+                const cs = toExportOutT(c.start), ce = toExportOutT(c.end);
                 addPt(cs); addPt(ce);
                 const wCnt = (c.words || []).length;
                 for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
@@ -14552,8 +14989,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 window.DynamicEngine.state.gfxList.forEach((g) => {
                   const rawGs = Math.max(0, Number(g.start || 0));
                   const rawGe = Math.max(rawGs + 0.05, Number(g.end != null ? g.end : rawGs + 3));
-                  const gs = Math.max(0, mapSrcToOut(rawGs));
-                  const ge = Math.min(maxPt || mapSrcToOut(rawGe), mapSrcToOut(rawGe));
+                  const gs = Math.max(0, toExportOutT(rawGs));
+                  const ge = Math.min(maxPt || toExportOutT(rawGe), toExportOutT(rawGe));
                   if (ge <= gs) return;
                   const step = 0.04; // ~25 fps silky-smooth animation slices mapped to output timeline
                   for (let tt = gs; tt <= ge; tt += step) extraPts.push(Number(tt.toFixed(3)));
@@ -14581,33 +15018,35 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   : pts[si];
                 const e = pts[si + 1];
                 if (e - s <= 0.001) continue;
-                const midSrcT = mapOutToSrcSimple((s + e) * 0.5);
-                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
-                const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
-                const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
-                const activeDynGfx = (window.DynamicEngine && typeof window.DynamicEngine.hasActiveGfxAt === "function" && window.DynamicEngine.hasActiveGfxAt(midSrcT)) ? [true] : [];
+                const midOutT = (s + e) * 0.5;
+                const midSeg = (typeof getEdlSegAtOutT === "function") ? getEdlSegAtOutT(midOutT) : null;
+                const _midInGap = Boolean(midSeg && midSeg.kind !== "video");
+                const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midOutT >= x.start - h && midOutT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
+                const activePops = state.popupCues.filter((x) => midOutT >= x.start && midOutT <= x.end);
+                const activeCaps = (state.captionCues || []).filter((c) => midOutT >= c.start && midOutT <= c.end);
+                const activeDynGfx = (window.DynamicEngine && typeof window.DynamicEngine.hasActiveGfxAt === "function" && window.DynamicEngine.hasActiveGfxAt(midOutT)) ? [true] : [];
                 if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeDynGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
                 exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
                 ovCtx.clearRect(0, 0, w, h);
-                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
+                activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midOutT));
                 if (window.DynamicEngine && activeDynGfx.length) {
-                  window.DynamicEngine.renderDynamicGfxOnCanvas(ovCtx, midSrcT, w, h, null);
+                  window.DynamicEngine.renderDynamicGfxOnCanvas(ovCtx, midOutT, w, h, null);
                 }
-                drawPopups(ovCtx, 0, 0, w, h, midSrcT);
-                drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
+                drawPopups(ovCtx, 0, 0, w, h, midOutT);
+                drawBrandAndFinish(ovCtx, 0, 0, w, h, midOutT);
                 const dataUrl = ovCvs.toDataURL("image/png");
                 const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
                 if (ovB64) {
                   const ovName = `gpu_ov_${si}.png`;
                   await gpuFs.writeFile({ path: ovName, data: ovB64, directory: "CACHE" });
                   const ou = await gpuFs.getUri({ path: ovName, directory: "CACHE" });
-                  const splitImg = activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
-                  const fullPipImg = activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
+                  const splitImg = _midInGap ? null : activeImgs.find((x) => x.layout === "split-top" || x.layout === "split-bottom" || x.layout === "split-left" || x.layout === "split-right");
+                  const fullPipImg = _midInGap ? null : activeImgs.find((x) => { const f = resolveMediaForCue(x); return f && ((x.layout === "pip" || x.layout === "pip-circle") || ((x.layout || "fullscreen") === "fullscreen" && x.mediaType !== "png" && !f.hasAlpha)); });
                   const arLayout = splitImg ? splitImg.layout : (fullPipImg ? "pip-aroll" : "auto");
                   let ovArDx = 0, ovArDy = 0, ovArZoom = 1, ovArTrans = false, ovPipAlpha = 1;
                   if (splitImg) {
-                    const uOv = getUnifiedBrollTransition(splitImg, midSrcT, w, h);
+                    const uOv = getUnifiedBrollTransition(splitImg, midOutT, w, h);
                     if (uOv && uOv.isTransitioning) {
                       ovArTrans = true;
                       ovArDx = (uOv.arDx / w) * 2.0;
@@ -14616,7 +15055,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     }
                   }
                   if (fullPipImg) {
-                    const uPipOv = getUnifiedBrollTransition(fullPipImg, midSrcT, w, h);
+                    const uPipOv = getUnifiedBrollTransition(fullPipImg, midOutT, w, h);
                     if (uPipOv && uPipOv.isTransitioning) {
                       const hasAdjPrev = state.brollCues.some((ob) => ob !== fullPipImg && Math.abs((ob.end || 0) - (fullPipImg.start || 0)) < 0.14 && resolveMediaForCue(ob) && ((ob.layout === "pip" || ob.layout === "pip-circle") || ((ob.layout || "fullscreen") === "fullscreen" && ob.mediaType !== "png")));
                       if (uPipOv.outWin && (uPipOv.tr === "fade" || uPipOv.tr === "dissolve")) ovPipAlpha = 0;
@@ -16284,6 +16723,17 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             const anchorY = (item.anchorY != null ? Number(item.anchorY) : baseY) * h;
             // Build effective params with full manual text / subtitle / color overrides
             const effParams = Object.assign({}, item.params || {});
+            // Auto-suppress accidental duplicate kicker/badge when identical to headline/title (bypass if allowDuplicate/keepDuplicate)
+            if (!item.allowDuplicate && !effParams.allowDuplicate && !effParams.keepDuplicate) {
+              const _mainH = String(effParams.headline || effParams.title || effParams.heading || effParams.text || effParams.label || "").replace(/\s+/g, " ").trim().toLowerCase();
+              if (_mainH) {
+                ["kicker", "badge", "eyebrow", "tag"].forEach((kk) => {
+                  if (effParams[kk] && String(effParams[kk]).replace(/\s+/g, " ").trim().toLowerCase() === _mainH) {
+                    effParams[kk] = "";
+                  }
+                });
+              }
+            }
             if (Array.isArray(item.assets) && item.assets.length) {
               const assetObj = {};
               item.assets.forEach((a, ai) => {
