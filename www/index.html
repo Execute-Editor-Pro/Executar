@@ -2545,11 +2545,30 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                   sBtn.textContent = "Splitting…";
                   const res = await gpu.splitVideoForUpload({ videoUri: arPath, maxPartSec: maxPart });
                   const pts = (res && Array.isArray(res.parts)) ? res.parts : [];
-                  sBtn.textContent = `Done (${pts.length} MP4s) ✓`;
-                  showToast(`${pts.length} upload parts ready in cache (no re-encode) ✓`);
+                  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+                  const savedLines = [];
+                  if (typeof gpu.saveToGallery === "function") {
+                    for (let si = 0; si < pts.length; si++) {
+                      const pt = pts[si];
+                      const fName = `gemini_part_${pt.index}_${stamp}.mp4`;
+                      sBtn.textContent = `Saving ${si + 1}/${pts.length} to Gallery…`;
+                      try {
+                        await gpu.saveToGallery({ srcPath: pt.path, fileName: fName });
+                        savedLines.push(`Part ${pt.index}: ${fmt(pt.startSec)}–${fmt(pt.endSec)} (${(pt.sizeBytes / 1048576).toFixed(1)} MB) ✓ Movies/ExecutorPro/${fName}`);
+                      } catch (sgErr) {
+                        savedLines.push(`Part ${pt.index}: Save failed (${sgErr && sgErr.message ? sgErr.message : sgErr})`);
+                      }
+                    }
+                    sBtn.textContent = `Saved (${pts.length} MP4s) ✓`;
+                    showToast(`${pts.length} parts saved to Movies/ExecutorPro/ (Gallery / Recents) ✓`);
+                  } else {
+                    pts.forEach((pt) => savedLines.push(`Part ${pt.index}: ${fmt(pt.startSec)}–${fmt(pt.endSec)} (${(pt.sizeBytes / 1048576).toFixed(1)} MB) -> ${pt.path}`));
+                    sBtn.textContent = `Done (${pts.length} MP4s) ✓`;
+                    showToast(`${pts.length} upload parts ready (saveToGallery unavailable)`);
+                  }
                   const info = document.createElement("div");
-                  info.style.cssText = "font-family:var(--mono);font-size:10px;color:#34d399;";
-                  info.textContent = pts.map((pt) => `Part ${pt.index}: ${fmt(pt.startSec)}–${fmt(pt.endSec)} (${(pt.sizeBytes / 1048576).toFixed(1)} MB) -> ${pt.path}`).join(" | ");
+                  info.style.cssText = "font-family:var(--mono);font-size:10px;color:#34d399;word-break:break-all;";
+                  info.textContent = savedLines.join(" | ");
                   bar.appendChild(info);
                 } catch (err) {
                   sBtn.disabled = false;
