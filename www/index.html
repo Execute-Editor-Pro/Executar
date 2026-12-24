@@ -2348,7 +2348,17 @@
           const builtInSkillsCatalog = `\n### APP BUILT-IN TECHNIQUES CATALOG (Prefer These — Faster, Cleaner & 100% Manually Editable!)
 Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` needed unless building something brand new!) and pass fresh topic-matched \`params\`:
 - **2D Techniques:** \`timeline_scrubber\` | \`source_evidence_card\` | \`hero_brush_word\` | \`corner_status_tag\` | \`callout_pin_card\` | \`map_route_overlay\` | \`torn_paper_reveal\` | \`card_shatter_frame\` | \`paper_match_cut\` (locked highlighted word while paper/article sheets flash beneath — params: \`highlightWord\`, \`highlightColor\`, \`paperTheme\` [\`newsprint\`|\`cream\`|\`dark\`|\`blueprint\`], \`cutInterval\` [0.14–0.30], optional \`assets[]\` screenshots)
-- **Universal Dynamic WebGL 3D Composer (\`"technique": "3d_scene"\` — BUILD ANY 3D OBJECT FROM SCRIPT!):** Pass \`params.scene: { camera: { dist, pitch, orbitSpeed }, objects: [{ type: "box"|"sphere"|"cylinder"|"cone"|"pyramid"|"torus"|"plane", pos:[x,y,z], rot:[rx,ry,rz], scale:[sx,sy,sz], color:"#hex", alpha:1, metallic:0.6, texKey:"optionalAssetKey", anim:{ spinY:1.2, bob:0.06, pulse:0.08, orbit:1.5, orbitR:0.9, grow:true, growY:true } }], backdropColor:"#132033", backdropBlur:true }\`. **ZERO BLACK SCREEN RULE:** Every tilted/fullscreen 3D scene MUST set \`backdropColor\` or \`backdropBlur:true\` (or pair a matching \`z:0\` background layer) so edges NEVER reveal black screen or raw A-Roll! **MULTI-ASSET 3D:** Declare 2–4 named slots inside \`dynamicGfx[].assets[]\` (\`key\`, \`aspectRatio\`, \`prompt\`) and reference each via \`texKey\` inside \`scene.objects[]\` to compile multiple uploaded images into ONE 3D scene. Ready-made shortcuts also available: \`3d_floating_card\` | \`3d_cube_showcase\` | \`3d_sphere_globe\` | \`3d_ring_orbit\` | \`3d_pillar_chart\`.
+- **3D ANIMATION TECHNIQUES (ACTIVELY USE WHEN STORY FITS — DO NOT SKIP!):** For videos >30s, include at least **1–3 high-impact 3D moments** (stats, comparisons, concepts, timelines, locations, or key reveals — varied naturally, NEVER forced in a fixed pattern!). Set \`"technique": "<id>"\` inside \`dynamicGfx[]\`:
+  - \`3d_pillar_chart\` — rising 3D bar comparison (params: \`values\`, \`title\`, \`accent\`, \`secondaryColor\`, \`backdropColor\`).
+  - \`3d_floating_card\` — tilted 3D proof/hero card with depth (params: \`title\`, \`accent\`, \`backdropColor\`, optional \`assets[]\`).
+  - \`3d_card_flip\` — front-to-back 3D flip reveal (myth vs fact, before vs after).
+  - \`3d_cube_showcase\` — rotating 3D showcase cube (multi-point or product/topic angles).
+  - \`3d_sphere_globe\` — spinning 3D globe + orbital ring (global/big-picture/cycle concepts).
+  - \`3d_ring_orbit\` — central node with orbiting 3D rings (connected factors/symptoms/pillars).
+  - \`3d_map_flyover\` — angled 3D map camera flyover (places/routes/journeys).
+  - \`3d_parallax_scene\` — multi-plane 3D depth scene (stack base + midground + foreground assets).
+  - **Custom WebGL 3D (\`"technique": "3d_scene"\`):** Pass \`params.scene: { camera: { dist, pitch, orbitSpeed }, objects: [{ type: "box"|"sphere"|"cylinder"|"cone"|"pyramid"|"torus"|"plane", pos:[x,y,z], rot:[rx,ry,rz], scale:[sx,sy,sz], color:"#hex", alpha:1, metallic:0.6, texKey:"optionalAssetKey", anim:{ spinY:1.2, bob:0.06, pulse:0.08, orbit:1.5, orbitR:0.9, grow:true, growY:true } }], backdropColor:"#132033", backdropBlur:true }\`.
+  - **ZERO BLACK SCREEN RULE:** Every 3D scene MUST set \`backdropColor\` or \`backdropBlur:true\` (or pair a matching \`z:0\` background layer). For multi-image 3D scenes, declare named slots inside \`dynamicGfx[].assets[]\` (\`key\`, \`aspectRatio\`, \`prompt\`) and reference via \`texKey\`.
 - **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\` | \`shock_reveal\` | \`heartbeat_tension\` | \`vacuum_silence\` | \`clock_tick_buildup\` | \`myth_bust_stop\` | \`evidence_zoom_hit\` | \`emotional_swell\` | \`escalate_montage\`
 - **CONTINUOUS A-ROLL MODE (NO GAPS!):** Do NOT emit \`isGap: true\` or \`holdFrame: true\` clips. Keep A-Roll continuous on the real video timeline, and layer 2D/3D animations, B-Roll reveals, and sound design cleanly on top.
 - **SELECTIVE DRAMATIC REVEAL TRANSITIONS:** Keep routine B-Roll clean (\`fade\`, \`zoom\`, \`dissolve\`, \`slide\`, \`paper-roll\`, \`cut\`). Use dramatic reveal transitions **ONLY on genuine high-impact moments** (shocking reveal, warning, major twist, hard proof, myth-bust) — NEVER back-to-back: \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`. For those reveal beats, describe dramatic, high-contrast, moody focal visuals (never flat stock photos!).
@@ -3259,20 +3269,25 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
               const _minInStart = _rawStarts.length ? Math.min(..._rawStarts) : 0;
               const _looksLikeLaterPart = partNum > 1 || (_minInStart >= 200 && state.brollCues.length > 0);
               const isAppendPart = _looksLikeLaterPart && state.brollCues.length > 0 && confirm(`Merge Part ${partNum > 1 ? partNum : "Next"} into existing timeline? (Cancel replaces timeline)`);
-              if (isAppendPart) {
+              if (isAppendPart && partNum >= 2) {
                 const _timeKeys = ["arollClips", "broll", "popups", "sfx", "cameraZoom", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects"];
+                const _totalVidD = Number(state.duration || (mainVideo && mainVideo.duration) || 0);
+                const _ppList = (typeof getPromptParts === "function") ? getPromptParts() : [];
+                const _ppCur = _ppList[partNum - 1] || null;
                 let _existingEnd = 0;
-                [state.arollClips, state.brollCues, state.popupCues, state.cameraCues].forEach((arr) => {
+                [state.brollCues, state.popupCues, state.cameraCues].forEach((arr) => {
                   (arr || []).forEach((it) => { const ev = Number(it && (it.end != null ? it.end : it.start)); if (Number.isFinite(ev) && ev > _existingEnd) _existingEnd = ev; });
                 });
                 const _inEnds = []
                   .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.end)) : [])
                   .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.end)) : [])
-                  .concat(Array.isArray(data.arollClips) ? data.arollClips.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.dynamicGfx) ? data.dynamicGfx.map((x) => Number(x && x.end)) : [])
                   .filter((n) => Number.isFinite(n) && n > 0);
                 const _maxInEnd = _inEnds.length ? Math.max(..._inEnds) : 0;
-                if (_existingEnd >= 120 && _minInStart < 25 && _maxInEnd > 1 && _maxInEnd <= 330 && typeof shiftPartTimestamps === "function") {
-                  const _offSec = Number(_existingEnd.toFixed(2));
+                const _offSec = Number((_ppCur && _ppCur.start > 0 ? _ppCur.start : _existingEnd).toFixed(2));
+                const _partSpan = _ppCur ? Math.max(5, _ppCur.end - _ppCur.start) : 0;
+                const _fitsTot = _totalVidD <= 0 || (_maxInEnd + _offSec) <= (_totalVidD + 5);
+                if (_existingEnd >= 120 && _minInStart < 25 && _maxInEnd > 1 && _partSpan > 0 && _maxInEnd <= (_partSpan + 20) && _fitsTot && typeof shiftPartTimestamps === "function") {
                   if (confirm(`Part ${partNum} timestamps 0s se start dikh rahe hain (relative). Sabko +${_offSec}s shift karein?`)) {
                     data = shiftPartTimestamps(data, _timeKeys, _offSec);
                   }
@@ -16348,7 +16363,51 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             _gl.drawElements(_gl.TRIANGLES, geo.count, _gl.UNSIGNED_SHORT, 0);
           }
           function renderScene(kind, ctx, t, dur, w, h, p) {
-            if (!ensureGL(w, h)) return false;
+            if (!ensureGL(w, h)) {
+              // Lightweight Canvas2D fallback so 3D cues never disappear silently on older WebViews
+              ctx.save();
+              drawAutoBackdrop(ctx, w, h, p || {}, p || {});
+              const _pr = Math.max(0, Math.min(1, t / Math.max(0.15, dur)));
+              const _ez = 1 - Math.pow(1 - Math.min(1, _pr * 2.2), 3);
+              const _accent = (p && p.accent) || "#E8B931";
+              const _sec = (p && p.secondaryColor) || "#38BDF8";
+              const _lbl = String((p && (p.title || p.label)) || kind.replace(/^3d_/, "").replace(/_/g, " ").toUpperCase());
+              ctx.translate(w * 0.5, h * 0.46 + Math.sin(t * 2.2) * h * 0.01);
+              ctx.scale(0.85 + 0.15 * _ez, 0.85 + 0.15 * _ez);
+              const _cw = Math.min(w * 0.68, h * 0.82), _ch = _cw * 0.62;
+              const _img = p && p.assets && Object.values(p.assets)[0];
+              if (kind === "3d_pillar_chart") {
+                const _vals = (p && Array.isArray(p.values) && p.values.length) ? p.values : [0.42, 0.68, 0.95, 0.60, 0.82];
+                const _bw = _cw / (_vals.length * 1.45);
+                _vals.slice(0, 6).forEach((v, idx) => {
+                  const _bh = Math.max(0.12, Math.min(1, Number(v) || 0.5)) * _ch * 0.85 * _ez;
+                  const _bx = -_cw * 0.44 + idx * _bw * 1.42;
+                  ctx.fillStyle = idx === _vals.length - 1 ? _accent : _sec;
+                  ctx.fillRect(_bx, _ch * 0.35 - _bh, _bw, _bh);
+                  ctx.fillStyle = "rgba(255,255,255,0.22)";
+                  ctx.fillRect(_bx + _bw, _ch * 0.35 - _bh + 4, _bw * 0.28, Math.max(4, _bh - 4));
+                });
+              } else {
+                ctx.fillStyle = "rgba(15,23,42,0.88)";
+                ctx.strokeStyle = _accent;
+                ctx.lineWidth = Math.max(2, Math.round(w * 0.004));
+                ctx.beginPath();
+                ctx.roundRect(-_cw * 0.5, -_ch * 0.5, _cw, _ch, 18);
+                ctx.fill();
+                if (_img && (_img.complete || _img.width > 0)) {
+                  ctx.save(); ctx.clip(); ctx.drawImage(_img, -_cw * 0.5, -_ch * 0.5, _cw, _ch); ctx.restore();
+                }
+                ctx.stroke();
+              }
+              ctx.restore();
+              ctx.save();
+              ctx.fillStyle = (p && p.textColor) || "#FFFFFF";
+              ctx.font = `800 ${Math.round(Math.min(w, h) * 0.052)}px Inter, sans-serif`;
+              ctx.textAlign = "center"; ctx.shadowColor = "rgba(0,0,0,0.65)"; ctx.shadowBlur = 12;
+              ctx.fillText(_lbl, w * 0.5, h * 0.84);
+              ctx.restore();
+              return true;
+            }
             const cw = _glCanvas.width, ch = _glCanvas.height;
             _gl.viewport(0, 0, cw, ch); _gl.clearColor(0, 0, 0, 0); _gl.clear(_gl.COLOR_BUFFER_BIT | _gl.DEPTH_BUFFER_BIT);
             _gl.enable(_gl.DEPTH_TEST); _gl.enable(_gl.BLEND); _gl.blendFunc(_gl.SRC_ALPHA, _gl.ONE_MINUS_SRC_ALPHA);
@@ -17896,21 +17955,31 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (!parsed.length) throw new Error("No JSON parts to apply");
           if (parsed.length === 1) return parsed[0];
           const arrayKeys = ["arollClips", "broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "cuts", "graphics", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects", "bgmTracks", "beatMarkers"];
+          const cueOnlyKeys = ["broll", "brolls", "popups", "captions", "sfx", "cameraZoom", "graphics", "dynamicGfx", "cinematicFx"];
           const promptParts = (typeof getPromptParts === "function") ? getPromptParts() : [];
+          const totalDur = (typeof getActualVideoDuration === "function") ? Number(getActualVideoDuration() || 0) : Number((typeof state !== "undefined" && state.duration) || 0);
           const normalized = [parsed[0]];
-          let prevBounds = getPartTimeBounds(parsed[0], arrayKeys);
+          let prevBounds = getPartTimeBounds(parsed[0], cueOnlyKeys);
           let runningEnd = Number.isFinite(prevBounds.maxT) ? prevBounds.maxT : (promptParts[0] ? promptParts[0].end : 0);
           const shiftedMsgs = [];
           for (let i = 1; i < parsed.length; i++) {
             let cur = parsed[i];
-            const b = getPartTimeBounds(cur, arrayKeys);
-            const expectedStart = (promptParts[i] && Number(promptParts[i].start) > 0) ? Number(promptParts[i].start) : runningEnd;
-            const partSpan = promptParts[i] ? (Number(promptParts[i].end) - Number(promptParts[i].start)) : 310;
-            const looksRelative = runningEnd >= 120 && Number.isFinite(b.minT) && b.minT < 25 && Number.isFinite(b.maxT) && b.maxT > 1 && b.maxT <= Math.max(partSpan + 45, 330);
+            const b = getPartTimeBounds(cur, cueOnlyKeys);
+            const curPartNum = Number(cur && cur.partIndex) || 0;
+            const pp = promptParts[i] || null;
+            const expectedStart = (pp && Number(pp.start) > 0) ? Number(pp.start) : runningEnd;
+            const partSpan = pp ? Math.max(5, Number(pp.end) - Number(pp.start)) : 0;
+            const offset = Number(expectedStart.toFixed(2));
+            const fitsInTotal = (totalDur <= 0) || ((b.maxT + offset) <= (totalDur + 5));
+            const looksRelative = curPartNum >= 2
+              && runningEnd >= 120
+              && Number.isFinite(b.minT) && b.minT < 25
+              && Number.isFinite(b.maxT) && b.maxT > 1
+              && partSpan > 0 && b.maxT <= (partSpan + 20)
+              && fitsInTotal;
             if (looksRelative) {
-              const offset = Number(expectedStart.toFixed(2));
               cur = shiftPartTimestamps(cur, arrayKeys, offset);
-              shiftedMsgs.push(`Part ${i + 1} (+${offset.toFixed(1)}s)`);
+              shiftedMsgs.push(`Part ${curPartNum} (+${offset.toFixed(1)}s)`);
               runningEnd = Math.max(runningEnd, b.maxT + offset);
             } else if (Number.isFinite(b.maxT)) {
               runningEnd = Math.max(runningEnd, b.maxT);
