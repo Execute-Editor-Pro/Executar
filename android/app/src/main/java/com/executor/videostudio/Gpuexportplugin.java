@@ -57,6 +57,7 @@ import java.util.concurrent.Executors;
 public class GpuExportPlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile boolean cancelled = false;
+    private final java.util.concurrent.atomic.AtomicLong activeRunId = new java.util.concurrent.atomic.AtomicLong(0L);
 
     private static final float[] FULL_QUAD = {
         -1f, -1f, 0f, 0f,
@@ -393,6 +394,9 @@ public class GpuExportPlugin extends Plugin {
             codec.start();
         }
 
+        java.util.concurrent.atomic.AtomicLong runGuard = null;
+        long boundRunId = 0L;
+
         void decodeTo(long targetUs) {
             if (codec == null || extractor == null) return;
             try {
@@ -407,11 +411,11 @@ public class GpuExportPlugin extends Plugin {
                     lastPtsUs = -1;
                 }
                 MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-                int guard = 0;
-                while (!outputDone && guard < 400) {
-                    guard++;
+                int decodedGuard = 0;
+                int tryAgainGuard = 0;
+                while (!outputDone && (runGuard == null || runGuard.get() == boundRunId) && decodedGuard < 1200 && tryAgainGuard < 240) {
                     if (!inputDone) {
-                        int inIdx = codec.dequeueInputBuffer(5000);
+                        int inIdx = codec.dequeueInputBuffer(8000);
                         if (inIdx >= 0) {
                             ByteBuffer b = codec.getInputBuffer(inIdx);
                             int sz = extractor.readSampleData(b, 0);
@@ -424,22 +428,34 @@ public class GpuExportPlugin extends Plugin {
                             }
                         }
                     }
-                    int outIdx = codec.dequeueOutputBuffer(info, 8000);
+                    int outIdx = codec.dequeueOutputBuffer(info, 10000);
+                    if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                        tryAgainGuard++;
+                        continue;
+                    }
                     if (outIdx >= 0) {
+                        tryAgainGuard = 0;
+                        decodedGuard++;
                         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
                         boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - 12000L || (outputDone && lastPtsUs < 0));
                         if (render) {
                             synchronized (sync) { avail = false; }
                             codec.releaseOutputBuffer(outIdx, true);
                             lastPtsUs = info.presentationTimeUs;
+                            boolean gotFrame = false;
                             synchronized (sync) {
-                                long dl = System.currentTimeMillis() + 250;
+                                long dl = System.currentTimeMillis() + 600;
                                 while (!avail && System.currentTimeMillis() < dl) {
-                                    try { sync.wait(30); } catch (InterruptedException ignored) { break; }
+                                    try { sync.wait(10); } catch (InterruptedException ignored) { break; }
                                 }
+                                gotFrame = avail;
                             }
-                            st.updateTexImage();
-                            st.getTransformMatrix(stMatrix);
+                            if (gotFrame) {
+                                st.updateTexImage();
+                                st.getTransformMatrix(stMatrix);
+                            } else {
+                                android.util.Log.w("GpuExport", "SurfaceTexture frame timeout at pts=" + info.presentationTimeUs);
+                            }
                             break;
                         } else {
                             codec.releaseOutputBuffer(outIdx, false);
@@ -447,7 +463,12 @@ public class GpuExportPlugin extends Plugin {
                         }
                     }
                 }
-            } catch (Exception ignored) {}
+                if (!outputDone && decodedGuard >= 1200) {
+                    android.util.Log.w("GpuExport", "decodeTo hit GOP guard at targetUs=" + targetUs + " lastPtsUs=" + lastPtsUs);
+                }
+            } catch (Exception decEx) {
+                android.util.Log.e("GpuExport", "decodeTo error at targetUs=" + targetUs + ": " + decEx.getMessage(), decEx);
+            }
         }
 
         void release() {
@@ -474,12 +495,14 @@ public class GpuExportPlugin extends Plugin {
 
     @PluginMethod
     public void cancel(PluginCall call) {
+        activeRunId.incrementAndGet();
         cancelled = true;
         call.resolve();
     }
 
     @PluginMethod
     public void exportVideo(PluginCall call) {
+        final long myRunId = activeRunId.incrementAndGet();
         cancelled = false;
         String arollPath = call.getString("arollPath");
         String audioWavPath = call.getString("audioWavPath");
@@ -517,6 +540,9 @@ public class GpuExportPlugin extends Plugin {
             int brImgTexId = 0, brImgW = 1, brImgH = 1;
             String loadedBrImgPath = "";
             File arPcmTmp = null;
+            File aacTmpFile = null;
+            java.io.DataOutputStream aacDos = null;
+            java.io.DataInputStream aacDis = null;
             int[] fboIds = new int[2];
         int[] freezeFboArr = new int[1];
         int[] freezeTexArr = new int[1];
@@ -671,10 +697,16 @@ public class GpuExportPlugin extends Plugin {
 
                 // Encode Audio first into memory/muxer or interleaved?
                 // Interleaving: we can encode all audio buffers first, collect aac packets, then muxer starts as soon as both formats are known!
-                List<byte[]> aacPackets = new ArrayList<>();
-                List<MediaCodec.BufferInfo> aacInfos = new ArrayList<>();
+                aacTmpFile = File.createTempFile("exec_aac_", ".bin", getContext().getCacheDir());
+                int aacTotalPkts = 0;
+                int aacReadIdx = 0;
+                byte[] nextAacBuf = null;
+                MediaCodec.BufferInfo nextAacInfo = new MediaCodec.BufferInfo();
+                boolean hasNextAac = false;
+                byte[] aacScratch = new byte[16384];
                 stage[0] = "audio-encode";
                 if (hasAudio && aEnc != null) {
+                    aacDos = new java.io.DataOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(aacTmpFile), 32768));
                     FileInputStream wavFis = hasWavAudio ? new FileInputStream(audioWavPath) : null;
                     FileInputStream arFis = hasArPcm ? new FileInputStream(arPcmTmp) : null;
                     try {
@@ -687,7 +719,7 @@ public class GpuExportPlugin extends Plugin {
                         boolean aInDone = false, aOutDone = false;
                         long samplesRead = 0;
                         MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
-                        while (!aOutDone && !cancelled) {
+                        while (!aOutDone && !cancelled && activeRunId.get() == myRunId) {
                             if (!aInDone) {
                                 int inIdx = aEnc.dequeueInputBuffer(5000);
                                 if (inIdx >= 0) {
@@ -737,13 +769,14 @@ public class GpuExportPlugin extends Plugin {
                                 if ((aInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) aOutDone = true;
                                 if ((aInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && aInfo.size > 0) {
                                     ByteBuffer ob = aEnc.getOutputBuffer(outIdx);
-                                    byte[] pkt = new byte[aInfo.size];
+                                    if (aInfo.size > aacScratch.length) aacScratch = new byte[aInfo.size];
                                     ob.position(aInfo.offset);
-                                    ob.get(pkt);
-                                    MediaCodec.BufferInfo copyInfo = new MediaCodec.BufferInfo();
-                                    copyInfo.set(0, aInfo.size, aInfo.presentationTimeUs, aInfo.flags);
-                                    aacPackets.add(pkt);
-                                    aacInfos.add(copyInfo);
+                                    ob.get(aacScratch, 0, aInfo.size);
+                                    aacDos.writeInt(aInfo.size);
+                                    aacDos.writeLong(aInfo.presentationTimeUs);
+                                    aacDos.writeInt(aInfo.flags);
+                                    aacDos.write(aacScratch, 0, aInfo.size);
+                                    aacTotalPkts++;
                                 }
                                 aEnc.releaseOutputBuffer(outIdx, false);
                             }
@@ -751,8 +784,20 @@ public class GpuExportPlugin extends Plugin {
                     } finally {
                         if (wavFis != null) { try { wavFis.close(); } catch (Exception ignored) {} }
                         if (arFis != null) { try { arFis.close(); } catch (Exception ignored) {} }
+                        if (aacDos != null) { try { aacDos.flush(); aacDos.close(); } catch (Exception ignored) {} aacDos = null; }
                     }
                     aEnc.stop(); aEnc.release(); aEnc = null;
+                    if (aacTotalPkts > 0) {
+                        aacDis = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.io.FileInputStream(aacTmpFile), 32768));
+                        int nSz = aacDis.readInt();
+                        long nPts = aacDis.readLong();
+                        int nFlags = aacDis.readInt();
+                        if (nextAacBuf == null || nSz > nextAacBuf.length) nextAacBuf = new byte[Math.max(nSz, 4096)];
+                        aacDis.readFully(nextAacBuf, 0, nSz);
+                        nextAacInfo.set(0, nSz, nPts, nFlags);
+                        hasNextAac = true;
+                        aacReadIdx = 1;
+                    }
                 }
 
                 int totalFrames = Math.max(1, (int) Math.ceil(outDur * fps));
@@ -769,7 +814,7 @@ public class GpuExportPlugin extends Plugin {
                     if (csCheck != null && csCheck.isGap && csCheck.holdFrame) { hasAnyHoldGap = true; break; }
                 }
                 stage[0] = "gpu-frame-loop";
-                for (int fIdx = 0; fIdx < totalFrames && !cancelled; fIdx++) {
+                for (int fIdx = 0; fIdx < totalFrames && !cancelled && activeRunId.get() == myRunId; fIdx++) {
                     double outT = fIdx / (double) fps;
                     ClipSeg activeClip = findClipAt(clips, outT);
                     double srcT = mapOutToSrc(clips, outT);
@@ -777,6 +822,7 @@ public class GpuExportPlugin extends Plugin {
 
                     boolean inGapSeg = (activeClip != null && activeClip.isGap);
                     if (activeClip != null && (!inGapSeg || (activeClip.holdFrame && !hasFreezeFrame))) {
+                        arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
                         arDec.decodeTo((long) (srcT * 1_000_000.0));
                     }
 
@@ -802,6 +848,7 @@ public class GpuExportPlugin extends Plugin {
                             activeBrPath = activeBr.path;
                         }
                         double bt = Math.max(0.0, activeBr.inPoint + (outT - activeBr.start) * activeBr.speed);
+                        brDec.runGuard = activeRunId; brDec.boundRunId = myRunId;
                         brDec.decodeTo((long) (bt * 1_000_000.0));
                     }
 
@@ -1479,9 +1526,12 @@ public class GpuExportPlugin extends Plugin {
                     EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, Math.round((fIdx * 1_000_000_000.0) / fps));
                     EGL14.eglSwapBuffers(eglDisplay, eglSurface);
 
-                    // Drain video encoder
+                    // Drain video encoder (with light periodic wait to prevent backpressure drops on long exports)
+                    int drainIter = 0;
                     while (true) {
-                        int outIdx = vEnc.dequeueOutputBuffer(vInfo, 0);
+                        long dTimeout = (drainIter == 0 && (fIdx % 16 == 0)) ? 1500L : 0L;
+                        drainIter++;
+                        int outIdx = vEnc.dequeueOutputBuffer(vInfo, dTimeout);
                         if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                             vOutFmt = vEnc.getOutputFormat();
                             vTrack = muxer.addTrack(vOutFmt);
@@ -1493,9 +1543,19 @@ public class GpuExportPlugin extends Plugin {
                                 ByteBuffer ob = vEnc.getOutputBuffer(outIdx);
                                 ob.position(vInfo.offset);
                                 ob.limit(vInfo.offset + vInfo.size);
-                                while (aTrack >= 0 && aPktIdx < aacPackets.size() && aacInfos.get(aPktIdx).presentationTimeUs <= vInfo.presentationTimeUs) {
-                                    muxer.writeSampleData(aTrack, ByteBuffer.wrap(aacPackets.get(aPktIdx)), aacInfos.get(aPktIdx));
-                                    aPktIdx++;
+                                while (aTrack >= 0 && hasNextAac && nextAacInfo.presentationTimeUs <= vInfo.presentationTimeUs) {
+                                    muxer.writeSampleData(aTrack, ByteBuffer.wrap(nextAacBuf, 0, nextAacInfo.size), nextAacInfo);
+                                    if (aacReadIdx < aacTotalPkts && aacDis != null) {
+                                        int nSz = aacDis.readInt();
+                                        long nPts = aacDis.readLong();
+                                        int nFlags = aacDis.readInt();
+                                        if (nSz > nextAacBuf.length) nextAacBuf = new byte[nSz];
+                                        aacDis.readFully(nextAacBuf, 0, nSz);
+                                        nextAacInfo.set(0, nSz, nPts, nFlags);
+                                        aacReadIdx++;
+                                    } else {
+                                        hasNextAac = false;
+                                    }
                                 }
                                 muxer.writeSampleData(vTrack, ob, vInfo);
                             }
@@ -1515,13 +1575,16 @@ public class GpuExportPlugin extends Plugin {
                 }
 
                 // Signal EOS to video encoder (skip drain if cancelled)
-                if (!cancelled) {
+                final boolean runAborted = cancelled || activeRunId.get() != myRunId;
+                if (!runAborted) {
                 stage[0] = "muxer-finalize";
                 vEnc.signalEndOfInputStream();
                 boolean vDone = false;
-                while (!vDone && !cancelled) {
+                int eosTryAgain = 0;
+                while (!vDone && !cancelled && eosTryAgain < 80) {
                     int outIdx = vEnc.dequeueOutputBuffer(vInfo, 10000);
                     if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        eosTryAgain = 0;
                         if (!muxerStarted) {
                             vOutFmt = vEnc.getOutputFormat();
                             vTrack = muxer.addTrack(vOutFmt);
@@ -1530,6 +1593,7 @@ public class GpuExportPlugin extends Plugin {
                             muxerStarted = true;
                         }
                     } else if (outIdx >= 0) {
+                        eosTryAgain = 0;
                         if ((vInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) vDone = true;
                         if ((vInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 && vInfo.size > 0 && muxerStarted) {
                             ByteBuffer ob = vEnc.getOutputBuffer(outIdx);
@@ -1539,19 +1603,29 @@ public class GpuExportPlugin extends Plugin {
                         }
                         vEnc.releaseOutputBuffer(outIdx, false);
                     } else if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                        break;
+                        eosTryAgain++;
                     }
                 }
 
                 if (muxerStarted && !cancelled) {
-                    while (aTrack >= 0 && aPktIdx < aacPackets.size() && !cancelled) {
-                        muxer.writeSampleData(aTrack, ByteBuffer.wrap(aacPackets.get(aPktIdx)), aacInfos.get(aPktIdx));
-                        aPktIdx++;
+                    while (aTrack >= 0 && hasNextAac && !cancelled) {
+                        muxer.writeSampleData(aTrack, ByteBuffer.wrap(nextAacBuf, 0, nextAacInfo.size), nextAacInfo);
+                        if (aacReadIdx < aacTotalPkts && aacDis != null) {
+                            int nSz = aacDis.readInt();
+                            long nPts = aacDis.readLong();
+                            int nFlags = aacDis.readInt();
+                            if (nSz > nextAacBuf.length) nextAacBuf = new byte[nSz];
+                            aacDis.readFully(nextAacBuf, 0, nSz);
+                            nextAacInfo.set(0, nSz, nPts, nFlags);
+                            aacReadIdx++;
+                        } else {
+                            hasNextAac = false;
+                        }
                     }
                 }
                 }
 
-                if (cancelled) {
+                if (cancelled || activeRunId.get() != myRunId) {
                     try { if (outFile.exists()) outFile.delete(); } catch (Exception ignored) {}
                     call.reject("Export cancelled");
                 } else {
@@ -1563,6 +1637,9 @@ public class GpuExportPlugin extends Plugin {
             } catch (Exception e) {
                 call.reject("GpuExport [" + stage[0] + "] failed: " + e.getClass().getSimpleName() + ": " + e.getMessage(), e);
             } finally {
+                if (aacDos != null) { try { aacDos.close(); } catch (Exception ignored) {} }
+                if (aacDis != null) { try { aacDis.close(); } catch (Exception ignored) {} }
+                if (aacTmpFile != null && aacTmpFile.exists()) { try { aacTmpFile.delete(); } catch (Exception ignored) {} }
                 if (arPcmTmp != null && arPcmTmp.exists()) { try { arPcmTmp.delete(); } catch (Exception ignored) {} }
                 arDec.release();
                 if (brDec != null) brDec.release();
