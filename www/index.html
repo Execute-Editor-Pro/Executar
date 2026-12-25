@@ -1457,6 +1457,15 @@
           <button class="btn" data-close-win="winRecipe" type="button">✕</button>
         </div>
         <div id="recipePartsQueueBar" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.28);font-size:11px;color:var(--accent-2);margin-bottom:6px;"></div>
+        <div id="recipeSyncNudgeBar" style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:11px;color:var(--muted,#94a3b8);margin-bottom:6px;">
+          <span>Sync Nudge: <strong id="syncNudgeReadout" style="color:var(--accent-2,#38bdf8);">0.0s</strong></span>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button class="btn" type="button" data-sync-nudge="-0.5" style="padding:3px 7px;font-size:11px;" title="Shift all visual cues & SFX 0.5s earlier">-0.5s</button>
+            <button class="btn" type="button" data-sync-nudge="-0.1" style="padding:3px 7px;font-size:11px;" title="Shift all visual cues & SFX 0.1s earlier">-0.1s</button>
+            <button class="btn" type="button" data-sync-nudge="0.1" style="padding:3px 7px;font-size:11px;" title="Shift all visual cues & SFX 0.1s later">+0.1s</button>
+            <button class="btn" type="button" data-sync-nudge="0.5" style="padding:3px 7px;font-size:11px;" title="Shift all visual cues & SFX 0.5s later">+0.5s</button>
+          </div>
+        </div>
         <textarea id="recipeInput" placeholder='Gemini se mila JSON yahan paste karein (// PART 1/N ... // END supported)...'></textarea>
         <div class="win-actions-bar">
           <div class="win-actions-grp">
@@ -2229,6 +2238,15 @@
         }
         function getPromptParts() {
           const total = getActualVideoDuration() || 60;
+          if (Array.isArray(state.actualPartBounds) && state.actualPartBounds.length > 1) {
+            const valid = state.actualPartBounds.filter((b) => b && Number.isFinite(Number(b.start)) && Number(b.end) > Number(b.start));
+            if (valid.length === state.actualPartBounds.length) {
+              const lastEnd = Number(valid[valid.length - 1].end);
+              if (Math.abs(lastEnd - total) <= 8) {
+                return valid.map((b, i) => ({ idx: i, start: Number(b.start), end: Number(b.end), totalParts: valid.length }));
+              }
+            }
+          }
           const maxPart = 295; // Safe < 5-minute chunks for Gemini App free tier
           const count = Math.max(1, Math.ceil(total / maxPart));
           const parts = [];
@@ -2324,7 +2342,7 @@
 5. **High-End Reference Techniques (Pure Canvas 2D):** Rotate creatively across: **3-font editorial contrast** (ultra-bold condensed caps + light tracked caps + italic serif accents), **ghost hollow 1px stacked echo text**, **split-fill letters / vertical glitch slice**, **3x3 staggered motion tile grids**, **expanding 1px concentric arcs**, **01→02→03 dotted process steppers**, **slate/teal animated bar/line charts with curved labels**, **pop-art sunburst + halftone dot punch cuts**, and **minimal @Handle Subscribe → Subscribed ✓ cursor-click morph**.
 6. **Smart Hybrid Visuals & Animation B-Roll (\`dynamicGfx[].assets[]\`):** Whenever a scene needs realistic photos/objects/textures (trophy, food bowls, newspaper texture, icon art), do NOT draw them crudely in Canvas code! Instead, build a **composite animation** inside \`dynamicGfx[]\` with an optional \`"assets"\` array: \`[{ "key": "trophy", "aspectRatio": "1:1", "mediaType": "png", "prompt": "..." }]\`. The app shows each asset inside **Material Box → 🎬 Animation B-Roll Slots** with its exact ratio & \`Copy Prompt\`; after upload, the app injects it into \`params.assets.<key>\` so your \`customCanvasJs\` animates it cleanly (\`const img = params.assets && params.assets.trophy; if (img) ctx.drawImage(...);\`, with a clean fallback shape if not uploaded yet). Also list these prompts in **Step 3** with their \`slotId\` (\`<gfxId>_<key>\`) and \`aspectRatio\`!
 7. **Zero JSON Length Compromise:** NEVER simplify or shorten graphics to save lines — split cleanly into as many \`// PART 1/N ... // END\` blocks as needed.
-8. **TIP Pill Duration, Camera Zoom, SFX, Typography & BGM Rules:**
+8. **Short Cue Timing, Camera Zoom, SFX, Typography & BGM Rules:**
    - **Multi-Layer Frame Choreography (\`sceneId\` + \`zIndex\` + Independent Timing):** When one visual frame uses 3, 4, or N simultaneous elements (background + shapes/animations + text/pills), keep EVERY element as its **own separate \`dynamicGfx[]\` object** (never merged into 1 block, so each can be selected/recolored on its own timeline track!). Tag all sibling layers of the same visual frame with the **exact same \`"sceneId"\`** (e.g. \`"hook_01"\`, \`"tip_01"\`, \`"stepper_01"\`) and explicit \`"zIndex"\` + \`"layer"\`: **\`0\` / \`"bg"\`** (background/cutaway/grid) → **\`1\` / \`"anim"\`** (shapes/lines/charts/icons) → **\`2\` / \`"text"\`** (headlines/TIP pills/CTAs/handles). Use globally unique IDs across all parts (\`p1_bg_01\`, \`p1_anim_01\`, \`p1_text_01\`).
    - **Choreographed \`start\` & \`end\` Per Layer (NO Premature Disappearing!):** Sibling layers in the same \`sceneId\` MAY have **different \`start\` AND different \`end\` times** to match animation choreography (e.g., background enters first and stays for the full visual beat it supports; animations enter next and hold as needed; foreground text/pills enter sequentially and exit gracefully). **NEVER** accidentally make a supporting background/accent layer a tiny 0.4s–0.8s blip while the scene text is still talking!
    - **Exact Word Timing & Zero Transition for TIP / Short Cues (\`<= 1.8s\`):** NO forced minimum duration! Every \`TIP 1..10+\` pill and short-duration word/label cue (\`<= 1.8s\`) MUST match its **exact spoken word-to-word \`start\`/\`end\`** with **ZERO fade/slide transition (\`0.00s\` in / \`0.00s\` out — instant crisp hard cut on/off!)** so it shows 100% clearly the instant the word starts and vanishes cleanly before the next word!
@@ -2334,7 +2352,10 @@
    - **Exact Built-In \`sfx[].type\` Names:** \`"pop"\`, \`"whoosh"\`, \`"whoosh-fast"\`, \`"swoosh-up"\`, \`"cinematic-whoosh"\`, \`"ding-bright"\`, \`"sparkle"\`, \`"subdrop"\`, \`"bass-drop"\`, \`"riser-short"\`, \`"shutter"\`, \`"click"\`, \`"tick"\`, \`"boom-deep"\` (or provide \`customSfxJs\`).
    - **Dynamic Multi-BGM Mood Mix:** Assign distinct \`musicTracks[]\` mood segments (with per-track \`fadeIn\`, \`fadeOut\`, \`crossfadeSec\`, \`volume\`) matching video energy shifts (Hook / Tips / Caution / Outro).
 9. **Motion Craft & Text-Fit:** Stateless Canvas 2D \`(ctx, t, dur, w, h, params)\` — for **short cues/TIP pills (\`dur <= 1.8s\`) use instant \`0.00s\` on/off (NO fade delay!)**; for longer beats (\`dur > 1.8s\`) use staggered In (0–0.32s cubic/spring), alive Idle (sheen/pulse/drift), Out (last 0.18s fade+lift), \`lineCap="round"\`, \`lineJoin="round"\`. Always measure text with \`ctx.measureText(str).width\` (>= 14% H & >= 22% V inner padding, pass \`maxWidth\`).
-9. **HYBRID BUILT-IN TEXT STYLES + CUSTOM GRAPHICS (USE BOTH!):** Do NOT code every headline, badge, quote, hook, stat, checklist, or CTA from scratch in \`customCanvasJs\`! **Actively mix BOTH** the app's **26 built-in \`popups[]\` styles** (faster, sharper, 100% manually editable) AND bespoke \`dynamicGfx[]\` (for complex multi-layer diagrams, 3D scenes, or custom animations). **Recolor built-in styles freely** using \`textColor\`, \`bgColor\`, \`highlightColor\`, \`strokeColor\`, \`shadowColor\`, \`bgOpacity\`, and \`font\` to match the video's exact topic & \`styleLock\` palette (NEVER repeat the same style back-to-back!). Avoid accidental double-text overlap with \`dynamicGfx[]\` (unless intentionally adding a stylized echo/watermark/stamp layer with \`"allowDuplicate": true\`). Match every B-Roll strictly to what is being spoken at that exact second.
+9B. **VISUAL-FIRST EXPLAINER PRIORITY (ANIMATIONS + B-ROLL FIRST, PILLS = ACCENTS ONLY!):** In educational and explainer videos, **show the concept visually — do NOT explain everything with floating text pills/badges!**
+    - **Primary Explainers (majority of visual beats):** Use bespoke \`dynamicGfx[]\` 2D/3D animations (diagrams, cause→effect flows, animated charts, steppers, timelines, comparisons, anatomy/process reveals, 2.5D keyframe wipes) AND **story-matched B-Roll** to visually explain *how*, *why*, numbers, risks, myths vs facts, and steps.
+    - **Secondary Accents (use sparingly):** Use the **26 built-in \`popups[]\` styles** (recolored via \`textColor\`, \`bgColor\`, \`highlightColor\`, \`strokeColor\`, \`shadowColor\`, \`bgOpacity\`, \`font\`) for **short accent callouts, punchy headlines, key stats, quotes, or section markers** — NEVER turn every spoken sentence into a text pill/badge! NEVER repeat the same style back-to-back.
+    - Avoid accidental double-text overlap between \`popups[]\` and \`dynamicGfx[]\` (unless intentionally adding a stylized echo/watermark/stamp layer with \`"allowDuplicate": true\`).
 10. **Color Grade:** ${gradeRule}
 11. **Safe Area:** ${safeBands}
 12. **Editable Text & Colors (ZERO Hardcoding):** Inside \`customCanvasJs\`, NEVER hardcode visible strings or hex colors! ALWAYS read text from \`params.label\` / \`params.title\` / \`params.subtitle\` and colors from \`params.accent\` / \`params.textColor\` / \`params.bgColor\` so manual edits in the inspector work live!
@@ -2362,6 +2383,10 @@ Use \`"technique": "<id>"\` inside \`dynamicGfx[]\` (no \`customCanvasJs\` neede
 - **SFX Recipes:** \`reveal_impact\` | \`card_snap\` | \`paper_wipe\` | \`tension_muffle\` | \`shock_reveal\` | \`heartbeat_tension\` | \`vacuum_silence\` | \`clock_tick_buildup\` | \`myth_bust_stop\` | \`evidence_zoom_hit\` | \`emotional_swell\` | \`escalate_montage\`
 - **CONTINUOUS A-ROLL MODE (NO GAPS!):** Do NOT emit \`isGap: true\` or \`holdFrame: true\` clips. Keep A-Roll continuous on the real video timeline, and layer 2D/3D animations, B-Roll reveals, and sound design cleanly on top.
 - **SELECTIVE DRAMATIC REVEAL TRANSITIONS:** Keep routine B-Roll clean (\`fade\`, \`zoom\`, \`dissolve\`, \`slide\`, \`paper-roll\`, \`cut\`). Use dramatic reveal transitions **ONLY on genuine high-impact moments** (shocking reveal, warning, major twist, hard proof, myth-bust) — NEVER back-to-back: \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`. For those reveal beats, describe dramatic, high-contrast, moody focal visuals (never flat stock photos!).
+- **FACE-SAFE OUTRO, NO LONG STATIC PILLS & CLEAN OVERLAYS:**
+  - **Outro / Subscribe Card Face Rule:** NEVER put a large center subscribe/outro card directly over the speaker's fullscreen face! Either start the outro B-Roll + corner PiP at the **exact same timestamp** as the card, OR place the card cleanly below/side.
+  - **No 15–25s Static Pills:** NEVER hold one text pill unchanged for >8s. Break multi-bracket explanations (e.g. \`<35\`, \`35–39\`, \`40+\`) into sequential mini-cards synced to the speaker's voice.
+  - **Clean Cutout Overlays:** Avoid tiny unlabeled floating grayscale boxes; keep overlay visuals readable with short label and clean framing.
 - **INTENTIONAL TEXT REPEATS:** Avoid accidental double titles, but if a design intentionally repeats text as a stylistic echo, watermark, stamp, outline, or background kinetic layer, set \`"allowDuplicate": true\` on that item so the app keeps both layers.
 - **CINEMATIC FX LAYER (OPTIONAL \`cinematicFx[]\` — Continuous A-Roll, Preview + Export Native!):** Use selectively to elevate key emotional, documentary, or explainer beats (NEVER spam on every second!):
   - **Dynamic Letterbox:** \`{ "type": "letterbox", "start", "end", "ratio": 0.08–0.12, "fade": 0.35 }\` — smooth cinema bars for high-drama / trailer / emotional moments.
@@ -2428,7 +2453,12 @@ ${sharedDesignRules}${builtInSkillsCatalog}
 - **USE ADVANCED VARIETY (NOT JUST SPLIT + CARD):** Actively mix **\`fullscreen\` image B-Roll + A-Roll PiP** (speaker in corner circle/rounded frame), **\`pip\`**, **\`split-top/bottom/left/right\`**, **\`card-square\`**, and **multi-item PNG card grids** (2–4 staggered items, \`"mediaType": "png"\`, \`"layout": "overlay"\`, uniform **4:5** \`"aspectRatio"\`, same \`end\` timestamp, same shape lock \`"circle"\` or \`"rounded"\`, zero inner white borders)! Invent fresh presentation transitions & layouts per beat.
 - **Talking-Head Lip-Sync Safety:** Keep \`arollClips[].speed = 1.0\` on spoken dialogue (NO speed ramps on speech — prevents audio/lip-sync drift!).
 - **Readable Text & Zero Placeholders:** NEVER render \`dynamicGfx.name\` as visible text (always use real spoken Hindi/Hinglish/English copy). Use clean sans-serif (\`Inter\`, \`Poppins\`, \`Montserrat\`) for ALL pills/body/stepper labels; reserve script/italic strictly for 1 hero accent word. NEVER invent fake handles like \`@YourChannel\` unless provided by the user. End any \`dynamicGfx\` cleanly BEFORE a split-screen starts (zero tail overlap!).
-- Every \`broll[]\` entry MUST include \`"description"\` (detailed ready-to-use image prompt), \`"aspectRatio"\`, \`"mediaType"\`, and \`"layout"\`!
+- Every \`broll[]\` entry MUST include \`"description"\` (detailed ready-to-use image prompt), \`"aspectRatio"\`, \`"mediaType"\`, and \`"layout"\` (allowed: ${layoutList})!
+- **EXACT STORY-MATCH & 8-PART B-ROLL IMAGE PROMPT ANATOMY (MANDATORY — NO GENERIC STOCK PROMPTS!):**
+  - **Story-Match Lock:** NEVER write vague prompts like *"happy pregnant woman smiling"* or *"doctor holding clipboard"*. Every B-Roll MUST depict the **exact physical action, symptom, object, metaphor, or situation spoken in that exact second**!
+  - **Every \`broll[].description\` MUST be rich & copy-paste ready (35–65 words), covering:** (1) **Exact Subject & Action** tied to the spoken line, (2) **Setting / Environment**, (3) **Camera Shot & Lens** (e.g., macro close-up, over-the-shoulder, 35mm editorial medium shot), (4) **Lighting & Mood** (e.g., warm window light, dramatic rim light, soft clinical daylight), (5) **Color Palette** matching \`styleLock\`, (6) **Composition & Negative Space** (clear framing for \`split-*\`, centered isolated subject for \`png\`/\`card-square\`), (7) **Visual Style** (photorealistic editorial / clean 3D medical illustration / documentary), and (8) **Negative Guard**: \`no baked-in text, no watermarks, no black borders, no rounded frame corners\`.
+  - **PNG Cutout Rule:** For \`"mediaType": "png"\`, explicitly specify \`isolated single subject on pure transparent background, crisp edges, no drop box or extra props\`.
+- **STRICT SPLIT-SCREEN ASPECT RATIO & MASK LOCK:** ${splitRule}. NEVER emit \`"aspectRatio": "16:9"\` for \`"split-left"\`, \`"split-right"\`, \`"split-top"\`, or \`"split-bottom"\` (in BOTH \`16:9\` and \`9:16\` videos!). Always set \`"mask": "none"\` on split-screen panels (NO rounded/circle/pill mask that clips corners to black!).
 - Always include at least 1 \`musicTracks[]\` entry with \`name\`, \`start\`, \`end\`, \`clipStart\`, \`clipEnd\`, \`volume\`, \`source\` so the Material Box shows the Background Music upload slot!
 
 ### COMPACT EXACT JSON SCHEMA
@@ -2451,7 +2481,7 @@ Line 1: \`Editing DNA: <Style Name> | <Cream Base + Rich Accent Hex> | <Motion F
 Mood, BPM/genre, \`start -> end\`, \`clipStart -> clipEnd\`, fade/ducking, exact **direct MP3 download URL** (NO search-page URLs!), and exact track title + artist.
 
 #### STEP 3: All External B-Roll Prompts (ONE Single \`text\` Code Block)
-Put ALL B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) with slotId, time range, layout, exact \`aspectRatio\`, and ready-to-paste prompt together inside ONE fenced \`\`\`text block.
+Put ALL B-Roll prompts (\`broll_01\`, \`broll_02\`, ...) with \`slotId\`, time range, exact spoken trigger phrase, \`layout\`, exact \`aspectRatio\` (split = \`1:1\`, NEVER \`16:9\` for split panels!), and the **EXACT full 8-part ready-to-paste prompt matching \`broll[].description\` 1:1** together inside ONE fenced \`\`\`text block.
 
 #### STEP 4: Unified JSON Blueprint (Part-by-Part \`json\` Code Blocks)
 Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCanvasJs\`, \`customSfxJs\`) strictly single-line using \`\\n\` escapes:
@@ -2564,6 +2594,9 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                   sBtn.textContent = "Splitting…";
                   const res = await gpu.splitVideoForUpload({ videoUri: arPath, maxPartSec: maxPart });
                   const pts = (res && Array.isArray(res.parts)) ? res.parts : [];
+                  if (pts.length > 1) {
+                    state.actualPartBounds = pts.map((pt) => ({ start: Number(pt.startSec || 0), end: Number(pt.endSec || 0) }));
+                  }
                   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
                   const savedLines = [];
                   if (typeof gpu.saveToGallery === "function") {
@@ -3103,7 +3136,32 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             return true;
           } catch (e) { console.warn("Auto-attach music:", e); return false; }
         }
-        const STREAM_MUSIC_THRESHOLD = 8 * 1024 * 1024;
+        const STREAM_MUSIC_THRESHOLD = 1.5 * 1024 * 1024;
+        const NATIVE_MUSIC_COPY_MAX = 10 * 1024 * 1024;
+        window._filePickerOpen = false;
+        let _audioUploadChain = Promise.resolve();
+        function enqueueAudioUpload(fn) {
+          const next = _audioUploadChain.then(fn, fn);
+          _audioUploadChain = next.catch(() => {});
+          return next;
+        }
+        function markFilePickerOpen() {
+          window._filePickerOpen = true;
+          clearTimeout(window._filePickerResetTimer);
+          window._filePickerResetTimer = setTimeout(() => { window._filePickerOpen = false; }, 12000);
+        }
+        function markFilePickerClosedSoon() {
+          clearTimeout(window._filePickerResetTimer);
+          window._filePickerResetTimer = setTimeout(() => { window._filePickerOpen = false; }, 1500);
+        }
+        window.addEventListener("focus", () => { if (window._filePickerOpen) markFilePickerClosedSoon(); });
+        let _matRefreshTimer = null;
+        function scheduleMaterialCardRefresh() {
+          clearTimeout(_matRefreshTimer);
+          _matRefreshTimer = setTimeout(() => {
+            try { if (typeof openMaterialUploadCard === "function") openMaterialUploadCard(); } catch {}
+          }, 120);
+        }
         function createStreamMusicEntry(fileOrBlob, name) {
           const url = URL.createObjectURL(fileOrBlob);
           const el = new Audio();
@@ -3116,27 +3174,32 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           try { if (entry.el) { entry.el.pause(); entry.el.removeAttribute("src"); entry.el.load(); } } catch {}
           try { if (entry.url) URL.revokeObjectURL(entry.url); } catch {}
         }
-        musicInput.addEventListener("change", async () => {
+        musicInput.addEventListener("click", markFilePickerOpen);
+        musicInput.addEventListener("cancel", markFilePickerClosedSoon);
+        musicInput.addEventListener("change", () => {
+          markFilePickerClosedSoon();
           const file = musicInput.files && musicInput.files[0];
           musicInput.value = "";
           if (!file) return;
+          enqueueAudioUpload(async () => {
           musicLabel.textContent = `Music: ${file.name}`;
           try {
             const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
             if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+            disposeStreamMusic(state._streamMusic);
+            state._streamMusic = null;
+            state.decodedMusic = null;
             const useStream = file.size > STREAM_MUSIC_THRESHOLD;
             let _streamEntry = null;
             if (useStream) {
-              disposeStreamMusic(state._streamMusic);
               _streamEntry = createStreamMusicEntry(file, file.name);
               state._streamMusic = _streamEntry;
-              state.decodedMusic = null;
-              showToast("Large music (>8MB) → Streaming mode (zero crash). Export mix ke liye 2–4 min MP3 use karein.");
+              showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
             } else {
               let ab = await file.arrayBuffer();
               state.decodedMusic = await ctx.decodeAudioData(ab);
               ab = null;
-              await new Promise((r) => setTimeout(r, 60));
+              await new Promise((r) => setTimeout(r, 80));
             }
             state.musicName = file.name;
             const mEnd = Math.max(1, state.duration || (state.decodedMusic ? state.decodedMusic.duration : 30));
@@ -3145,7 +3208,8 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             if (isCapNative()) {
               const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(file.name, "audio.mp3")}`;
               try {
-                if (file.size <= 25 * 1024 * 1024) {
+                if (file.size <= NATIVE_MUSIC_COPY_MAX) {
+                  await new Promise((r) => setTimeout(r, 120));
                   await writeNativeDocFile(rel, file, false);
                   state.musicRelPath = rel;
                 }
@@ -3161,6 +3225,7 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             renderTimeline();
             showToast(recTrackName ? `Music saved as "${recTrackName}" ✓` : "Music ready");
           } catch { showToast("Music decode failed"); }
+          });
         });
 
         let _stagedPreviewMusicFile = null;
@@ -3342,33 +3407,49 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
                 const en = Number(z.end) > st ? Number(z.end) : (st + 3);
                 return { ...z, start: st, end: en, intensity: Math.max(1.0, Math.min(1.35, Number(z.intensity) || 1.12)) };
               });
+              // Aspect-ratio & corner-mask guard for BOTH Part 1 and Part 2..N (16:9 & 9:16)
+              const _projRatioStr = (typeof getVideoAspectLabel === "function" ? getVideoAspectLabel() : "") || "";
+              const _isVertProj = /9:16/.test(_projRatioStr) || (mainVideo && mainVideo.videoHeight > mainVideo.videoWidth * 1.15);
+              const _isLandProj = !_isVertProj && (/16:9/.test(_projRatioStr) || (mainVideo && mainVideo.videoWidth > mainVideo.videoHeight * 1.15));
+              let _ratioFixedCount = 0;
+              newBrolls.forEach((b) => {
+                if (!b || !b.layout) return;
+                const layB = String(b.layout).trim();
+                const ar = String(b.aspectRatio || "").trim();
+                const isSplitB = layB === "split-top" || layB === "split-bottom" || layB === "split-left" || layB === "split-right";
+                if (isSplitB) {
+                  if (b.mask === "rounded" || b.mask === "circle" || b.mask === "pill" || b.mask === "rounded-rect") {
+                    b.mask = "none";
+                  }
+                  if (_isVertProj && (!ar || ar === "16:9" || ar === "9:16")) {
+                    b.aspectRatio = "1:1";
+                    b.ratioWarn = "Auto-adjusted → 1:1 for 9:16 split";
+                    _ratioFixedCount++;
+                  } else if (_isLandProj && (layB === "split-left" || layB === "split-right") && (!ar || ar === "16:9" || ar === "9:16")) {
+                    b.aspectRatio = "1:1";
+                    b.ratioWarn = "Auto-adjusted → 1:1 for 16:9 split";
+                    _ratioFixedCount++;
+                  } else if (_isLandProj && (layB === "split-top" || layB === "split-bottom") && (!ar || ar === "16:9" || ar === "9:16")) {
+                    b.aspectRatio = "16:5";
+                    b.ratioWarn = "Auto-adjusted → 16:5 for 16:9 top/bottom split";
+                    _ratioFixedCount++;
+                  }
+                } else if (_isVertProj && layB === "fullscreen" && ar === "16:9") {
+                  b.aspectRatio = "9:16";
+                  b.ratioWarn = "Auto-adjusted 16:9 → 9:16 for vertical fullscreen";
+                  _ratioFixedCount++;
+                }
+              });
+              if (_ratioFixedCount > 0 && typeof showToast === "function") {
+                showToast(`⚠️ Auto-fixed ${_ratioFixedCount} B-Roll split/ratio mismatch`);
+              }
               if (isAppendPart) {
                 state.brollCues.push(...newBrolls);
                 state.popupCues.push(...newPopups);
                 state.sfxCues.push(...newSfx);
                 state.cameraCues.push(...newCams);
               } else {
-                // Aspect-ratio guard: never let 16:9 slip into a 9:16 split-screen slot
-          const _projRatioStr = (typeof getActiveRatioStr === "function" ? getActiveRatioStr() : "") || "";
-          const _isVertProj = /9:16/.test(_projRatioStr) || ((mainVideo && mainVideo.videoHeight > mainVideo.videoWidth * 1.15));
-          let _ratioFixedCount = 0;
-          newBrolls.forEach((b) => {
-            if (!b || !b.layout) return;
-            const ar = String(b.aspectRatio || "").trim();
-            if (_isVertProj && (b.layout === "split-top" || b.layout === "split-bottom") && ar === "16:9") {
-              b.aspectRatio = "1:1";
-              b.ratioWarn = "Auto-adjusted 16:9 → 1:1 for 9:16 split";
-              _ratioFixedCount++;
-            } else if (_isVertProj && b.layout === "fullscreen" && ar === "16:9") {
-              b.aspectRatio = "9:16";
-              b.ratioWarn = "Auto-adjusted 16:9 → 9:16 for vertical fullscreen";
-              _ratioFixedCount++;
-            }
-          });
-          if (_ratioFixedCount > 0 && typeof showToast === "function") {
-            showToast(`⚠️ Auto-fixed ${_ratioFixedCount} B-Roll ratio mismatch (9:16 video)`);
-          }
-          state.brollCues = newBrolls;
+                state.brollCues = newBrolls;
                 state.popupCues = newPopups;
                 state.sfxCues = newSfx;
                 state.cameraCues = newCams;
@@ -4075,11 +4156,13 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
           autosaveTimer = setTimeout(flushAutosaveNow, 300);
         }
         document.addEventListener("visibilitychange", () => {
+          if (window._filePickerOpen) return;
           if (document.visibilityState === "hidden" && !window._suppressAutosave && (state.videoUrl || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
             flushAutosaveNow();
           }
         });
         window.addEventListener("pagehide", () => {
+          if (window._filePickerOpen) return;
           if (!window._suppressAutosave && (state.videoUrl || state.brollCues.length || state.popupCues.length || recipeInput.value.trim())) {
             flushAutosaveNow();
           }
@@ -4514,6 +4597,56 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             showToast(ok ? `Copied ${lines.length} B-Roll prompts!` : "Copy failed");
           });
         }
+        window.nudgeAllVisualCues = function (deltaSec) {
+          const d = Number(deltaSec);
+          if (!Number.isFinite(d) || d === 0) return;
+          const maxDur = Number(state.duration) > 0 ? Number(state.duration) : 99999;
+          let moved = 0;
+          const shiftRange = (arr) => {
+            if (!Array.isArray(arr)) return;
+            for (const c of arr) {
+              if (!c) continue;
+              if (typeof c.start === "number" && typeof c.end === "number") {
+                const dur = Math.max(0.1, c.end - c.start);
+                const ns = Math.max(0, Math.min(Math.max(0, maxDur - dur), +(c.start + d).toFixed(3)));
+                const ne = Math.min(maxDur, +(ns + dur).toFixed(3));
+                c.start = ns;
+                c.end = Math.max(ns + 0.05, ne);
+                moved++;
+              } else if (typeof c.start === "number") {
+                c.start = Math.max(0, Math.min(maxDur, +(c.start + d).toFixed(3)));
+                moved++;
+              }
+              if (typeof c.time === "number") {
+                c.time = Math.max(0, Math.min(maxDur, +(c.time + d).toFixed(3)));
+                moved++;
+              }
+            }
+          };
+          shiftRange(state.brollCues);
+          shiftRange(state.popupCues); // includes dynamicGfx cues
+          shiftRange(state.sfxCues);
+          shiftRange(state.cameraCues);
+          shiftRange(state.cinematicFx);
+          if (!moved) {
+            showToast("Pehle timeline pe cues apply karein.", "warn");
+            return;
+          }
+          state.syncOffsetSec = +((Number(state.syncOffsetSec) || 0) + d).toFixed(2);
+          const lbl = document.getElementById("syncNudgeReadout");
+          if (lbl) lbl.textContent = (state.syncOffsetSec > 0 ? "+" : "") + state.syncOffsetSec.toFixed(1) + "s";
+          try { if (typeof pushHistory === "function") pushHistory(); } catch (_) {}
+          try { if (typeof renderTimeline === "function") renderTimeline(); } catch (_) {}
+          try { if (typeof renderOverlayAt === "function" && typeof getPlayheadTime === "function") renderOverlayAt(getPlayheadTime()); } catch (_) {}
+          try { if (typeof scheduleAutosave === "function") scheduleAutosave(); } catch (_) {}
+          showToast(`Sync ${d > 0 ? "+" : ""}${d.toFixed(1)}s applied (${moved} cues, net ${state.syncOffsetSec > 0 ? "+" : ""}${state.syncOffsetSec.toFixed(1)}s)`, "ok");
+        };
+        document.querySelectorAll("[data-sync-nudge]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const val = parseFloat(btn.getAttribute("data-sync-nudge"));
+            if (Number.isFinite(val)) window.nudgeAllVisualCues(val);
+          });
+        });
         const copyContinuePromptBtn = $("copyContinuePromptBtn");
         if (copyContinuePromptBtn) {
           copyContinuePromptBtn.addEventListener("click", () => {
@@ -7627,29 +7760,35 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 s.start(0, off, Math.min(10, Math.max(1, (mc.end - mc.start) || 10)));
                 showToast(`Previewing cut ${fmt(off)}...`);
               };
-              mRow.querySelector(".mat-m-file").onchange = async (ev) => {
+              const _matMInp = mRow.querySelector(".mat-m-file");
+              _matMInp.addEventListener("click", markFilePickerOpen);
+              _matMInp.addEventListener("cancel", markFilePickerClosedSoon);
+              _matMInp.onchange = (ev) => {
+                markFilePickerClosedSoon();
                 const f = ev.target.files && ev.target.files[0];
                 ev.target.value = "";
                 if (!f) return;
+                enqueueAudioUpload(async () => {
                 try {
                   const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
                   if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                  disposeStreamMusic(mc.streamObj);
+                  mc.streamObj = null;
+                  mc.decodedAudio = null;
                   const useStream = f.size > STREAM_MUSIC_THRESHOLD;
                   if (useStream) {
-                    disposeStreamMusic(mc.streamObj);
                     mc.streamObj = createStreamMusicEntry(f, f.name);
                     mc.isStream = true;
-                    mc.decodedAudio = null;
                     mc.musicFileName = f.name;
                     if (mc.clipStart != null) mc.offset = Number(mc.clipStart);
                     state.musicName = f.name;
                     if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
-                    showToast("Large music (>8MB) → Streaming mode (zero crash). Export mix ke liye 2–4 min MP3 use karein.");
+                    showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
                   } else {
                     let ab = await f.arrayBuffer();
                     const buf = await ctx.decodeAudioData(ab);
                     ab = null;
-                    await new Promise((r) => setTimeout(r, 60));
+                    await new Promise((r) => setTimeout(r, 80));
                     mc.decodedAudio = buf;
                     mc.isStream = false;
                     mc.musicFileName = f.name;
@@ -7663,7 +7802,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   if (isCapNative()) {
                     const rel = `ExecutorPro/Projects/${state.projectId}/music_${safeFsName(f.name, "audio.mp3")}`;
                     try {
-                      if (f.size <= 25 * 1024 * 1024) {
+                      if (f.size <= NATIVE_MUSIC_COPY_MAX) {
+                        await new Promise((r) => setTimeout(r, 120));
                         await writeNativeDocFile(rel, f, false);
                         mc.nativeRelPath = rel; state.musicRelPath = rel;
                       }
@@ -7671,10 +7811,11 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   } else {
                     try { await saveMusicToGlobalLibrary(mc.trackName || f.name, f); } catch {}
                   }
-                  await new Promise((r) => setTimeout(r, 40));
-                  scheduleAutosave(); renderTimeline(); openMaterialUploadCard();
+                  await new Promise((r) => setTimeout(r, 60));
+                  scheduleAutosave(); renderTimeline(); scheduleMaterialCardRefresh();
                   showToast(`Music #${mi + 1} auto-cut (${fmt(mc.offset || 0)}) ready!`);
                 } catch (err) { console.warn("Material music upload:", err); showToast("Music decode failed"); }
+                });
               };
               rowsEl.appendChild(mRow);
             });
@@ -7757,13 +7898,23 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               sRow.querySelector(".mat-s-test").onclick = () => {
                 auditionSfx(sl.type, Number(sfxVolSlider && sfxVolSlider.value) || 1);
               };
-              sRow.querySelector(".mat-s-file").onchange = async (ev) => {
+              const _matSInp = sRow.querySelector(".mat-s-file");
+              _matSInp.addEventListener("click", markFilePickerOpen);
+              _matSInp.addEventListener("cancel", markFilePickerClosedSoon);
+              _matSInp.onchange = (ev) => {
+                markFilePickerClosedSoon();
                 const f = ev.target.files && ev.target.files[0];
                 ev.target.value = "";
                 if (!f) return;
+                if (f.size > 5 * 1024 * 1024) {
+                  showToast("SFX file bahut badi hai (>5MB) — chhoti MP3/WAV clip use karein.", "warn");
+                  return;
+                }
+                enqueueAudioUpload(async () => {
                 try {
                   const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
                   if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                  if (state.sfxAssetMap && state.sfxAssetMap[sl.key]) state.sfxAssetMap[sl.key] = null;
                   let ab = await f.arrayBuffer();
                   const buf = await ctx.decodeAudioData(ab);
                   ab = null;
@@ -7776,14 +7927,15 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   (state.sfxCues || []).forEach((sc) => {
                     if (String(sc.type || "").toLowerCase() === sl.key) { sc._sfxWaveKey = ""; }
                   });
-                  await new Promise((r) => setTimeout(r, 40));
+                  await new Promise((r) => setTimeout(r, 60));
                   renderTimeline();
-                  openMaterialUploadCard();
+                  scheduleMaterialCardRefresh();
                   showToast(`SFX "${sl.type}" upgraded · ${meta.trimmedDur.toFixed(2)}s (peak @ ${meta.peakOffset.toFixed(2)}s) ✓`);
                 } catch (err) {
                   console.warn("SFX upload failed:", err);
                   showToast("SFX decode failed");
                 }
+                });
               };
               rowsEl.appendChild(sRow);
             });
@@ -7798,7 +7950,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
             row.className = "plan-slot";
             row.innerHTML = `
               <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">#${idx + 1} · ${fmt(cue.start)} → ${fmt(cue.end)} (${(cue.end - cue.start).toFixed(1)}s) · ${escapeHtml((cue.mediaType || "image").toUpperCase())} / ${escapeHtml(cue.layout || "fullscreen")} · ${escapeHtml(cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : getVideoAspectLabel().split(" ")[0]))}</span>
+                <span style="font-family:var(--mono);font-size:10px;color:var(--accent-2);">#${idx + 1} · ${fmt(cue.start)} → ${fmt(cue.end)} (${(cue.end - cue.start).toFixed(1)}s) · ${escapeHtml((cue.mediaType || "image").toUpperCase())} / ${escapeHtml(cue.layout || "fullscreen")} · ${escapeHtml(cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : (cue.layout === "split-left" || cue.layout === "split-right" ? "1:1" : ((cue.layout === "split-top" || cue.layout === "split-bottom") ? (/9:16/.test(getVideoAspectLabel()) ? "1:1" : "16:5") : getVideoAspectLabel().split(" ")[0]))))}</span>
                 <span class="plan-badge ${resolved ? "confirmed" : "missing"}">${resolved ? "Uploaded ✓" : "Upload Needed"}</span>
               </div>
               <div class="row-title">${resolved ? "✅" : "📤 Upload:"} ${escapeHtml(cue.description || cue.prompt || cue.purpose || "Visual Asset")}</div>
@@ -7809,7 +7961,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 <button class="btn btn-accent mat-up-one" type="button" style="height:26px;">${resolved ? "🔄 Replace" : "📁 Upload"}</button>
               </div>`;
             row.querySelector(".mat-copy-one").onclick = async () => {
-              const effAr = cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : getVideoAspectLabel().split(" ")[0]);
+              const effAr = cue.aspectRatio || (cue.layout === "card-square" ? "4:5" : (cue.layout === "split-left" || cue.layout === "split-right" ? "1:1" : ((cue.layout === "split-top" || cue.layout === "split-bottom") ? (/9:16/.test(getVideoAspectLabel()) ? "1:1" : "16:5") : getVideoAspectLabel().split(" ")[0])));
               const ok = await copyTextReliable(`${cue.description || cue.prompt || cue.purpose || "Visual"} (${cue.mediaType || "image"}, ${cue.layout || "fullscreen"}, ${effAr})`);
               showToast(ok ? `Copied prompt for #${idx + 1}` : "Copy failed");
             };
@@ -10067,10 +10219,18 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           if (a > 0 && b > 0) return Math.max(0.4, Math.min(2.5, a / b));
           return fallback;
         }
+        function _isRoutineBrollTrans(tr) {
+          return tr === "fade" || tr === "dissolve" || tr === "slide" || tr === "slide-left" || tr === "slide-up" || tr === "slide-down" || tr === "whip-pan" || tr === "zoom" || tr === "zoom-in";
+        }
         function getBrollTransHalf(bCue) {
-          if (!bCue || (bCue.transition || "fade") === "cut") return 0;
+          if (!bCue) return 0;
+          const _tr = bCue.transition || "fade";
+          if (_tr === "cut") return 0;
           const cueDur = Math.max(0, (bCue.end != null ? bCue.end : (bCue.start + 3)) - (bCue.start || 0));
           if (cueDur < 0.6) return 0;
+          // Crisp snappier entry on routine cuts so visuals land right on the spoken word;
+          // dramatic reveal transitions keep full cinematic duration untouched.
+          if (_isRoutineBrollTrans(_tr)) return Math.min(0.14, cueDur * 0.12);
           return Math.min(0.22, cueDur * 0.16);
         }
         function getUnifiedBrollTransition(bCue, t, vw, vh) {
@@ -10081,6 +10241,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const tr = bCue.transition || "fade";
           const half = getBrollTransHalf(bCue);
           const quint = (u) => { const c = Math.max(0, Math.min(1, u)); return c * c * c * (c * (c * 6 - 15) + 10); };
+          const easeOut3 = (u) => { const c = Math.max(0, Math.min(1, u)); return 1 - Math.pow(1 - c, 3); };
           const springLite = (u) => { const c = Math.max(0, Math.min(1, u)); const s = 1.18; return 1 + (s + 1) * Math.pow(c - 1, 3) + s * Math.pow(c - 1, 2); };
           const hasAdjNext = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.start || 0) - (bCue.end || 0)) < 0.12 && resolveMediaForCue(ob));
           const hasAdjShortPrev = state.brollCues.some((ob) => ob !== bCue && Math.abs((ob.end || 0) - (bCue.start || 0)) < 0.12 && resolveMediaForCue(ob) && ((ob.end || 0) - (ob.start || 0)) < 1.0);
@@ -10093,9 +10254,10 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const outWin = isOvUbt
             ? (!hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end)
             : (!hasAdjNext && half > 0.01 && t >= bCue.end - half && t <= bCue.end + half);
+          const _inEaseFn = _isRoutineBrollTrans(tr) ? easeOut3 : quint;
           const ease = isOvUbt
-            ? (inWin ? quint((t - bCue.start) / Math.max(0.05, half)) : (t < bCue.start ? 0 : 1))
-            : (inWin ? quint((t - (bCue.start - half)) / (2 * half)) : (t < bCue.start - half ? 0 : 1));
+            ? (inWin ? _inEaseFn((t - bCue.start) / Math.max(0.05, half)) : (t < bCue.start ? 0 : 1))
+            : (inWin ? _inEaseFn((t - (bCue.start - half)) / (2 * half)) : (t < bCue.start - half ? 0 : 1));
           const outS = isOvUbt
             ? (outWin ? quint((t - (bCue.end - half)) / Math.max(0.05, half)) : (t > bCue.end ? 1 : 0))
             : (outWin ? quint((t - (bCue.end - half)) / (2 * half)) : (t > bCue.end + half ? 1 : 0));
@@ -11069,7 +11231,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                     ctx2d.restore();
                   }
                 } else {
-                  drawFeatheredMaskWrap(ctx2d, bCue.mask, bCue.maskFeather || 0, dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh));
+                  const _effSplitMask = (isSplitLay && (bCue.mask === "rounded" || bCue.mask === "circle" || bCue.mask === "pill" || bCue.mask === "rounded-rect")) ? "none" : bCue.mask;
+                  drawFeatheredMaskWrap(ctx2d, _effSplitMask, _effSplitMask === "none" ? 0 : (bCue.maskFeather || 0), dx, dy, dw, dh, bCue, (c2) => c2.drawImage(el, sx, sy, sw, sh, dx, dy, dw, dh));
                 }
               }
               if (Array.isArray(bCue.highlights) && bCue.highlights.length) {
@@ -11857,7 +12020,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
           const activePopups = state.popupCues.filter((x) => {
             if (t < x.start || t > x.end) return false;
             if (!String(x.title || x.text || "").trim().length) return false;
-            if (x.isDynamicGfx && window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList.some((g) => g && g.id === x.dynId)) return false;
+            if (x.isDynamicGfx) return false; // Mirror stub for timeline only — never draw raw dynId as popup pill
             if (dynActiveNow && !x.isDynamicGfx && !x.allowDuplicate && window.DynamicEngine && window.DynamicEngine.state) {
               // Intentional stylized repeat layers (echo, watermark, stamp, outline, kinetic-bg, marquee, ticker, low-opacity bg) bypass dedup
               const _xStyle = String(x.style || "").toLowerCase();
@@ -14939,7 +15102,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               const expMasterLim = off.createDynamicsCompressor();
               expMasterLim.threshold.value = -1.5; expMasterLim.knee.value = 3; expMasterLim.ratio.value = 12; expMasterLim.attack.value = 0.003; expMasterLim.release.value = 0.12;
               expMasterLim.connect(off.destination);
-              if (state.decodedVoice) {
+              const _voiceReadyInBuf = Boolean(state.decodedVoice && state.decodedVoice.length > 0 && state.decodedVoice.duration > 0.2);
+              if (_voiceReadyInBuf) {
                 const hp = off.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 85;
                 const comp = off.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
                 const eqNode = off.createBiquadFilter();
@@ -14948,8 +15112,21 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 else { eqNode.type = "peaking"; eqNode.gain.value = 0; }
                 const vGain = off.createGain(); vGain.gain.value = state.voiceVol != null ? Number(state.voiceVol) : 1.0;
                 hp.connect(eqNode); eqNode.connect(comp); comp.connect(vGain); vGain.connect(expMasterLim);
-                let outCursor = 0;
+                // Merge contiguous identical-speed/volume non-gap clips so voice plays continuously with zero seam drift
+                const _voiceSegs = [];
                 keptClips.forEach((c) => {
+                  const _cv = (c.muted === true) ? 0 : ((Number.isFinite(Number(c.volume)) && Number(c.volume) > 0) ? Number(c.volume) : 1.0);
+                  if (!c.isGap && _voiceSegs.length) {
+                    const _prev = _voiceSegs[_voiceSegs.length - 1];
+                    if (!_prev.isGap && Math.abs(c.start - _prev.end) <= 0.04 && Math.abs(c.speed - _prev.speed) < 0.001 && Math.abs(_cv - _prev.effVol) < 0.001) {
+                      _prev.end = Math.max(_prev.end, c.end);
+                      return;
+                    }
+                  }
+                  _voiceSegs.push({ isGap: Boolean(c.isGap), gapDur: Number(c.gapDur) || 0, start: c.start, end: c.end, speed: c.speed, effVol: _cv });
+                });
+                let outCursor = 0;
+                _voiceSegs.forEach((c) => {
                   if (c.isGap) { outCursor += c.gapDur; return; }
                   const segLen = c.end - c.start;
                   const segOutLen = segLen / c.speed;
@@ -14957,7 +15134,7 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                   vs.buffer = state.decodedVoice;
                   vs.playbackRate.value = c.speed;
                   const segGain = off.createGain();
-                  segGain.gain.value = c.volume;
+                  segGain.gain.value = c.effVol;
                   vs.connect(segGain);
                   segGain.connect(hp);
                   vs.start(outCursor, c.start, segLen);
@@ -15671,8 +15848,8 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
                 topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
                 audioWavPath: audioWavPath,
-                mixArollAudio: !state.decodedVoice,
-                voiceVol: state.voiceVol != null ? Number(state.voiceVol) : 1.0,
+                mixArollAudio: !(state.decodedVoice && state.decodedVoice.length > 0 && state.decodedVoice.duration > 0.2),
+                voiceVol: (state.voiceVol != null && Number.isFinite(Number(state.voiceVol))) ? Number(state.voiceVol) : 1.0,
                 outPath: outNativePath,
                 width: w,
                 height: h,
