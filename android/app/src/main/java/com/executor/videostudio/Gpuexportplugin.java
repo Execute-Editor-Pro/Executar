@@ -2350,7 +2350,28 @@ public class GpuExportPlugin extends Plugin {
             byte[] outPair = new byte[4];
 
             byte[] zeroBuf = new byte[4096];
-            for (ClipSeg c : clips) {
+            // Merge contiguous identical-speed/volume non-gap clips so audio extracts in a single continuous pass (zero seek/flush drift)
+            List<ClipSeg> audioClips = new ArrayList<>();
+            for (ClipSeg rawC : clips) {
+                if (!rawC.isGap && !audioClips.isEmpty()) {
+                    ClipSeg prevC = audioClips.get(audioClips.size() - 1);
+                    if (!prevC.isGap
+                            && Math.abs(rawC.start - prevC.end) <= 0.04
+                            && Math.abs(rawC.speed - prevC.speed) < 0.001
+                            && Math.abs(rawC.volume - prevC.volume) < 0.001) {
+                        ClipSeg mergedC = new ClipSeg();
+                        mergedC.start = prevC.start;
+                        mergedC.end = Math.max(prevC.end, rawC.end);
+                        mergedC.speed = prevC.speed;
+                        mergedC.volume = prevC.volume;
+                        mergedC.isGap = false;
+                        audioClips.set(audioClips.size() - 1, mergedC);
+                        continue;
+                    }
+                }
+                audioClips.add(rawC);
+            }
+            for (ClipSeg c : audioClips) {
                 if (cancelled) break;
                 if (c.isGap) {
                     long silenceBytes = Math.round(Math.max(0.05, c.gapDur) * (double) targetSr) * 4L;
@@ -2413,9 +2434,11 @@ public class GpuExportPlugin extends Plugin {
                                 int firstF = bufStartSec < cStart ? Math.max(0, (int) Math.floor((cStart - bufStartSec) * srcSr)) : 0;
                                 int lastF = bufEndSec > cEnd ? Math.min(nFrames, (int) Math.ceil((cEnd - bufStartSec) * srcSr)) : nFrames;
                                 if (srcPos < firstF) srcPos = firstF;
+                                int maxSafeOff = Math.min(ob.limit(), info.offset + info.size) - (srcCh >= 2 ? 4 : 2);
                                 while (srcPos < lastF && !cancelled) {
                                     int fIdx = (int) srcPos;
                                     int byteOff = info.offset + fIdx * frameBytes;
+                                    if (byteOff < info.offset || byteOff > maxSafeOff) break;
                                     short l = ob.getShort(byteOff);
                                     short r = (srcCh >= 2) ? ob.getShort(byteOff + 2) : l;
                                     int lv = (int) Math.round(l * gain);
@@ -2441,6 +2464,7 @@ public class GpuExportPlugin extends Plugin {
             bos.flush();
             return tmpFile;
         } catch (Exception e) {
+            android.util.Log.e("GpuExport", "extractArollPcm failed: " + e.getMessage(), e);
             if (tmpFile != null && tmpFile.exists()) { try { tmpFile.delete(); } catch (Exception ignored) {} }
             return null;
         } finally {
