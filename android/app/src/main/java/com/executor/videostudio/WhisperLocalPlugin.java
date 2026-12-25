@@ -1,4 +1,4 @@
-package com.executor.pro;
+package com.executor.videostudio;
 
 import android.util.Log;
 import com.getcapacitor.JSArray;
