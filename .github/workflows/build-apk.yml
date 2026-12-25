@@ -50,6 +50,7 @@ jobs:
           find . -maxdepth 9 -iname "*fast*media*.java" -exec cp {} /tmp/saved_java/FastMediaPlugin.java \; 2>/dev/null || true
           find . -maxdepth 9 -iname "*gpu*export*.java" -exec cp {} /tmp/saved_java/GpuExportPlugin.java \; 2>/dev/null || true
           find . -maxdepth 9 -iname "mainactivity.java" -exec cp {} /tmp/saved_java/MainActivity.java \; 2>/dev/null || true
+          find . -maxdepth 9 -iname "whisperlocalplugin.java" -exec cp {} /tmp/saved_java/WhisperLocalPlugin.java \; 2>/dev/null || true
           if [ ! -f "android/app/src/main/AndroidManifest.xml" ]; then
             rm -rf android
             npx cap add android
