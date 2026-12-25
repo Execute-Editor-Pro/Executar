@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FastMediaPlugin.class);
         registerPlugin(GpuExportPlugin.class);
+        registerPlugin(WhisperLocalPlugin.class);
         super.onCreate(savedInstanceState);
         File otaDir = new File(getFilesDir(), "ota_www");
         if (new File(otaDir, "index.html").exists()) {
