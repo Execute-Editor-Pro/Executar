@@ -104,6 +104,11 @@ jobs:
           tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
           PYEOF
 
+      - name: Fetch whisper.cpp
+        run: |
+          rm -rf android/app/src/main/cpp/whisper.cpp
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git android/app/src/main/cpp/whisper.cpp
+
       - name: Build Debug APK
         run: |
           cd android
