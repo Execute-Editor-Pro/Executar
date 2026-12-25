@@ -4688,18 +4688,11 @@ Split into ~200-line chunks (NO quality cuts!). Keep every JS string (\`customCa
             state.activePartIdx = nextIdx;
             if (typeof saveUiPrefs === "function") saveUiPrefs();
             if (typeof closeAllStudioWindows === "function") closeAllStudioWindows();
-            const pTxt = (window.DynamicEngine && typeof window.DynamicEngine.appendCreativeContract === "function")
-              ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt())
-              : getGeminiMasterPrompt();
-            const pvt = $("promptViewerText");
-            if (pvt) pvt.value = pTxt;
-            if (typeof renderPromptSplitAndChunkBar === "function") {
-              renderPromptSplitAndChunkBar(typeof getActualVideoDuration === "function" ? getActualVideoDuration() : 0, pTxt);
-            }
-            const wpv = $("winPromptViewer");
-            if (wpv) wpv.classList.add("open");
+            if (typeof renderPromptPartsBar === "function") renderPromptPartsBar();
+            const wp = $("winPrompt");
+            if (wp) wp.classList.add("open");
             const np = parts[nextIdx];
-            showToast(np ? `Part ${nextIdx + 1} Prompt ready (${fmt(np.start)}–${fmt(np.end)}) ✓` : `Part ${nextIdx + 1} Prompt ready ✓`);
+            showToast(np ? `Part ${nextIdx + 1} selected (${fmt(np.start)}–${fmt(np.end)}) — ab Prompt button dabao ✓` : `Part ${nextIdx + 1} selected — ab Prompt button dabao ✓`);
           });
         }
 
@@ -17892,12 +17885,10 @@ Strict rules: NO BGM/music fields, NO SFX timing, NO colorGrade/lighting fields,
               if (typeof state !== "undefined") state.activePartIdx = _nextIdx;
               if (typeof saveUiPrefs === "function") saveUiPrefs();
               if (typeof closeAllStudioWindows === "function") closeAllStudioWindows();
-              const pTxt = window.DynamicEngine ? window.DynamicEngine.appendCreativeContract(getGeminiMasterPrompt()) : getGeminiMasterPrompt();
-              const pvt = document.getElementById("promptViewerText");
-              if (pvt) pvt.value = pTxt;
-              if (typeof renderPromptSplitAndChunkBar === "function") renderPromptSplitAndChunkBar(typeof getActualVideoDuration === "function" ? getActualVideoDuration() : 0, pTxt);
-              const wpv = document.getElementById("winPromptViewer");
-              if (wpv) wpv.classList.add("open");
+              if (typeof renderPromptPartsBar === "function") renderPromptPartsBar();
+              const wp = document.getElementById("winPrompt");
+              if (wp) wp.classList.add("open");
+              if (typeof showToast === "function") showToast(`Part ${_nextIdx + 1} selected — ab Prompt button dabao ✓`);
             };
             bar.appendChild(nextBtn);
           } else {
