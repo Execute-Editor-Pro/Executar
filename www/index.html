@@ -1424,18 +1424,21 @@
       </div>
     </div>
 
-    <!-- POPUP WINDOW 1B: Full Prompt Viewer -->
+    <!-- POPUP WINDOW 1B: Full Prompt Viewer (Enlarged Multi-Part) -->
     <div class="win-backdrop" id="winPromptViewer">
-      <div class="win-card" style="display:flex;flex-direction:column;width:min(96vw,720px);height:min(86dvh,660px);max-height:86dvh;overflow:hidden;padding:12px;">
-        <div class="win-head" style="flex-shrink:0;">
-          <div class="win-title">Gemini Master Prompt <span class="win-tag">Select / Copy</span></div>
+      <div class="win-card" style="display:flex;flex-direction:column;width:min(98vw,860px);height:min(95dvh,920px);max-height:95dvh;overflow:hidden;padding:12px;gap:8px;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;">
+          <div class="win-title">Gemini Master Prompt <span class="win-tag" id="promptViewerPartMeta">Part 1</span></div>
           <button class="btn" data-close-win="winPromptViewer" type="button">✕</button>
         </div>
-        <textarea id="promptViewerText" readonly style="flex:1 1 0;min-height:0;height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--mono);font-size:11px;line-height:1.45;user-select:text;-webkit-user-select:text;resize:none;"></textarea>
-        <div class="win-actions-bar" style="flex-shrink:0;margin-top:8px;">
+        <div id="promptViewerPartsBar" style="display:none;flex-shrink:0;align-items:center;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:6px 8px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(15,16,22,0.82);scrollbar-width:thin;"></div>
+        <textarea id="promptViewerText" readonly style="flex:1 1 0;min-height:240px;height:0;width:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:var(--mono);font-size:11.5px;line-height:1.48;user-select:text;-webkit-user-select:text;resize:none;padding:10px;"></textarea>
+        <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
           <button class="btn" data-close-win="winPromptViewer" type="button">Close</button>
           <div class="win-actions-grp">
-            <button class="btn btn-accent" id="promptViewerCopyBtn" type="button">Copy</button>
+            <button class="btn" id="promptViewerPrevBtn" type="button" style="display:none;">← Prev</button>
+            <button class="btn" id="promptViewerNextBtn" type="button" style="display:none;">Next →</button>
+            <button class="btn btn-accent" id="promptViewerCopyBtn" type="button">Copy Part 1</button>
           </div>
         </div>
       </div>
@@ -1457,7 +1460,18 @@
             <button class="btn" type="button" data-sync-nudge="0.5" style="padding:3px 7px;font-size:11px;">+0.5s</button>
           </div>
         </div>
-        <textarea id="recipeInput" placeholder='Gemini se mila JSON yahan paste karein...'></textarea>
+        <div id="jsonPartsQueueWrap" style="margin:6px 0 8px 0;padding:8px 10px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(15,16,22,0.72);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <span id="jsonPartsQueueLabel" style="font-size:11px;font-weight:700;color:#fde047;">Saved Parts: 0 (auto-saved on phone)</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn" id="saveJsonPartBtn" type="button" style="padding:3px 9px;font-size:11px;background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.45);">+ Save Part</button>
+              <button class="btn" id="applyAllPartsBtn" type="button" style="padding:3px 9px;font-size:11px;background:rgba(34,197,94,0.2);border-color:rgba(34,197,94,0.45);">Apply All</button>
+              <button class="btn" id="clearJsonPartsBtn" type="button" style="padding:3px 9px;font-size:11px;color:#fca5a5;">Clear</button>
+            </div>
+          </div>
+          <div id="jsonPartsQueueList" style="display:flex;gap:5px;flex-wrap:wrap;max-height:92px;overflow-y:auto;"></div>
+        </div>
+        <textarea id="recipeInput" placeholder='Gemini se mila JSON (Part 1, Part 2, Part 3... 200–250 lines each) yahan paste karein...'></textarea>
         <div class="win-actions-bar">
           <div class="win-actions-grp">
             <button class="btn" data-go="1" type="button">← Prompt</button>
@@ -2217,6 +2231,17 @@
         }
         function getPromptParts() {
           const total = getActualVideoDuration() || 60;
+          if (Array.isArray(state.actualPartBounds) && state.actualPartBounds.length >= 2) {
+            const lastEnd = Number(state.actualPartBounds[state.actualPartBounds.length - 1].end) || 0;
+            if (Math.abs(lastEnd - total) <= 8) {
+              return state.actualPartBounds.map((b, i) => ({
+                idx: i,
+                start: Math.max(0, Number(b.start) || 0),
+                end: Math.min(total, Number(b.end) || total),
+                totalParts: state.actualPartBounds.length,
+              }));
+            }
+          }
           const maxPart = 295; // Safe < 5-minute chunks for Gemini App free tier
           const count = Math.max(1, Math.ceil(total / maxPart));
           const parts = [];
@@ -2246,12 +2271,86 @@
             b.className = "btn" + (pt.idx === state.activePartIdx ? " btn-accent" : "");
             b.style.height = "24px";
             b.textContent = `Part ${pt.idx + 1} (${fmt(pt.start)}-${fmt(pt.end)})`;
-            b.onclick = () => { state.activePartIdx = pt.idx; renderPromptPartsBar(); };
+            b.onclick = () => { state.activePartIdx = pt.idx; if (typeof saveUiPrefs === "function") saveUiPrefs(); renderPromptPartsBar(); };
             bar.appendChild(b);
           });
+          const splitBtn = document.createElement("button");
+          splitBtn.type = "button";
+          splitBtn.className = "btn";
+          splitBtn.style.cssText = "height:24px;margin-left:auto;color:#34d399;border-color:rgba(52,211,153,.45);";
+          splitBtn.textContent = "✂️ Split Video";
+          splitBtn.onclick = async () => {
+            const gp = (typeof getGpuExportPlugin === "function") ? getGpuExportPlugin() : null;
+            if (!gp || typeof gp.splitVideoForUpload !== "function" || !isCapNative()) {
+              showToast("Split Video native Android APK mein available hai.");
+              return;
+            }
+            try {
+              const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+              if (!state.arollRelPath || !fs) { showToast("Pehle A-Roll video save hone do."); return; }
+              const u = await fs.getUri({ path: state.arollRelPath, directory: "DATA" });
+              const arollPath = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+              showToast("Splitting video into <5m parts...");
+              const res = await gp.splitVideoForUpload({ arollPath, maxSec: 295 });
+              if (res && Array.isArray(res.parts) && res.parts.length) {
+                state.actualPartBounds = res.parts.map((p) => ({ start: Number(p.start) || 0, end: Number(p.end) || 0 }));
+                renderPromptPartsBar();
+                showToast(`Split complete: ${res.parts.length} parts saved to Gallery ✓`);
+              } else {
+                showToast("Split returned no parts.");
+              }
+            } catch (e) {
+              console.warn("splitVideoForUpload:", e);
+              showToast("Split failed — check storage permission.");
+            }
+          };
+          bar.appendChild(splitBtn);
         }
 
+                function _appendV2Contract(basePrompt) {
+          const ratioStr = (typeof getVideoAspectLabel === "function") ? getVideoAspectLabel() : "9:16 Vertical";
+          const isLand = /16:9/.test(ratioStr);
+          const splitRule = isLand
+            ? `split-left/split-right = STRICTLY 1:1 (1024x1024) | split-top/split-bottom = 16:5 (1920x600)`
+            : `split-top/split-bottom = STRICTLY 1:1 (1024x1024) — NEVER 16:9 in a 9:16 video!`;
+          return String(basePrompt || "") + `
+
+### EXECUTOR PRO v2 CREATIVE & TECHNICAL CONTRACT (MANDATORY)
+- **200–250 LINE CHUNKED JSON OUTPUT (MOBILE COPY RULE — MANDATORY):** Do NOT output one giant JSON block longer than **~200–250 lines** (impossible to copy cleanly on a phone!). If the edit needs more lines, split it into compact, valid JSON parts of **200–250 lines each** (\`"partIndex": 1\`, \`"partIndex": 2\`, \`"partIndex": 3\`, ... unlimited parts as needed). End each non-final part with a brief \`"nextPartCue"\` (exact timestamp + spoken line + active mood where this part ended) and wait/output the next part so the user can save Part 1, Part 2, Part 3 one by one in the app.
+- **CONTINUOUS A-ROLL MODE:** Do NOT emit \`isGap: true\` or \`holdFrame: true\`. Keep spoken dialogue \`arollClips[].speed = 1.0\`.
+- **STRICT SPLIT-SCREEN RATIO & MASK LOCK:** ${splitRule}. NEVER emit \`"aspectRatio": "16:9"\` for split panels. Always set \`"mask": "none"\` on split-screen panels (no rounded/circle/pill corners that clip to black).
+- **8-PART STORY-MATCHED B-ROLL PROMPT ANATOMY (35–65 words each):** NO generic stock prompts! Every \`broll[].description\` MUST cover: (1) exact subject & action from that spoken second, (2) setting, (3) camera shot/lens, (4) lighting/mood, (5) \`styleLock\` color palette, (6) composition/negative space, (7) visual style, (8) \`no baked-in text, no watermarks, no black borders, no rounded frame corners\`. Image-only B-Roll (\`"mediaType": "image"\` or \`"png"\`, ZERO \`"video"\`).
+- **NO PILL SPAM — VISUAL-FIRST STORYTELLING (MANDATORY):** Do NOT build the video out of text pills! Keep \`popups[]\` pills/badges RARE (only brief hero hooks, numbers, or short 2–3 word accents). Explain EVERY concept, process, comparison, or turning point visually using **story-matched B-Roll** and **\`dynamicGfx[]\` animations**!
+- **TWO ANIMATION MODES (USE BOTH NATURALLY):**
+  1. **Full-Screen Animations WITH Background:** Use \`"isFullScreen": true\`, \`"transparentBg": false\` when a concept deserves its own rich animated scene (timelines, 3D charts, maps, world diagrams, process flows).
+  2. **Transparent Animations WITHOUT Background (Directly Over Live A-Roll):** Wherever the speaker is explaining on camera, prefer \`"isFullScreen": false\`, \`"transparentBg": true\` floating animations (diagrams, animated counters, pointers, glowing callouts, motion arrows, side-by-side visuals) directly **over the live A-Roll** so the speaker stays visible and engaging!
+- **STORY-MATCHED B-ROLL EXAMPLE (FOLLOW THIS DEPTH):**
+  - BAD (banned): \`"pregnant woman resting on sofa"\`
+  - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
+- **BUILT-IN 2D/3D TECHNIQUES (\`"technique": "<id>"\`):** \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_pillar_chart\`, \`3d_card_flip\`, \`3d_sphere_globe\`, \`3d_floating_card\`, \`3d_cube_showcase\`, \`3d_ring_orbit\`, \`3d_map_flyover\`, \`3d_parallax_scene\`, \`3d_scene\`. Set \`"isFullScreen": true\` for full-frame scenes.
+- **2.5D KEYFRAME WIPE & ANIMATION ASSET SLOTS:** On \`keyframes[]\`, use \`"wipe": 0..1\` with \`"wipeDir": "right"|"left"|"up"|"down"\` for directional reveals. When a \`dynamicGfx[]\` scene uses custom image cutouts/overlays, declare them in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` so Material Box creates upload slots automatically.
+- **SELECTIVE DRAMATIC TRANSITIONS:** Routine cuts = \`fade\`, \`dissolve\`, \`zoom\`, \`slide\`, \`cut\`. Dramatic reveals ONLY on major hooks/twists (never back-to-back): \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`.
+- **CINEMATIC FX (\`cinematicFx[]\`):** Selective \`letterbox\`, \`spotlight\`, \`grain\`, or hand-drawn \`annotation\` (\`circle\` | \`underline\` | \`arrow\` | \`highlight\`).
+- **FACE-SAFE OUTRO & NO LONG STATIC PILLS:** Never place large subscribe/outro cards directly over the speaker's fullscreen face. Never hold one static pill unchanged for >8s.
+- **ZERO FIXED PATTERN:** Vary layouts, transitions, animations, and SFX naturally for this specific topic & story arc.`;
+        }
+        window.getGeminiMasterPrompt = getGeminiMasterPrompt;
+        window.__applyRestoredSfxBuffer = function (key, buf) {
+          if (!key || !buf) return;
+          state.sfxAssetMap = state.sfxAssetMap || {};
+          state.sfxAssetMap[key] = buf;
+          if (typeof window.analyzeSfxBuffer === "function") {
+            state.sfxMetaMap = state.sfxMetaMap || {};
+            state.sfxMetaMap[key] = window.analyzeSfxBuffer(buf);
+          }
+          if (typeof scheduleMaterialCardRefresh === "function") scheduleMaterialCardRefresh();
+        };
+
         function getGeminiMasterPrompt() {
+          return _appendV2Contract(_getGeminiMasterPromptBase());
+        }
+        window.getGeminiMasterPrompt = getGeminiMasterPrompt;
+        function _getGeminiMasterPromptBase() {
           const ratio = getVideoAspectLabel();
           const ratioShort = ratio.split(" ")[0];
           const isLandscape = ratioShort === "16:9";
@@ -2289,8 +2388,16 @@ ${JSON.stringify(state.partStyleLock)}\n`
             ? `\nREFERENCE STYLE DNA TO FOLLOW ("${state.activeStyleDna.name || "Saved Style"}"):\n${JSON.stringify(state.activeStyleDna)}\n`
             : "");
 
+          const partsSchedule = isMultiPart
+            ? parts.map((p) => `Part ${p.idx + 1}: ${p.start.toFixed(1)}s→${p.end.toFixed(1)}s`).join(" | ")
+            : "";
+          const prevEndSec = (isMultiPart && pt.idx > 0 && state.partStyleLock && Number(state.partStyleLock.lastPartEndSec) > 0)
+            ? Number(state.partStyleLock.lastPartEndSec).toFixed(1)
+            : pStart;
           const partHeader = isMultiPart
-            ? `MULTI-PART VIDEO MODE: Full video is ${totalDur.toFixed(1)}s. You are editing **Part ${pt.idx + 1} of ${pt.totalParts}** covering **${pStart}s to ${pEnd}s** (output timestamps in absolute seconds ${pStart}s–${pEnd}s so all parts merge seamlessly!).\n`
+            ? (pt.idx === 0
+                ? `MULTI-PART MODE (UPFRONT ROADMAP): Full video is **${totalDur.toFixed(1)}s** and the user will upload it in **${pt.totalParts} parts**: ${partsSchedule}. You are currently editing **Part 1/${pt.totalParts} (${pStart}s → ${pEnd}s)**.\n• FIRST read the ENTIRE script below to understand the complete story arc, pacing, climax, and final CTA.\n• Do NOT add a premature outro, wrap-up, or final CTA at ${pEnd}s — the story continues in Part 2!\n• Output ONLY Part 1 JSON (${pStart}s → ${pEnd}s) with "partIndex": 1, "totalParts": ${pt.totalParts}, "styleLock": {...}, and a brief "nextPartCue" so Part 2 continues seamlessly.\n`
+                : `MULTI-PART CONTINUATION (CRITICAL): This uploaded clip IS **Part ${pt.idx + 1}/${pt.totalParts}** of the SAME previous video (**${totalDur.toFixed(1)}s** total: ${partsSchedule}).\n• **TIMESTAMP OFFSET RULE (MANDATORY)**: Even though the uploaded clip's player starts at \`0:00\`, ALL JSON timestamps (\`start\`, \`end\`, \`time\`, keyframe \`t\`) MUST start from the previous part's end time (**${prevEndSec}s**) and run to **${pEnd}s** — i.e., **add +${pStart}s to every clip time**! Do NOT reset timestamps to \`0.0s\`.\n• Stay locked to where Part ${pt.idx} ended and deliver the true climax/outro/CTA only in the final part (Part ${pt.totalParts}).\n• Set "partIndex": ${pt.idx + 1}, "totalParts": ${pt.totalParts}.\n`)
             : `Full A-Roll duration: **0.0s to ${totalDur.toFixed(1)}s**.\n`;
 
           const aiGradeOn = Boolean(state.aiColorGradeEnabled);
@@ -2530,7 +2637,11 @@ ${styleCnt > 1 ? `{
             return;
           }
           const pTxt = getGeminiMasterPrompt();
-          if ($("promptViewerText")) $("promptViewerText").value = pTxt;
+          if (typeof window.openPromptViewerWithParts === "function") {
+            window.openPromptViewerWithParts(pTxt);
+          } else if ($("promptViewerText")) {
+            $("promptViewerText").value = pTxt;
+          }
           closeAllStudioWindows();
           if ($("winPromptViewer")) $("winPromptViewer").classList.add("open");
         });
@@ -2538,11 +2649,20 @@ ${styleCnt > 1 ? `{
           $("promptViewerCopyBtn").addEventListener("click", async () => {
             const pTxt = ($("promptViewerText") && $("promptViewerText").value) || getGeminiMasterPrompt();
             const ok = await copyTextReliable(pTxt);
+            const activeLbl = (window._pvState && window._pvState.parts && window._pvState.parts.length > 1)
+              ? `Part ${window._pvState.idx + 1}/${window._pvState.parts.length}`
+              : "Prompt";
             if (ok) {
-              const orig = $("promptViewerCopyBtn").textContent;
-              $("promptViewerCopyBtn").textContent = "Copied ✓";
-              setTimeout(() => { if ($("promptViewerCopyBtn")) $("promptViewerCopyBtn").textContent = orig; }, 1600);
-              showToast("Full Gemini Prompt copied ✓");
+              const copyBtn = $("promptViewerCopyBtn");
+              copyBtn.textContent = `Copied ${activeLbl} ✓`;
+              setTimeout(() => {
+                if ($("promptViewerCopyBtn")) {
+                  $("promptViewerCopyBtn").textContent = (window._pvState && window._pvState.parts && window._pvState.parts.length > 1)
+                    ? `Copy Part ${window._pvState.idx + 1}`
+                    : "Copy Prompt";
+                }
+              }, 1500);
+              showToast(`${activeLbl} copied ✓`);
             } else {
               if ($("promptViewerText")) { $("promptViewerText").focus(); $("promptViewerText").select(); }
               showToast("Long-press karke Select All & Copy karein");
@@ -3131,7 +3251,38 @@ ${styleCnt > 1 ? `{
               if (partNum === 1 && data.styleLock && typeof data.styleLock === "object") {
                 state.partStyleLock = data.styleLock;
               }
-              const isAppendPart = partNum > 1 && state.brollCues.length > 0 && confirm(`Merge Part ${partNum} into existing timeline? (Cancel replaces timeline)`);
+              const _rawStarts = []
+                .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.start)) : [])
+                .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.start)) : [])
+                .concat(Array.isArray(data.arollClips) ? data.arollClips.map((x) => Number(x && x.start)) : [])
+                .filter((n) => Number.isFinite(n) && n >= 0);
+              const _minInStart = _rawStarts.length ? Math.min(..._rawStarts) : 0;
+              const _looksLikeLaterPart = partNum > 1 || (_minInStart >= 200 && state.brollCues.length > 0);
+              const isAppendPart = _looksLikeLaterPart && state.brollCues.length > 0 && confirm(`Merge Part ${partNum > 1 ? partNum : "Next"} into existing timeline? (Cancel replaces timeline)`);
+              if (isAppendPart && partNum >= 2) {
+                const _timeKeys = ["arollClips", "broll", "popups", "sfx", "cameraZoom", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects"];
+                const _totalVidD = Number(state.duration || (mainVideo && mainVideo.duration) || 0);
+                const _ppList = (typeof getPromptParts === "function") ? getPromptParts() : [];
+                const _ppCur = _ppList[partNum - 1] || null;
+                let _existingEnd = 0;
+                [state.brollCues, state.popupCues, state.cameraCues].forEach((arr) => {
+                  (arr || []).forEach((it) => { const ev = Number(it && (it.end != null ? it.end : it.start)); if (Number.isFinite(ev) && ev > _existingEnd) _existingEnd = ev; });
+                });
+                const _inEnds = []
+                  .concat(Array.isArray(data.broll) ? data.broll.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.popups) ? data.popups.map((x) => Number(x && x.end)) : [])
+                  .concat(Array.isArray(data.dynamicGfx) ? data.dynamicGfx.map((x) => Number(x && x.end)) : [])
+                  .filter((n) => Number.isFinite(n) && n > 0);
+                const _maxInEnd = _inEnds.length ? Math.max(..._inEnds) : 0;
+                const _offSec = Number((_ppCur && _ppCur.start > 0 ? _ppCur.start : _existingEnd).toFixed(2));
+                const _partSpan = _ppCur ? Math.max(5, _ppCur.end - _ppCur.start) : 0;
+                const _fitsTot = _totalVidD <= 0 || (_maxInEnd + _offSec) <= (_totalVidD + 5);
+                if (_existingEnd >= 120 && _minInStart < 25 && _maxInEnd > 1 && _partSpan > 0 && _maxInEnd <= (_partSpan + 20) && _fitsTot && typeof window.shiftPartTimestamps === "function") {
+                  if (confirm(`Part ${partNum} timestamps 0s se start dikh rahe hain (relative). Sabko +${_offSec}s shift karein?`)) {
+                    data = window.shiftPartTimestamps(data, _timeKeys, _offSec);
+                  }
+                }
+              }
               const validLayouts = new Set(["fullscreen", "overlay", "card-square", "pip", "pip-circle", "split-top", "split-bottom", "split-left", "split-right"]);
               pushHistory();
               const newBrolls = (Array.isArray(data.broll) ? data.broll : []).map((b, i) => {
@@ -3203,10 +3354,10 @@ ${styleCnt > 1 ? `{
                 state.brollCues.push(...newBrolls);
                 state.popupCues.push(...newPopups);
                 if (window.DynamicEngine && typeof window.DynamicEngine.ingestGfx === "function") {
-                  window.DynamicEngine.ingestGfx(rawData.dynamicGfx || [], true);
+                  window.DynamicEngine.ingestGfx(data.dynamicGfx || rawData.dynamicGfx || [], true);
                 }
                 if (window.CinematicFX && typeof window.CinematicFX.ingest === "function") {
-                  window.CinematicFX.ingest(rawData.cinematicFx || [], true);
+                  window.CinematicFX.ingest(data.cinematicFx || rawData.cinematicFx || [], true);
                 }
                 state.sfxCues.push(...newSfx);
                 state.cameraCues.push(...newCams);
@@ -3214,13 +3365,29 @@ ${styleCnt > 1 ? `{
                 state.brollCues = newBrolls;
                 state.popupCues = newPopups;
                 if (window.DynamicEngine && typeof window.DynamicEngine.ingestGfx === "function") {
-                  window.DynamicEngine.ingestGfx(rawData.dynamicGfx || [], false);
+                  window.DynamicEngine.ingestGfx(data.dynamicGfx || rawData.dynamicGfx || [], false);
                 }
                 if (window.CinematicFX && typeof window.CinematicFX.ingest === "function") {
-                  window.CinematicFX.ingest(rawData.cinematicFx || [], false);
+                  window.CinematicFX.ingest(data.cinematicFx || rawData.cinematicFx || [], false);
                 }
                 state.sfxCues = newSfx;
                 state.cameraCues = newCams;
+              }
+              if (Array.isArray(data.musicEffects)) {
+                const newMfx = data.musicEffects
+                  .filter((fx) => fx && Number.isFinite(Number(fx.start)) && Number(fx.end) > Number(fx.start))
+                  .map((fx) => ({
+                    start: Math.max(0, Number(fx.start)),
+                    end: Number(fx.end),
+                    type: String(fx.type || "drop").toLowerCase(),
+                    freq: Number.isFinite(Number(fx.freq)) ? Math.max(120, Math.min(18000, Number(fx.freq))) : 420,
+                    gain: Number.isFinite(Number(fx.gain)) ? Math.max(0, Math.min(2.0, Number(fx.gain))) : (String(fx.type || "").toLowerCase() === "mute" ? 0.0 : String(fx.type || "").toLowerCase() === "swell" ? 1.32 : 0.06),
+                    fade: Number.isFinite(Number(fx.fade)) ? Math.max(0.02, Math.min(1.5, Number(fx.fade))) : 0.16
+                  }));
+                if (isAppendPart) state.musicEffects.push(...newMfx);
+                else state.musicEffects = newMfx;
+              } else if (!isAppendPart) {
+                state.musicEffects = [];
               }
               if (Array.isArray(data.arollClips) && data.arollClips.length) {
                 const _inAr = data.arollClips
@@ -3774,8 +3941,47 @@ ${styleCnt > 1 ? `{
           if (mainVideo) { try { mainVideo.pause(); mainVideo.removeAttribute("src"); mainVideo.load(); } catch {} }
           if (exportPreviewVideo) { try { exportPreviewVideo.pause(); exportPreviewVideo.removeAttribute("src"); exportPreviewVideo.classList.remove("show"); } catch {} }
           if (emptyState) emptyState.classList.remove("hidden");
+          state.musicEffects = [];
+          state.sfxMetaMap = {};
+          state.actualPartBounds = null;
+          state.partStyleLock = null;
+          state.activePartIdx = 0;
+          state.exactTranscript = "";
+          state.whisperWords = [];
+          state.aiColorGradeEnabled = false;
+          state.topProgBar = false;
+          if (window.DynamicEngine && window.DynamicEngine.state) {
+            window.DynamicEngine.state.gfxList = [];
+            window.DynamicEngine.state.assets = {};
+          }
+          if (window.CinematicFX) {
+            window.CinematicFX.list = [];
+          }
+          if (window._pvState) {
+            window._pvState.parts = [];
+            window._pvState.idx = 0;
+            window._pvState.rawFull = "";
+          }
+          // Clear all workspace persistence keys (keep OTA credentials & reusable Style Library safe)
+          [
+            "executor_json_parts_v2",
+            "executor_dyn_v2_state",
+            "executor_parts_queue_v1",
+            "executor_part_style_lock_v1",
+            "executor_ui_prefs_v1",
+            "executorActiveProjectId",
+            "executorAiColorGrade",
+            "executorProStylePreset",
+          ].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+          if (window.executorJsonPartsQueue && typeof window.executorJsonPartsQueue.renderQueue === "function") {
+            try { window.executorJsonPartsQueue.renderQueue(); } catch {}
+          }
           if (recipeInput) recipeInput.value = "";
           if (srtTextarea) srtTextarea.value = "";
+          if (typeof userScriptInp !== "undefined" && userScriptInp) userScriptInp.value = "";
+          if ($("promptViewerText")) $("promptViewerText").value = "";
+          if ($("promptViewerPartsBar")) { $("promptViewerPartsBar").style.display = "none"; $("promptViewerPartsBar").replaceChildren(); }
+          if ($("promptPartsBar")) $("promptPartsBar").style.display = "none";
           if ($("exportModal")) $("exportModal").classList.remove("open");
           if (playBtn) playBtn.disabled = true;
           if (exportBtn) exportBtn.disabled = true;
@@ -3787,7 +3993,10 @@ ${styleCnt > 1 ? `{
           if (ratioLabel) ratioLabel.textContent = "No video";
           renderMediaChipList(); renderCueList(); renderTimeline(); updateContextBar();
           renderOverlayAt(0);
-          showToast("Workspace reset ✓");
+          if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.clearAll === "function") {
+            try { await window.ExecutorAssetDB.clearAll(); } catch {}
+          }
+          showToast("Workspace fully reset ✓ (clean state)");
         }
 
         function buildProjectPayload() {
@@ -3818,6 +4027,10 @@ ${styleCnt > 1 ? `{
             activePartIdx: state.activePartIdx,
             partStyleLock: state.partStyleLock,
             activeStyleDna: state.activeStyleDna,
+            sfxMetaMap: state.sfxMetaMap || {},
+            musicEffects: Array.isArray(state.musicEffects) ? state.musicEffects : [],
+            dynamicGfx: (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) ? window.DynamicEngine.state.gfxList : [],
+            cinematicFx: (window.CinematicFX && Array.isArray(window.CinematicFX.list)) ? window.CinematicFX.list : [],
             musicVol: musicVolSlider.value,
             voiceVol: state.voiceVol,
             sfxVol: state.sfxVol,
@@ -3977,6 +4190,14 @@ ${styleCnt > 1 ? `{
           if (d.activePartIdx != null) state.activePartIdx = d.activePartIdx;
           if (d.partStyleLock) state.partStyleLock = d.partStyleLock;
           if (d.activeStyleDna) state.activeStyleDna = d.activeStyleDna;
+          if (d.sfxMetaMap && typeof d.sfxMetaMap === "object") state.sfxMetaMap = d.sfxMetaMap;
+          if (Array.isArray(d.musicEffects)) state.musicEffects = d.musicEffects;
+          if (Array.isArray(d.dynamicGfx) && window.DynamicEngine && typeof window.DynamicEngine.ingestGfx === "function") {
+            window.DynamicEngine.ingestGfx(d.dynamicGfx, false);
+          }
+          if (Array.isArray(d.cinematicFx) && window.CinematicFX && typeof window.CinematicFX.ingest === "function") {
+            window.CinematicFX.ingest(d.cinematicFx, false);
+          }
           if (Array.isArray(d.musicClips)) state.musicClips = d.musicClips;
           state.arollRelPath = d.arollRelPath || "";
           state.musicRelPath = d.musicRelPath || "";
@@ -6948,7 +7169,10 @@ ${styleCnt > 1 ? `{
                       if (musicLabel) musicLabel.textContent = `Music: ${f.name} (Stream)`;
                       showToast("Music (>1.5MB) → Streaming mode (low RAM, zero reload).");
                     } else {
-                      let ab = await f.arrayBuffer();
+                      if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
+                      window.ExecutorAssetDB.put(`sfx:${sl.key}`, f, { key: sl.key, name: f.name || sl.key, kind: "sfx" });
+                    }
+                    let ab = await f.arrayBuffer();
                       const buf = await ctx.decodeAudioData(ab);
                       ab = null;
                       await new Promise((r) => setTimeout(r, 80));
@@ -6981,7 +7205,145 @@ ${styleCnt > 1 ? `{
               rowsEl.appendChild(mRow);
             });
           }
-          if (!state.brollCues.length && !mSlots.length) {
+          // Animation B-Roll Slots (dynamicGfx[].assets[])
+          const _animSlots = [];
+          if (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList)) {
+            window.DynamicEngine.state.gfxList.forEach((g) => {
+              if (!g || !Array.isArray(g.assets)) return;
+              g.assets.forEach((a, ai) => {
+                if (!a || typeof a !== "object") return;
+                const key = String(a.key || `asset_${ai + 1}`).trim();
+                const slotId = String(a.slotId || `${g.id}_${key}`).trim();
+                const uploaded = Boolean(window.DynamicEngine.state.assetMap && window.DynamicEngine.state.assetMap[slotId]);
+                _animSlots.push({ gfxName: g.name || g.id, key, slotId, aspectRatio: a.aspectRatio || "1:1", prompt: a.prompt || "", uploaded });
+              });
+            });
+          }
+          if (_animSlots.length) {
+            const ah = document.createElement("div");
+            ah.style.cssText = "font-size:11px;font-weight:700;color:#c4b5fd;margin:6px 0 4px;";
+            ah.textContent = `🎬 Animation B-Roll Slots (${_animSlots.length})`;
+            rowsEl.appendChild(ah);
+            _animSlots.forEach((entry) => {
+              const aRow = document.createElement("div");
+              aRow.className = "plan-slot";
+              aRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:#c4b5fd;">${escapeHtml(entry.gfxName)} · ${escapeHtml(entry.key)} (${escapeHtml(entry.aspectRatio)})</span>
+                  <span class="plan-badge ${entry.uploaded ? "confirmed" : "missing"}">${entry.uploaded ? "Loaded ✓" : "Upload Needed"}</span>
+                </div>
+                <div class="row-sub">${escapeHtml(entry.prompt || "Transparent PNG / image asset for custom animation")}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;">
+                  <button class="btn mat-anim-copy" type="button" style="height:26px;">Copy Prompt</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${entry.uploaded ? "🔄 Replace" : "📁 Upload Image"}<input type="file" accept="image/*" class="mat-anim-file" hidden /></label>
+                </div>`;
+              aRow.querySelector(".mat-anim-copy").onclick = async () => {
+                const ok = await copyTextReliable(`${entry.prompt || entry.key} (${entry.aspectRatio})`);
+                showToast(ok ? `Copied prompt for ${entry.key}` : "Copy failed");
+              };
+              const aInp = aRow.querySelector(".mat-anim-file");
+              if (typeof markFilePickerOpen === "function") aInp.addEventListener("click", markFilePickerOpen);
+              if (typeof markFilePickerClosedSoon === "function") aInp.addEventListener("cancel", markFilePickerClosedSoon);
+              aInp.onchange = (ev) => {
+                if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                const im = new Image();
+                im.onload = () => {
+                  if (window.DynamicEngine && window.DynamicEngine.registerAsset) {
+                    window.DynamicEngine.registerAsset(entry.slotId, im);
+                    window.DynamicEngine.registerAsset(entry.key, im);
+                  }
+                  if (window.ExecutorAssetDB && typeof window.ExecutorAssetDB.put === "function") {
+                    window.ExecutorAssetDB.put(`anim:${entry.key}`, f, { slotId: entry.slotId, key: entry.key, name: f.name || entry.key, kind: "anim" });
+                  }
+                  scheduleMaterialCardRefresh();
+                  renderOverlayAt(mainVideo.currentTime || 0);
+                  showToast(`Animation asset "${entry.key}" ready ✓`);
+                };
+                im.src = URL.createObjectURL(f);
+              };
+              rowsEl.appendChild(aRow);
+            });
+          }
+
+          // SFX Upload Slots (.mat-s-file) with auto-trim & peak metadata
+          const _sfxSeen = new Map();
+          (state.sfxCues || []).forEach((sc) => {
+            const tp = String((sc && sc.type) || "").trim();
+            if (!tp || tp === "none") return;
+            const k = tp.toLowerCase();
+            if (!_sfxSeen.has(k)) _sfxSeen.set(k, { key: k, type: tp, downloadUrl: sc.downloadUrl || "", sourceUrl: sc.sourceUrl || "" });
+          });
+          const sSlots = Array.from(_sfxSeen.values());
+          if (sSlots.length) {
+            const sh = document.createElement("div");
+            sh.style.cssText = "font-size:11px;font-weight:700;color:#fbbf24;margin:6px 0 4px;";
+            sh.textContent = `🔊 SFX Upgrade Slots (${sSlots.length})`;
+            rowsEl.appendChild(sh);
+            sSlots.forEach((sl) => {
+              const hasUp = Boolean(state.sfxAssetMap && state.sfxAssetMap[sl.key]);
+              const meta = (state.sfxMetaMap && state.sfxMetaMap[sl.key]) || null;
+              const sRow = document.createElement("div");
+              sRow.className = "plan-slot";
+              sRow.innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <span style="font-family:var(--mono);font-size:10px;color:#fbbf24;">SFX · ${escapeHtml(sl.type)}</span>
+                  <span class="plan-badge ${hasUp ? "confirmed" : "missing"}">${hasUp ? "Custom ✓" : "Built-in Synth"}</span>
+                </div>
+                <div class="row-sub">${hasUp && meta ? `${meta.trimmedDur.toFixed(2)}s (peak @ ${meta.peakOffset.toFixed(2)}s)` : "Upload MP3/WAV to replace built-in synth"}</div>
+                <div class="cue-editor-row" style="justify-content:flex-end;gap:6px;flex-wrap:wrap;">
+                  ${hasUp ? '<button class="btn mat-s-trim" type="button" style="height:26px;">🎯 Trim & Sync</button>' : ""}
+                  <button class="btn mat-s-test" type="button" style="height:26px;">▶ Test</button>
+                  <label class="btn btn-accent" style="height:26px;display:inline-flex;align-items:center;cursor:pointer;">${hasUp ? "🔄 Replace" : "📁 Upload SFX"}<input type="file" accept="audio/*" class="mat-s-file" hidden /></label>
+                </div>`;
+              const tb = sRow.querySelector(".mat-s-trim");
+              if (tb && meta) tb.onclick = () => {
+                (state.sfxCues || []).forEach((sc) => {
+                  if (String(sc.type || "").toLowerCase() === sl.key) {
+                    sc.offset = Number(meta.trimStart.toFixed(3));
+                    sc.duration = Number(meta.trimmedDur.toFixed(3));
+                  }
+                });
+                renderTimeline();
+                showToast(`Synced "${sl.type}" · ${meta.trimmedDur.toFixed(2)}s ✓`);
+              };
+              sRow.querySelector(".mat-s-test").onclick = () => { if (typeof auditionSfx === "function") auditionSfx(sl.type, Number(sfxVolSlider && sfxVolSlider.value) || 1); };
+              const sInp = sRow.querySelector(".mat-s-file");
+              if (typeof markFilePickerOpen === "function") sInp.addEventListener("click", markFilePickerOpen);
+              if (typeof markFilePickerClosedSoon === "function") sInp.addEventListener("cancel", markFilePickerClosedSoon);
+              sInp.onchange = (ev) => {
+                if (typeof markFilePickerClosedSoon === "function") markFilePickerClosedSoon();
+                const f = ev.target.files && ev.target.files[0];
+                ev.target.value = "";
+                if (!f) return;
+                if (f.size > 5 * 1024 * 1024) { showToast("SFX file bahut badi hai (>5MB) — chhoti clip use karein."); return; }
+                const run = async () => {
+                  try {
+                    const ctx = ensurePreviewAudio() || new (window.AudioContext || window.webkitAudioContext)();
+                    if (ctx.state === "suspended") { try { await ctx.resume(); } catch {} }
+                    if (state.sfxAssetMap && state.sfxAssetMap[sl.key]) state.sfxAssetMap[sl.key] = null;
+                    let ab = await f.arrayBuffer();
+                    const buf = await ctx.decodeAudioData(ab);
+                    ab = null;
+                    if (!state.sfxAssetMap) state.sfxAssetMap = {};
+                    if (!state.sfxMetaMap) state.sfxMetaMap = {};
+                    state.sfxAssetMap[sl.key] = buf;
+                    state.sfxAssetMap[`__name_${sl.key}`] = f.name;
+                    state.sfxMetaMap[sl.key] = window.analyzeSfxBuffer(buf);
+                    renderTimeline();
+                    scheduleMaterialCardRefresh();
+                    showToast(`SFX "${sl.type}" upgraded ✓`);
+                  } catch { showToast("SFX decode failed"); }
+                };
+                if (typeof enqueueAudioUpload === "function") enqueueAudioUpload(run); else run();
+              };
+              rowsEl.appendChild(sRow);
+            });
+          }
+
+          if (!state.brollCues.length && !mSlots.length && !_animSlots.length && !sSlots.length) {
             rowsEl.innerHTML = '<div class="row-sub">No material slots in timeline yet. Apply a JSON recipe first.</div>';
             return;
           }
@@ -9146,6 +9508,8 @@ ${styleCnt > 1 ? `{
                 yPct: lerp(a.yPct, b.yPct, typeof item.yPct === "number" ? item.yPct : 0.5),
                 opacity: lerp(a.opacity, b.opacity, item.opacity != null ? Number(item.opacity) : 1),
                 rotate: lerp(a.rotate, b.rotate, Number(item.rotate || 0)),
+                wipe: (a.wipe != null || b.wipe != null) ? Math.max(0, Math.min(1, lerp(a.wipe, b.wipe, 1))) : 1,
+                wipeDir: String(b.wipeDir || a.wipeDir || item.wipeDir || "right"),
               };
             }
           }
@@ -12321,13 +12685,18 @@ ${styleCnt > 1 ? `{
         });
 
         closeExportBtn.addEventListener("click", () => {
+          const wasRunning = Boolean(state.isBusy || window._isExportingVideo);
           state.abortFlag = true;
+          window._exportRunId = (window._exportRunId || 0) + 1;
+          state.isBusy = false;
+          window._isExportingVideo = false;
           try {
             const gPlug = getGpuExportPlugin();
             if (gPlug && typeof gPlug.cancel === "function") gPlug.cancel().catch(() => {});
           } catch {}
-          exportPreviewVideo.pause();
+          try { exportPreviewVideo.pause(); } catch {}
           exportModal.classList.remove("open");
+          if (wasRunning && typeof showToast === "function") showToast("Export cancelled — ab dubara Export chalu kar sakte ho");
         });
 
         
@@ -12818,6 +13187,7 @@ ${styleCnt > 1 ? `{
 
         async function startExecuteExport() {
           if (!state.videoUrl || state.isBusy) return;
+          const myRunId = (window._exportRunId = (window._exportRunId || 0) + 1);
           state.isBusy = true;
           window._isExportingVideo = true;
           window._lastGoodArCanvas = null;
@@ -13560,6 +13930,7 @@ ${styleCnt > 1 ? `{
                 })).then((h) => { progListener = h; }).catch(() => {});
               } catch {}
 
+              if (state.abortFlag || window._exportRunId !== myRunId) throw new Error("Export cancelled");
               const gpuRes = await gpuPlug.exportVideo({
                 topProgBar: Boolean(state.topProgBar),
                 arollPath: arPath,
@@ -13641,9 +14012,11 @@ ${styleCnt > 1 ? `{
             if (videoEncoder) { try { if (videoEncoder.state !== "closed") videoEncoder.close(); } catch (e) { console.warn("VideoEncoder close:", e); } }
             if (renderVid) { try { renderVid.pause(); renderVid.removeAttribute("src"); renderVid.load(); renderVid.remove(); } catch (e) { console.warn("renderVid cleanup:", e); } }
             if (wakeLock) wakeLock.release().catch((e) => console.warn("wakeLock release:", e));
-            state.exportError = null;
-            state.isBusy = false;
-            window._isExportingVideo = false;
+            if (window._exportRunId === myRunId) {
+              state.exportError = null;
+              state.isBusy = false;
+              window._isExportingVideo = false;
+            }
           }
         }
 
@@ -14598,30 +14971,584 @@ ${styleCnt > 1 ? `{
 
     <script>
       (function () {
-        if (typeof getGeminiMasterPrompt !== "function") return;
-        const _origMaster = getGeminiMasterPrompt;
-        getGeminiMasterPrompt = function () {
-          const base = _origMaster();
-          const ratioStr = (typeof getVideoAspectLabel === "function") ? getVideoAspectLabel() : "9:16 Vertical";
-          const isLand = /16:9/.test(ratioStr);
-          const splitRule = isLand
-            ? `split-left/split-right = STRICTLY 1:1 (1024x1024) | split-top/split-bottom = 16:5 (1920x600)`
-            : `split-top/split-bottom = STRICTLY 1:1 (1024x1024) — NEVER 16:9 in a 9:16 video!`;
-          const v2Rules = `
-
-### EXECUTOR PRO v2 CREATIVE & TECHNICAL CONTRACT (MANDATORY)
-- **CONTINUOUS A-ROLL MODE:** Do NOT emit \`isGap: true\` or \`holdFrame: true\`. Keep spoken dialogue \`arollClips[].speed = 1.0\`.
-- **STRICT SPLIT-SCREEN RATIO & MASK LOCK:** ${splitRule}. NEVER emit \`"aspectRatio": "16:9"\` for split panels. Always set \`"mask": "none"\` on split-screen panels (no rounded/circle/pill corners that clip to black).
-- **8-PART STORY-MATCHED B-ROLL PROMPT ANATOMY (35–65 words each):** NO generic stock prompts! Every \`broll[].description\` (and Step 3 1:1 copy) MUST cover: (1) exact subject & action from that spoken second, (2) setting, (3) camera shot/lens, (4) lighting/mood, (5) \`styleLock\` color palette, (6) composition/negative space, (7) visual style, (8) \`no baked-in text, no watermarks, no black borders, no rounded frame corners\`. Image-only B-Roll (\`"mediaType": "image"\` or \`"png"\`, ZERO \`"video"\`).
-- **VISUAL-FIRST EXPLAINER RULE (ANIMATIONS > PILLS):** Use \`dynamicGfx[]\` 2D/3D animations + 2.5D keyframe wipes + story-matched B-Roll as PRIMARY explainers. Use \`popups[]\` pills/badges sparingly ONLY as short accent markers, headlines, or stats — NEVER turn every sentence into a text pill!
-- **BUILT-IN 2D/3D TECHNIQUES (\`"technique": "<id>"\`):** \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_pillar_chart\`, \`3d_card_flip\`, \`3d_sphere_globe\`, \`3d_floating_card\`, \`3d_cube_showcase\`, \`3d_ring_orbit\`, \`3d_map_flyover\`, \`3d_parallax_scene\`, \`3d_scene\`. Set \`"isFullScreen": true\` for full-frame scenes.
-- **SELECTIVE DRAMATIC TRANSITIONS:** Routine cuts = \`fade\`, \`dissolve\`, \`zoom\`, \`slide\`, \`cut\`. Dramatic reveals ONLY on major hooks/twists (never back-to-back): \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`.
-- **CINEMATIC FX (\`cinematicFx[]\`):** Selective \`letterbox\`, \`spotlight\`, \`grain\`, or hand-drawn \`annotation\` (\`circle\` | \`underline\` | \`arrow\` | \`highlight\`).
-- **FACE-SAFE OUTRO & NO LONG STATIC PILLS:** Never place large subscribe/outro cards directly over the speaker's fullscreen face. Never hold one static pill unchanged for >8s.
-- **ZERO FIXED PATTERN:** Vary layouts, transitions, animations, and SFX naturally for this specific topic & story arc.`;
-          return base + v2Rules;
+        // SFX Auto-Trim & Peak Analyzer
+        window.analyzeSfxBuffer = function (buf) {
+          if (!buf || !buf.length) return { trimStart: 0, trimmedDur: 0.4, peakOffset: 0.1 };
+          const sr = buf.sampleRate || 44100;
+          const ch0 = buf.getChannelData(0);
+          let peakAbs = 0, peakIdx = 0;
+          for (let i = 0; i < ch0.length; i++) {
+            const a = Math.abs(ch0[i]);
+            if (a > peakAbs) { peakAbs = a; peakIdx = i; }
+          }
+          const thresh = Math.max(0.008, peakAbs * 0.04);
+          let sIdx = 0, eIdx = ch0.length - 1;
+          while (sIdx < ch0.length - 1 && Math.abs(ch0[sIdx]) < thresh) sIdx++;
+          while (eIdx > sIdx && Math.abs(ch0[eIdx]) < thresh) eIdx--;
+          const trimStart = sIdx / sr;
+          const trimmedDur = Math.max(0.08, (eIdx - sIdx) / sr);
+          const peakOffset = Math.max(0, (peakIdx - sIdx) / sr);
+          return { trimStart, trimmedDur, peakOffset, peakAbs };
         };
+
+        // Multi-Part Timestamp Shifter (v1 parity)
+        window.shiftPartTimestamps = function (obj, keys, offsetSec) {
+          if (!obj || !offsetSec) return obj;
+          const off = Number(offsetSec) || 0;
+          const clone = { ...obj };
+          (Array.isArray(keys) ? keys : []).forEach((k) => {
+            if (!Array.isArray(obj[k])) return;
+            clone[k] = obj[k].map((it) => {
+              if (!it || typeof it !== "object") return it;
+              const c = { ...it };
+              if (c.start != null && Number.isFinite(Number(c.start))) c.start = Number((Number(c.start) + off).toFixed(2));
+              if (c.end != null && Number.isFinite(Number(c.end))) c.end = Number((Number(c.end) + off).toFixed(2));
+              if (c.time != null && Number.isFinite(Number(c.time))) c.time = Number((Number(c.time) + off).toFixed(2));
+              if (Array.isArray(c.keyframes)) {
+                c.keyframes = c.keyframes.map((kf) => (kf && Number.isFinite(Number(kf.t))) ? { ...kf, t: Number((Number(kf.t) + off).toFixed(2)) } : kf);
+              }
+              return c;
+            });
+          });
+          return clone;
+        };
+
+        // 2.5D Directional Wipe Clip Helper
+        window.applyKfWipeClip = function (ctx, x, y, w, h, wipe, wipeDir) {
+          const p = Math.max(0, Math.min(1, wipe != null ? Number(wipe) : 1));
+          if (p >= 0.999) return;
+          ctx.beginPath();
+          if (wipeDir === "left") ctx.rect(x + w * (1 - p), y, w * p, h);
+          else if (wipeDir === "up") ctx.rect(x, y + h * (1 - p), w, h * p);
+          else if (wipeDir === "down") ctx.rect(x, y, w, h * p);
+          else ctx.rect(x, y, w * p, h);
+          ctx.clip();
+        };
+
+        // UI Prefs Persistence (executor_ui_prefs_v1)
+        const UI_PREFS_KEY = "executor_ui_prefs_v1";
+        const PERSIST_CONTROL_IDS = [
+          "previewRatioSel",
+          "exportFpsSel",
+          "exportResSel",
+          "musicVolSlider",
+          "voiceVolSlider",
+          "sfxVolSlider",
+          "recipeInput",
+        ];
+        window.saveUiPrefs = function () {
+          try {
+            const controls = {};
+            PERSIST_CONTROL_IDS.forEach((id) => {
+              const el = document.getElementById(id);
+              if (!el) return;
+              controls[id] = el.type === "checkbox" ? Boolean(el.checked) : el.value;
+            });
+            const prefs = {
+              activePartIdx: typeof state !== "undefined" ? (Number(state.activePartIdx) || 0) : 0,
+              aiColorGradeEnabled: typeof state !== "undefined" ? Boolean(state.aiColorGradeEnabled) : false,
+              topProgBar: typeof state !== "undefined" ? Boolean(state.topProgBar) : false,
+              controls,
+              savedAt: Date.now(),
+            };
+            localStorage.setItem(UI_PREFS_KEY, JSON.stringify(prefs));
+          } catch {}
+        };
+        window.loadUiPrefs = function () {
+          try {
+            const raw = localStorage.getItem(UI_PREFS_KEY);
+            if (!raw) return;
+            const p = JSON.parse(raw);
+            if (!p || typeof p !== "object") return;
+            if (typeof state !== "undefined") {
+              if (Number.isFinite(Number(p.activePartIdx))) state.activePartIdx = Math.max(0, Number(p.activePartIdx));
+              if (typeof p.aiColorGradeEnabled === "boolean") state.aiColorGradeEnabled = p.aiColorGradeEnabled;
+              if (typeof p.topProgBar === "boolean") state.topProgBar = p.topProgBar;
+            }
+            if (p.controls && typeof p.controls === "object") {
+              PERSIST_CONTROL_IDS.forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el || !(id in p.controls)) return;
+                if (el.type === "checkbox") el.checked = Boolean(p.controls[id]);
+                else if (p.controls[id] != null && p.controls[id] !== "") el.value = String(p.controls[id]);
+              });
+            }
+          } catch {}
+        };
+        function bindUiPrefsAutoSave() {
+          let t = null;
+          const scheduleSave = () => {
+            clearTimeout(t);
+            t = setTimeout(() => { window.saveUiPrefs(); }, 180);
+          };
+          PERSIST_CONTROL_IDS.forEach((id) => {
+            const el = document.getElementById(id);
+            if (!el || el._uiPrefBound) return;
+            el._uiPrefBound = true;
+            el.addEventListener("change", scheduleSave);
+            el.addEventListener("input", scheduleSave);
+          });
+        }
+        window.loadUiPrefs();
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindUiPrefsAutoSave);
+        else bindUiPrefsAutoSave();
       })();
     </script>
-  </body>
+  
+    <script>
+      (function () {
+        const PARTS_STORAGE_KEY = "executor_json_parts_v2";
+        const $id = (id) => document.getElementById(id);
+
+        function loadParts() {
+          try {
+            const raw = localStorage.getItem(PARTS_STORAGE_KEY);
+            const arr = raw ? JSON.parse(raw) : [];
+            return Array.isArray(arr) ? arr : [];
+          } catch (e) {
+            return [];
+          }
+        }
+
+        function saveParts(parts) {
+          try {
+            localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(parts));
+            return true;
+          } catch (e) {
+            if (typeof showToast === "function") showToast("⚠️ Storage full — purane parts clear karein");
+            return false;
+          }
+        }
+
+        function extractJsonObj(rawText) {
+          const t = String(rawText || "").trim();
+          const m = t.match(/\{[\s\S]*\}/);
+          if (!m) throw new Error("No JSON object found in textarea");
+          let s = m[0];
+          // Auto-close missing ] / } if mobile copy dropped final brace
+          const stack = [];
+          let inStr = false, esc = false;
+          for (let i = 0; i < s.length; i++) {
+            const ch = s[i];
+            if (inStr) {
+              if (esc) esc = false;
+              else if (ch === "\\") esc = true;
+              else if (ch === '"') inStr = false;
+            } else {
+              if (ch === '"') inStr = true;
+              else if (ch === "{") stack.push("}");
+              else if (ch === "[") stack.push("]");
+              else if ((ch === "}" || ch === "]") && stack.length && stack[stack.length - 1] === ch) stack.pop();
+            }
+          }
+          if (stack.length) s += stack.reverse().join("");
+          return JSON.parse(s);
+        }
+
+        function summarizePart(obj, idx) {
+          const br = Array.isArray(obj.broll) ? obj.broll.length : 0;
+          const pp = Array.isArray(obj.popups) ? obj.popups.length : 0;
+          const gx = Array.isArray(obj.dynamicGfx) ? obj.dynamicGfx.length : 0;
+          const sx = Array.isArray(obj.sfx) ? obj.sfx.length : 0;
+          const times = [];
+          ["broll", "popups", "arollClips", "dynamicGfx"].forEach((k) => {
+            if (!Array.isArray(obj[k])) return;
+            obj[k].forEach((it) => {
+              if (it && Number.isFinite(Number(it.start))) times.push(Number(it.start));
+              if (it && Number.isFinite(Number(it.end))) times.push(Number(it.end));
+            });
+          });
+          const span = times.length ? `${Math.min(...times).toFixed(1)}s–${Math.max(...times).toFixed(1)}s` : "—";
+          return { pNum: Number(obj.partIndex) || (idx + 1), br, pp, gx, sx, span };
+        }
+
+        function renderQueue() {
+          const lbl = $id("jsonPartsQueueLabel");
+          const list = $id("jsonPartsQueueList");
+          if (!lbl || !list) return;
+          const parts = loadParts();
+          lbl.textContent = `Saved Parts: ${parts.length} (auto-saved on phone)`;
+          list.innerHTML = "";
+          if (!parts.length) {
+            list.innerHTML = '<span style="font-size:10px;opacity:0.65;">Paste Part 1 JSON → "+ Save Part" dabayein. Reload ke baad bhi safe rahega (unlimited parts).</span>';
+            return;
+          }
+          parts.forEach((p, idx) => {
+            const info = summarizePart(p.data || {}, idx);
+            const chip = document.createElement("div");
+            chip.style.cssText = "display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:7px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);font-size:10px;";
+            chip.innerHTML = `<span style="color:#fff;font-weight:700;">P${info.pNum}</span><span style="opacity:0.75;">${info.span} • B${info.br}/T${info.pp}/G${info.gx}</span>`;
+            const del = document.createElement("button");
+            del.type = "button";
+            del.textContent = "×";
+            del.title = `Remove Part ${info.pNum}`;
+            del.style.cssText = "border:0;background:transparent;color:#fca5a5;font-weight:700;cursor:pointer;padding:0 2px;font-size:12px;";
+            del.addEventListener("click", () => {
+              const next = loadParts();
+              next.splice(idx, 1);
+              saveParts(next);
+              renderQueue();
+            });
+            chip.appendChild(del);
+            list.appendChild(chip);
+          });
+        }
+
+        function mergeAllParts(parts) {
+          const timeKeys = ["arollClips", "broll", "popups", "sfx", "cameraZoom", "dynamicGfx", "cinematicFx", "musicClips", "musicTracks", "musicEffects"];
+          const merged = {
+            partIndex: 1,
+            styleLock: null,
+            arollClips: [],
+            broll: [],
+            popups: [],
+            sfx: [],
+            cameraZoom: [],
+            dynamicGfx: [],
+            cinematicFx: [],
+            musicClips: [],
+            musicTracks: [],
+            musicEffects: []
+          };
+          const sorted = parts.slice().sort((a, b) => (Number(a.partIndex) || 0) - (Number(b.partIndex) || 0));
+          let runningEnd = 0;
+          sorted.forEach((entry, idx) => {
+            let obj = entry.data || {};
+            if (idx === 0) {
+              merged.aspectRatio = obj.aspectRatio || merged.aspectRatio;
+              merged.styleLock = obj.styleLock || null;
+              merged.musicMood = obj.musicMood || "";
+              merged.musicVolume = obj.musicVolume;
+              merged.colorGrade = obj.colorGrade;
+            }
+            const starts = [];
+            ["broll", "popups", "arollClips", "dynamicGfx"].forEach((k) => {
+              if (!Array.isArray(obj[k])) return;
+              obj[k].forEach((it) => { if (it && Number.isFinite(Number(it.start))) starts.push(Number(it.start)); });
+            });
+            const minS = starts.length ? Math.min(...starts) : 0;
+            // Auto-shift relative later part (> 0) if its timestamps restart near 0s
+            if (idx > 0 && runningEnd >= 10 && minS < 5 && typeof window.shiftPartTimestamps === "function") {
+              obj = window.shiftPartTimestamps(obj, timeKeys, Number(runningEnd.toFixed(2)));
+            }
+            timeKeys.forEach((k) => {
+              if (Array.isArray(obj[k])) merged[k].push(...obj[k]);
+            });
+            // Keep running max end for next relative part
+            ["broll", "popups", "arollClips", "dynamicGfx"].forEach((k) => {
+              if (!Array.isArray(obj[k])) return;
+              obj[k].forEach((it) => {
+                const ev = Number(it && (it.end != null ? it.end : it.start));
+                if (Number.isFinite(ev) && ev > runningEnd) runningEnd = ev;
+              });
+            });
+          });
+          // Deduplicate musicTracks with identical name+start
+          const seenMt = new Set();
+          merged.musicTracks = merged.musicTracks.filter((m) => {
+            const key = `${m && m.name}|${m && m.start}`;
+            if (seenMt.has(key)) return false;
+            seenMt.add(key);
+            return true;
+          });
+          return merged;
+        }
+
+        function bindQueueUI() {
+          const saveBtn = $id("saveJsonPartBtn");
+          const applyBtn = $id("applyAllPartsBtn");
+          const clearBtn = $id("clearJsonPartsBtn");
+          const input = $id("recipeInput");
+          if (saveBtn && !saveBtn._bound) {
+            saveBtn._bound = true;
+            saveBtn.addEventListener("click", () => {
+              try {
+                const obj = extractJsonObj(input ? input.value : "");
+                const parts = loadParts();
+                const nextNum = Number(obj.partIndex) || (parts.length + 1);
+                obj.partIndex = nextNum;
+                const existingIdx = parts.findIndex((p) => Number(p.partIndex) === nextNum);
+                const rec = { partIndex: nextNum, savedAt: Date.now(), data: obj };
+                if (existingIdx >= 0) parts[existingIdx] = rec;
+                else parts.push(rec);
+                if (saveParts(parts)) {
+                  if (input) input.value = "";
+                  renderQueue();
+                  if (typeof showToast === "function") showToast(`✅ Part ${nextNum} saved! (${parts.length} total — reload safe)`);
+                }
+              } catch (err) {
+                alert("Part JSON invalid: " + (err && err.message ? err.message : err));
+              }
+            });
+          }
+          if (applyBtn && !applyBtn._bound) {
+            applyBtn._bound = true;
+            applyBtn.addEventListener("click", () => {
+              const parts = loadParts();
+              if (!parts.length) {
+                if (typeof showToast === "function") showToast("Pehle + Save Part se kam se kam 1 part save karein");
+                return;
+              }
+              const merged = mergeAllParts(parts);
+              if (input) input.value = JSON.stringify(merged, null, 2);
+              const mainApply = $id("applyRecipeBtn");
+              if (mainApply) mainApply.click();
+            });
+          }
+          if (clearBtn && !clearBtn._bound) {
+            clearBtn._bound = true;
+            clearBtn.addEventListener("click", () => {
+              if (!loadParts().length) return;
+              if (!confirm("Saare saved JSON parts clear karein?")) return;
+              localStorage.removeItem(PARTS_STORAGE_KEY);
+              renderQueue();
+            });
+          }
+          renderQueue();
+        }
+
+        window.executorJsonPartsQueue = { loadParts, saveParts, mergeAllParts, renderQueue };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindQueueUI);
+        else bindQueueUI();
+      })();
+    </script>
+
+    <script>
+      (function () {
+        const CHUNK_LINES = 220;   // Target 200–250 lines per prompt part
+        const CHUNK_CHARS = 16000; // Safe Android WebView copy cap for mega-long lines
+        const $el = (id) => document.getElementById(id);
+        window._pvState = { parts: [], idx: 0, rawFull: "" };
+
+        function splitPromptIntoParts(fullText, maxChars, maxLines) {
+          const text = String(fullText || "").trim();
+          const charLimit = Math.max(4000, Number(maxChars) || CHUNK_CHARS);
+          const lineLimit = Math.max(80, Number(maxLines) || CHUNK_LINES);
+          if (!text) return [""];
+          const allLines = text.split("\n");
+          if (allLines.length <= lineLimit && text.length <= charLimit) return [text];
+
+          const rawChunks = [];
+          let curLines = [];
+          let curChars = 0;
+
+          for (let i = 0; i < allLines.length; i++) {
+            const line = allLines[i];
+            if (curLines.length > 0 && (curLines.length >= lineLimit || (curChars + line.length + 1) > charLimit)) {
+              rawChunks.push(curLines.join("\n"));
+              curLines = [];
+              curChars = 0;
+            }
+            if (line.length > charLimit) {
+              // Rare single mega-line: split cleanly on spaces
+              let rem = line;
+              while (rem.length > charLimit) {
+                let cut = rem.lastIndexOf(" ", charLimit);
+                if (cut < Math.floor(charLimit * 0.6)) cut = charLimit;
+                rawChunks.push(rem.slice(0, cut).trim());
+                rem = rem.slice(cut).trim();
+              }
+              if (rem) { curLines.push(rem); curChars = rem.length; }
+            } else {
+              curLines.push(line);
+              curChars += line.length + 1;
+            }
+          }
+          if (curLines.length) rawChunks.push(curLines.join("\n"));
+
+          const total = rawChunks.length;
+          if (total <= 1) return rawChunks;
+          return rawChunks.map((chunk, i) => {
+            const num = i + 1;
+            if (num < total) {
+              return `[PROMPT PART ${num}/${total} — READ & WAIT FOR PART ${num + 1}. DO NOT OUTPUT EDIT YET.]\n\n${chunk}\n\n[END OF PROMPT PART ${num}/${total} — Reply only "Got Part ${num}/${total}" and wait for Part ${num + 1}.]`;
+            }
+            return `[PROMPT PART ${num}/${total} — FINAL PART. ALL INSTRUCTIONS RECEIVED, NOW EXECUTE STEP 1..3.]\n\n${chunk}`;
+          });
+        }
+
+        function renderViewerPart(idx) {
+          const st = window._pvState;
+          if (!st.parts.length) return;
+          st.idx = Math.max(0, Math.min(st.parts.length - 1, Number(idx) || 0));
+          const ta = $el("promptViewerText");
+          const meta = $el("promptViewerPartMeta");
+          const bar = $el("promptViewerPartsBar");
+          const copyBtn = $el("promptViewerCopyBtn");
+          const prevBtn = $el("promptViewerPrevBtn");
+          const nextBtn = $el("promptViewerNextBtn");
+
+          const activeTxt = st.parts[st.idx] || "";
+          if (ta) {
+            ta.value = activeTxt;
+            ta.scrollTop = 0;
+          }
+          const total = st.parts.length;
+          if (meta) {
+            const lnCnt = activeTxt ? activeTxt.split("\n").length : 0;
+            meta.textContent = total > 1
+              ? `Part ${st.idx + 1}/${total} • ${lnCnt} lines • ${activeTxt.length.toLocaleString()} chars`
+              : `${lnCnt} lines • ${activeTxt.length.toLocaleString()} chars`;
+          }
+          if (copyBtn) {
+            copyBtn.textContent = total > 1 ? `Copy Part ${st.idx + 1}` : "Copy Prompt";
+          }
+          if (prevBtn) {
+            prevBtn.style.display = total > 1 ? "inline-flex" : "none";
+            prevBtn.disabled = st.idx <= 0;
+            prevBtn.style.opacity = st.idx <= 0 ? "0.45" : "1";
+          }
+          if (nextBtn) {
+            nextBtn.style.display = total > 1 ? "inline-flex" : "none";
+            nextBtn.disabled = st.idx >= total - 1;
+            nextBtn.style.opacity = st.idx >= total - 1 ? "0.45" : "1";
+          }
+          if (bar) {
+            bar.style.display = total > 1 ? "flex" : "none";
+            bar.replaceChildren();
+            if (total > 1) {
+              const lbl = document.createElement("span");
+              lbl.style.cssText = "font-size:10.5px;font-weight:700;color:#fde047;white-space:nowrap;flex-shrink:0;margin-right:2px;";
+              lbl.textContent = `${total} Parts:`;
+              bar.appendChild(lbl);
+              st.parts.forEach((_, i) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "btn";
+                const isAct = i === st.idx;
+                btn.textContent = `Part ${i + 1}`;
+                btn.style.cssText = isAct
+                  ? "padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap;flex-shrink:0;background:var(--accent,#fde047);color:#0f1016;border-color:var(--accent,#fde047);"
+                  : "padding:4px 10px;font-size:11px;white-space:nowrap;flex-shrink:0;background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.18);";
+                btn.addEventListener("click", () => renderViewerPart(i));
+                bar.appendChild(btn);
+              });
+            }
+          }
+        }
+
+        window.openPromptViewerWithParts = function (fullText) {
+          window._pvState.rawFull = String(fullText || "");
+          window._pvState.parts = splitPromptIntoParts(fullText, CHUNK_CHARS);
+          renderViewerPart(0);
+        };
+
+        function bindNav() {
+          const prevBtn = $el("promptViewerPrevBtn");
+          const nextBtn = $el("promptViewerNextBtn");
+          if (prevBtn && !prevBtn._bound) {
+            prevBtn._bound = true;
+            prevBtn.addEventListener("click", () => renderViewerPart(window._pvState.idx - 1));
+          }
+          if (nextBtn && !nextBtn._bound) {
+            nextBtn._bound = true;
+            nextBtn.addEventListener("click", () => renderViewerPart(window._pvState.idx + 1));
+          }
+        }
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bindNav);
+        else bindNav();
+      })();
+    </script>
+
+    <script>
+      (function () {
+        const DB_NAME = "ExecutorAssetDB";
+        const STORE = "assets";
+
+        function openDb() {
+          return new Promise((resolve, reject) => {
+            try {
+              const req = indexedDB.open(DB_NAME, 1);
+              req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+              };
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            } catch (e) { reject(e); }
+          });
+        }
+
+        async function put(id, blob, meta) {
+          try {
+            const db = await openDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(STORE, "readwrite");
+              tx.objectStore(STORE).put({ id: String(id), blob, meta: meta || {}, savedAt: Date.now() });
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+            });
+          } catch { return false; }
+        }
+
+        async function getAll() {
+          try {
+            const db = await openDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(STORE, "readonly");
+              const req = tx.objectStore(STORE).getAll();
+              req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+              req.onerror = () => resolve([]);
+            });
+          } catch { return []; }
+        }
+
+        async function clearAll() {
+          try {
+            const db = await openDb();
+            return new Promise((resolve) => {
+              const tx = db.transaction(STORE, "readwrite");
+              tx.objectStore(STORE).clear();
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+            });
+          } catch { return false; }
+        }
+
+        async function restoreAllAssets() {
+          const items = await getAll();
+          if (!items.length) return;
+          let restoredAnim = 0, restoredSfx = 0;
+          for (const rec of items) {
+            if (!rec || !rec.blob || !rec.meta) continue;
+            if (rec.meta.kind === "anim") {
+              try {
+                const url = URL.createObjectURL(rec.blob);
+                const im = new Image();
+                im.onload = () => {
+                  if (window.DynamicEngine && window.DynamicEngine.registerAsset) {
+                    if (rec.meta.slotId) window.DynamicEngine.registerAsset(rec.meta.slotId, im);
+                    if (rec.meta.key) window.DynamicEngine.registerAsset(rec.meta.key, im);
+                  }
+                };
+                im.src = url;
+                restoredAnim++;
+              } catch {}
+            } else if (rec.meta.kind === "sfx" && rec.meta.key) {
+              try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC && rec.blob.size <= 5 * 1024 * 1024) {
+                  const ctx = new AC();
+                  const ab = await rec.blob.arrayBuffer();
+                  const buf = await ctx.decodeAudioData(ab.slice(0));
+                  if (typeof window.__applyRestoredSfxBuffer === "function") {
+                    window.__applyRestoredSfxBuffer(rec.meta.key, buf);
+                  }
+                  try { ctx.close(); } catch {}
+                  restoredSfx++;
+                }
+              } catch {}
+            }
+          }
+          if ((restoredAnim || restoredSfx) && typeof showToast === "function") {
+            console.log(`ExecutorAssetDB restored: ${restoredAnim} anim images, ${restoredSfx} SFX`);
+          }
+        }
+
+        window.ExecutorAssetDB = { put, getAll, clearAll, restoreAllAssets };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(restoreAllAssets, 650));
+        else setTimeout(restoreAllAssets, 650);
+      })();
+    </script>
+</body>
 </html>
