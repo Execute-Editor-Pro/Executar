@@ -2538,7 +2538,8 @@
 - **FACE-SAFE OUTRO & NO LONG STATIC PILLS:** Never place large subscribe/outro cards directly over the speaker's fullscreen face. Never hold one static pill unchanged for >8s.
 - **MANDATORY 2-PASS 0.1s WORD-LEVEL AUDIO SYNC (NO WHOLE-SECOND ROUNDING!):**
   - **PASS 1 (Exact Spoken Timeline):** Listen carefully to the spoken audio and write a word/phrase-level table at **0.1s precision** (\`[12.3s–13.1s] "folic acid"\`). NEVER round timestamps to whole integers (\`12.0\`, \`13.0\`, \`14.0\`)! If SRT/Whisper timestamps are supplied below, treat those as **GROUND TRUTH** (exact audio clock) and copy them verbatim.
-  - **PASS 2 (Anchor-Locked Cues):** Every \`broll[]\`, \`popups[]\`, \`dynamicGfx[]\`, \`cinematicFx[]\`, and \`sfx[]\` cue MUST match its exact Pass-1 spoken trigger timestamp (within ±0.1s) AND include \`"anchorWord": "<exact spoken trigger word/phrase>"\` so the editor can verify & auto-snap against real audio.
+  - **PASS 2 (Start & End Anchor-Locked Cues — NO Fixed Hold Numbers!):** Every \`broll[]\`, \`popups[]\`, \`dynamicGfx[]\`, \`cinematicFx[]\`, and \`sfx[]\` cue MUST lock \`start\` to its exact Pass-1 spoken trigger word (\`anchorWord\`, within ±0.1s) AND hold \`end\` until that **word OR full spoken context/clause finishes** (set \`"endAnchorWord": "<last spoken word of that beat>"\`). NEVER cut a visual off mid-word/mid-thought, and NEVER apply fixed hold durations that block or delay the next visual's exact trigger — decide per beat based on natural editing flow so the incoming visual lands cleanly.
+  - **ANTI-DRIFT FULL-VIDEO 0.1s PRECISION (START TO END):** Keep the **exact same 0.1s word-level sync accuracy from 0.0s through the middle all the way to the very last second** (and across every JSON chunk). Do NOT loosen timing, guess, or round timestamps after the midpoint of a long video — re-anchor to the actual spoken audio clock before every section/chunk.
   - Place **\`sfx[].time\`** at the exact **visual start / spoken accent hit** (not lazily at clip end or rounded seconds).
 - **NO HARDCODED TEXT IN \`customCanvasJs\` (EDITABLE PARAMS RULE):** Whenever writing \`customCanvasJs\`, NEVER hardcode visible words, titles, labels, or numbers inside the code — read EVERYTHING from \`params.*\` (e.g. \`params.title\`, \`params.subtitle\`, \`params.labels\`, \`params.values\`, \`params.unit\`) and draw strictly using relative coordinates \`(0..w, 0..h)\` so graphics never clip/half-render and remain 100% manually editable!
 - **NO A-ROLL PIP DURING ANIMATIONS (B-ROLL ALLOWED):** Whenever a \`dynamicGfx[]\` animation is active, you **MAY** use story-matched B-Roll images/cutouts/assets inside the animation — **however, NEVER place A-Roll PiP (\`"pip"\` square OR \`"pip-circle"\` circle) on top of an animation!** Keep the animation clean without any floating speaker box/circle.
@@ -2791,7 +2792,7 @@ ${safeAreaRule}
    - **Sharp Edge-to-Edge Corners:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images, specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners"** and "mask": "none". Sizes: "fullscreen" -> ${ratioShort} (${fullRes}); ${splitSizeRule}; "overlay" PNG -> 1:1 (512x512 transparent).
 ${faceSafePlacement}${verticalOverlapRule}
 4. **Exact Word-Level Audio Sync & A-Roll Continuity:**
-   - **0.1s Spoken Sync:** Match every popup/B-roll/SFX start to the exact 0.1s spoken word from STEP 1.
+   - **0.1s Spoken Sync (Full Video, Start & End):** Keep 0.1s accuracy intact from start to midpoint to the very end (zero drift!). Lock every visual's start to the exact spoken word and hold end until that word or context finishes cleanly before the next visual enters.
    - **Explicit "arollClips":** Output "arollClips": [{ "start": ..., "end": ... }, ...] covering ${pStart}s–${pEnd}s cleanly with cuts at B-Roll/split boundaries, keeping volume & speed consistent. Align back-to-back B-Rolls ("b1.end == b2.start") for gapless transitions.
 5. **Layout-Matched Transitions & Exact SFX Rules (NEVER Repeat):** Only attach SFX to **PNG cards**, **Popups/Text**, and **Strong Transitions** (slide, whip-pan, zoom, spin-zoom, glitch, flash, paper-roll, paper-cut, curtain, film-roll, iris-circle — set "sfx": "none" on plain fade/dissolve/cut B-Rolls and NEVER put transition SFX on short clips < 1.0s).
    - **Split-Screen:** "slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve" + SFX ("whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "slide-sfx", "transition-sweep", "card-slide", "paper-flip", "snap").
@@ -6377,18 +6378,52 @@ ${styleCnt > 1 ? `{
             tlWaveform = wfCanvas;
           }
 
-          for (let m = 0; m < state.mediaTracks; m++) {
-            const list = state.brollCues.map((item, idx) => ({ item, idx })).filter((x) => (Number(x.item.track) || 0) === m);
-            if (m === 0 || list.length || state.mediaTracks > 1) {
-              createTrackRow(`M${m + 1}`, list, "broll", (b) => resolveMediaForCue(b) ? `#${b.brollIndex || 1} ${b.mediaType || "media"}${b.mask && b.mask !== "none" ? " [" + b.mask + "]" : ""}` : `⚠ + Upload: ${(b.description || "B-Roll").slice(0, 18)}`, false);
-            }
+          const packNonOverlappingLanes = (rawEntries) => {
+            const lanes = [];
+            const sorted = rawEntries.slice().sort((a, b) => {
+              const sa = Number(a.item && a.item.start) || 0;
+              const sb = Number(b.item && b.item.start) || 0;
+              if (sa !== sb) return sa - sb;
+              return (Number(a.item && a.item.track) || 0) - (Number(b.item && b.item.track) || 0);
+            });
+            sorted.forEach((entry) => {
+              const st = Number(entry.item && entry.item.start) || 0;
+              const en = Math.max(st + 0.05, Number(entry.item && entry.item.end) || (st + 1));
+              const pref = Math.max(0, Number(entry.item && entry.item.track) || 0);
+              let laneIdx = -1;
+              if (pref < lanes.length && st >= lanes[pref].lastEnd - 0.02) {
+                laneIdx = pref;
+              } else {
+                laneIdx = lanes.findIndex((ln) => st >= ln.lastEnd - 0.02);
+              }
+              if (laneIdx === -1) {
+                laneIdx = lanes.length;
+                lanes.push({ lastEnd: 0, items: [] });
+              }
+              lanes[laneIdx].items.push(entry);
+              lanes[laneIdx].lastEnd = Math.max(lanes[laneIdx].lastEnd, en);
+            });
+            return lanes;
+          };
+
+          const mLanes = packNonOverlappingLanes(state.brollCues.map((item, idx) => ({ item, idx })));
+          state.mediaTracks = Math.max(1, mLanes.length);
+          if (!mLanes.length) {
+            createTrackRow("M1", [], "broll", (b) => b.description || "B-Roll", false);
+          } else {
+            mLanes.forEach((ln, m) => {
+              createTrackRow(`M${m + 1}`, ln.items, "broll", (b) => resolveMediaForCue(b) ? `#${b.brollIndex || 1} ${b.mediaType || "media"}${b.mask && b.mask !== "none" ? " [" + b.mask + "]" : ""}` : `⚠ + Upload: ${(b.description || "B-Roll").slice(0, 18)}`, false);
+            });
           }
 
-          for (let tx = 0; tx < state.textTracks; tx++) {
-            const list = state.popupCues.map((item, idx) => ({ item, idx })).filter((x) => (Number(x.item.track) || 0) === tx);
-            if (tx === 0 || list.length || state.textTracks > 1) {
-              createTrackRow(`T${tx + 1}`, list, "popup", (p) => p.title || "TEXT", false);
-            }
+          const tLanes = packNonOverlappingLanes(state.popupCues.map((item, idx) => ({ item, idx })));
+          state.textTracks = Math.max(1, tLanes.length);
+          if (!tLanes.length) {
+            createTrackRow("T1", [], "popup", (p) => p.title || "TEXT", false);
+          } else {
+            tLanes.forEach((ln, tx) => {
+              createTrackRow(`T${tx + 1}`, ln.items, "popup", (p) => p.title || "TEXT", false);
+            });
           }
 
           // Dedicated AI GFX tracks (auto-lanes so overlapping graphics stack cleanly)
@@ -6455,7 +6490,14 @@ ${styleCnt > 1 ? `{
             });
           }
 
-          createTrackRow("CAM", state.cameraCues.map((item, idx) => ({ item, idx })), "cam", (c) => `${c.effect || "push-in"}`, false);
+          const camLanes = packNonOverlappingLanes(state.cameraCues.map((item, idx) => ({ item, idx })));
+          if (!camLanes.length) {
+            createTrackRow("CAM", [], "cam", (c) => `${c.effect || "push-in"}`, false);
+          } else {
+            camLanes.forEach((ln, ci) => {
+              createTrackRow(camLanes.length > 1 ? `CAM${ci + 1}` : "CAM", ln.items, "cam", (c) => `${c.effect || "push-in"}`, false);
+            });
+          }
           if (state.decodedMusic && (!state.musicClips || !state.musicClips.length)) {
             state.musicClips = [{ start: 0, end: Math.max(1, state.duration || state.decodedMusic.duration || 30), offset: state.musicOffset || 0, volume: Number.isFinite(parseFloat(musicVolSlider.value)) ? parseFloat(musicVolSlider.value) : 0.10 }];
           }
@@ -14145,8 +14187,8 @@ ${styleCnt > 1 ? `{
                 for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
               });
               // Sample dynamicGfx[] (AI animations & user manual edits / per-asset assetAdjust) so export never freezes/skips them
-              const _dgxItems = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.items))
-                ? window.DynamicEngine.state.items
+              const _dgxItems = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+                ? window.DynamicEngine.state.gfxList
                 : (Array.isArray(state.dynamicGfx) ? state.dynamicGfx : []);
               _dgxItems.forEach((gx) => {
                 if (!gx) return;
@@ -15385,15 +15427,138 @@ ${styleCnt > 1 ? `{
         // Built-in 2D + Canvas2D-projected 3D techniques (zero black-screen WebGL risk!)
         const TECHNIQUES = {
           timeline_scrubber: (ctx, t, dur, w, h, p) => {
-            const prog = Math.max(0, Math.min(1, t / Math.max(0.1, dur)));
-            const acc = p.accent || "#38bdf8", txt = p.textColor || "#ffffff";
-            const y = h * 0.78, x0 = w * 0.12, x1 = w * 0.88;
-            ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 4;
+            const safeDur = Math.max(0.1, Number(dur) || 1);
+            const prog = Math.max(0, Math.min(1, t / safeDur));
+            const acc = p.accent || "#38bdf8";
+            const txt = p.textColor || "#ffffff";
+            const title = String(p.title || p.headline || p.heading || p.label || "").trim();
+            const subtitle = String(p.subtitle || p.caption || p.subtext || "").trim();
+            const rawLabels = Array.isArray(p.labels) && p.labels.length ? p.labels
+              : (Array.isArray(p.milestones) && p.milestones.length ? p.milestones
+              : (Array.isArray(p.items) && p.items.length ? p.items : []));
+            const rawVals = Array.isArray(p.values) ? p.values : [];
+            const labels = rawLabels.map((it) => (it && typeof it === "object")
+              ? String(it.label || it.title || it.text || it.name || "").trim()
+              : String(it == null ? "" : it).trim()
+            ).filter(Boolean);
+            const hasLabels = labels.length > 0;
+
+            const minDim = Math.min(w, h);
+            const y = h * (hasLabels ? 0.79 : 0.80);
+            const x0 = w * 0.12, x1 = w * 0.88, spanW = x1 - x0;
+            const headX = x0 + spanW * prog;
+            const _gStartT = Number(p._gfxStart) || 0;
+            const _enterArrT = Array.isArray(p.enterTimes) ? p.enterTimes : null;
+
+            ctx.save();
+            // Subtle lower-third readability scrim so white text pops on bright backgrounds without covering the face
+            const scrimTop = h * (subtitle ? 0.56 : 0.62);
+            const scrim = ctx.createLinearGradient(0, scrimTop, 0, h);
+            scrim.addColorStop(0, "rgba(2,6,23,0)");
+            scrim.addColorStop(0.45, "rgba(2,6,23,0.48)");
+            scrim.addColorStop(1, "rgba(2,6,23,0.78)");
+            ctx.fillStyle = scrim;
+            ctx.fillRect(0, scrimTop, w, h - scrimTop);
+
+            // Title & Subtitle cleanly stacked above the scrubber line
+            const subFs = Math.max(11, Math.round(minDim * 0.032));
+            const titleFs = Math.max(13, Math.round(minDim * 0.048));
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.shadowColor = "rgba(0,0,0,0.72)";
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetY = 2;
+            const titleY = subtitle ? (y - subFs * 1.45 - Math.max(16, minDim * 0.038)) : (y - Math.max(18, minDim * 0.042));
+            if (title) {
+              ctx.fillStyle = txt;
+              ctx.font = `800 ${titleFs}px system-ui,sans-serif`;
+              ctx.fillText(title, w * 0.5, titleY, w * 0.84);
+            }
+            if (subtitle) {
+              ctx.fillStyle = "rgba(241,245,249,0.90)";
+              ctx.font = `600 ${subFs}px system-ui,sans-serif`;
+              ctx.fillText(subtitle, w * 0.5, y - Math.max(14, minDim * 0.034), w * 0.84);
+            }
+            ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+
+            // Track background & active progress fill
+            const lineW = Math.max(4, Math.round(minDim * 0.011));
+            ctx.lineCap = "round";
+            ctx.strokeStyle = "rgba(255,255,255,0.28)";
+            ctx.lineWidth = lineW;
             ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
-            ctx.strokeStyle = acc; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + (x1 - x0) * prog, y); ctx.stroke();
-            ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * prog, y, 8, 0, Math.PI * 2); ctx.fill();
-            const label = p.title || p.label || "";
-            if (label) { ctx.fillStyle = txt; ctx.font = `700 ${Math.round(Math.min(w, h) * 0.04)}px system-ui,sans-serif`; ctx.textAlign = "center"; ctx.fillText(label, w * 0.5, y - 22, w * 0.76); }
+
+            ctx.strokeStyle = acc;
+            ctx.lineWidth = lineW;
+            ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(headX, y); ctx.stroke();
+
+            // Milestone ticks + labels (word-synced via enterAt/enterTimes if provided, else scrubber progress)
+            if (hasLabels) {
+              const n = labels.length;
+              const lblFs = Math.max(10, Math.round(minDim * 0.031));
+              const valFs = Math.max(9, Math.round(minDim * 0.026));
+              const tickR = Math.max(5, Math.round(minDim * 0.013));
+              labels.forEach((lbl, i) => {
+                const frac = n === 1 ? 0.5 : (i / (n - 1));
+                const mx = x0 + spanW * frac;
+                let reachT = frac * safeDur;
+                const rawItem = rawLabels[i];
+                let explicitT = (rawItem && typeof rawItem === "object")
+                  ? (rawItem.enterAt ?? rawItem.revealAt ?? rawItem.wordAt ?? rawItem.at ?? rawItem.time)
+                  : (_enterArrT && _enterArrT[i] != null ? _enterArrT[i] : null);
+                if (explicitT != null && explicitT !== "" && Number.isFinite(Number(explicitT))) {
+                  let ev = Number(explicitT);
+                  if (_gStartT > 0 && ev >= _gStartT && ev <= _gStartT + safeDur + 0.5) ev -= _gStartT;
+                  reachT = Math.max(0, Math.min(safeDur, ev));
+                }
+                const active = explicitT != null && explicitT !== ""
+                  ? (t >= reachT - 0.05)
+                  : (prog >= frac - 0.03);
+                const revAlpha = active ? 1.0 : 0.42;
+
+                // Tick circle on track
+                ctx.save();
+                ctx.globalAlpha = active ? 1 : 0.65;
+                ctx.fillStyle = active ? acc : "#0f172a";
+                ctx.strokeStyle = active ? "#ffffff" : "rgba(255,255,255,0.55)";
+                ctx.lineWidth = Math.max(2, minDim * 0.004);
+                ctx.beginPath(); ctx.arc(mx, y, tickR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.restore();
+
+                // Label text below tick (clamp edge alignment so outer labels never clip)
+                ctx.save();
+                ctx.globalAlpha = revAlpha;
+                ctx.shadowColor = "rgba(0,0,0,0.85)";
+                ctx.shadowBlur = 8;
+                ctx.fillStyle = active ? "#ffffff" : "rgba(226,232,240,0.85)";
+                ctx.font = `${active ? 800 : 600} ${lblFs}px system-ui,sans-serif`;
+                ctx.textAlign = (n > 1 && i === 0) ? "left" : ((n > 1 && i === n - 1) ? "right" : "center");
+                ctx.textBaseline = "top";
+                const maxLblW = n > 1 ? Math.max(60, (spanW / (n - 1)) * 0.88) : w * 0.72;
+                ctx.fillText(lbl, mx, y + tickR + Math.max(8, minDim * 0.018), maxLblW);
+                const subVal = (rawVals[i] != null && typeof rawVals[i] !== "object" && String(rawVals[i]).trim() && String(rawVals[i]).trim() !== lbl)
+                  ? String(rawVals[i]).trim()
+                  : ((rawItem && typeof rawItem === "object" && rawItem.value != null) ? String(rawItem.value).trim() : "");
+                if (subVal) {
+                  ctx.fillStyle = acc;
+                  ctx.font = `700 ${valFs}px system-ui,sans-serif`;
+                  ctx.fillText(subVal, mx, y + tickR + Math.max(8, minDim * 0.018) + lblFs * 1.22, maxLblW);
+                }
+                ctx.restore();
+              });
+            }
+
+            // Moving scrubber playhead dot
+            const headR = Math.max(8, Math.round(minDim * 0.020));
+            ctx.shadowColor = acc;
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = acc;
+            ctx.beginPath(); ctx.arc(headX, y, headR, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = Math.max(2, minDim * 0.005);
+            ctx.stroke();
+            ctx.restore();
           },
           hero_brush_word: (ctx, t, dur, w, h, p) => {
             const e = 1 - Math.pow(1 - Math.min(1, t / 0.32), 3);
@@ -15807,6 +15972,7 @@ ${styleCnt > 1 ? `{
             }
             ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.42, r * 0.32, -0.25, 0, Math.PI * 2); ctx.stroke();
             if (p.title) { ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.round(Math.min(w, h) * 0.048)}px system-ui,sans-serif`; ctx.textAlign = "center"; ctx.fillText(p.title, cx, cy + r * 1.35, w * 0.82); }
+            if (p.subtitle) { ctx.fillStyle = "rgba(226,232,240,0.86)"; ctx.font = `600 ${Math.round(Math.min(w, h) * 0.032)}px system-ui,sans-serif`; ctx.textAlign = "center"; ctx.fillText(String(p.subtitle), cx, cy + r * 1.35 + Math.round(Math.min(w, h) * 0.052), w * 0.82); }
           },
         };
         // Aliases so every built-in 2D/3D technique ID renders cleanly instead of falling blank
