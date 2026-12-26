@@ -6534,44 +6534,73 @@ ${styleCnt > 1 ? `{
         if ($("mobZoomInBtn")) $("mobZoomInBtn").addEventListener("click", () => tlZoomInBtn.click());
         window._exactFrameT = null;
         if (mainVideo) mainVideo.addEventListener("play", () => { window._exactFrameT = null; });
+        const getActiveStepFps = () => {
+          const sf = Number(state.sourceFps || 0);
+          if (sf >= 10 && sf <= 120) return sf;
+          return Number($("exportFpsSel") && $("exportFpsSel").value) || 30;
+        };
+        const fmtFrameTime = (sec, fps) => {
+          const s = Math.max(0, Number(sec) || 0);
+          const mins = Math.floor(s / 60);
+          const rem = (s - mins * 60).toFixed(2).padStart(5, "0");
+          const frame = Math.round(s * fps);
+          return `${String(mins).padStart(2, "0")}:${rem} · f${frame}`;
+        };
         const seekPlayheadTo = (targetT, isFrameStep = false) => {
           if (!state.duration) return;
-          const t = clampTimeToSelectedCue(targetT);
+          // Respect selected-clip clamp rule (clampTimeToSelectedCue stays 100% enforced)
+          const t = Math.max(0, Math.min(state.duration, clampTimeToSelectedCue(targetT)));
           if (!mainVideo.paused) mainVideo.pause();
           window._exactFrameT = isFrameStep ? t : null;
           mainVideo.currentTime = t;
           updateTimelinePlayhead(t);
-          if (timeLabel) timeLabel.textContent = `${fmt(t)} / ${fmt(state.duration)}`;
+          if (timeLabel) {
+            const fps = getActiveStepFps();
+            timeLabel.textContent = isFrameStep
+              ? `${fmtFrameTime(t, fps)} / ${fmt(state.duration)}`
+              : `${fmt(t)} / ${fmt(state.duration)}`;
+          }
           renderOverlayAt(t);
         };
         const getAllClipBoundaries = () => {
-          const pts = new Set([0, state.duration || 0]);
-          (state.arollClips || []).forEach((c) => { pts.add(Number(c.start || 0)); pts.add(Number(c.end || 0)); });
-          (state.brollCues || []).forEach((c) => { pts.add(Number(c.start || 0)); pts.add(Number(c.end || 0)); });
-          (state.popupCues || []).forEach((c) => { pts.add(Number(c.start || 0)); pts.add(Number(c.end || 0)); });
-          (state.cameraCues || []).forEach((c) => { pts.add(Number(c.start || 0)); pts.add(Number(c.end || 0)); });
-          (state.sfxCues || []).forEach((c) => { pts.add(Number(c.time || 0)); });
-          return [...pts].filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+          // Only real clip tracks (A-Roll, B-Roll, GFX) — ignore tiny SFX/popup/camera ticks
+          const raw = [0, state.duration || 0];
+          (state.arollClips || []).forEach((c) => { raw.push(Number(c.start || 0), Number(c.end || 0)); });
+          (state.brollCues || []).forEach((c) => { raw.push(Number(c.start || 0), Number(c.end || 0)); });
+          const gfxList = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.gfxList))
+            ? window.DynamicEngine.state.gfxList : [];
+          gfxList.forEach((g) => { raw.push(Number(g.start || 0), Number(g.end || 0)); });
+          const sorted = raw.filter((n) => Number.isFinite(n) && n >= 0).sort((a, b) => a - b);
+          // Dedupe boundaries closer than 0.04s so adjacent joints behave cleanly
+          const out = [];
+          for (let i = 0; i < sorted.length; i++) {
+            if (!out.length || sorted[i] - out[out.length - 1] >= 0.04) out.push(sorted[i]);
+          }
+          return out;
         };
+        const getReliableCurrentTime = () => (
+          (window._exactFrameT != null && Math.abs(window._exactFrameT - (mainVideo.currentTime || 0)) < 0.25)
+            ? window._exactFrameT
+            : (mainVideo.currentTime || 0)
+        );
         if ($("prevClipBtn")) $("prevClipBtn").addEventListener("click", () => {
-          const cur = mainVideo.currentTime || 0;
+          const cur = getReliableCurrentTime();
           const pts = getAllClipBoundaries();
-          const prev = [...pts].reverse().find((p) => p < cur - 0.06);
+          const prev = [...pts].reverse().find((p) => p < cur - 0.04);
           seekPlayheadTo(prev != null ? prev : 0, false);
         });
         if ($("nextClipBtn")) $("nextClipBtn").addEventListener("click", () => {
-          const cur = mainVideo.currentTime || 0;
+          const cur = getReliableCurrentTime();
           const pts = getAllClipBoundaries();
-          const next = pts.find((p) => p > cur + 0.06);
+          const next = pts.find((p) => p > cur + 0.04);
           seekPlayheadTo(next != null ? next : (state.duration || 0), false);
         });
         const stepFrame = (dir) => {
           if (!state.duration) return;
-          const fps = Number($("exportFpsSel") && $("exportFpsSel").value) || 30;
-          const baseT = (window._exactFrameT != null && Math.abs(window._exactFrameT - (mainVideo.currentTime || 0)) < 0.25)
-            ? window._exactFrameT
-            : (mainVideo.currentTime || 0);
-          seekPlayheadTo(baseT + dir * (1 / fps), true);
+          const fps = getActiveStepFps();
+          const baseT = getReliableCurrentTime();
+          const nextT = Math.max(0, Math.min(state.duration, baseT + dir * (1 / fps)));
+          seekPlayheadTo(nextT, true);
         };
         if ($("prevFrameBtn")) $("prevFrameBtn").addEventListener("click", () => stepFrame(-1));
         if ($("nextFrameBtn")) $("nextFrameBtn").addEventListener("click", () => stepFrame(1));
