@@ -1246,7 +1246,7 @@ public class GpuExportPlugin extends Plugin {
                             float glT = 1f - (pyTop / h) * 2f;
                             float glB = 1f - ((pyTop + pipH) / h) * 2f;
                             float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
-                            float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f);
+                            float bwRaw = brWins ? ((brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f)) : ((pipAr != null && pipAr.manualPip && pipAr.pipBorderWidth >= 0) ? (float) pipAr.pipBorderWidth : ((brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f)));
                             float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
                             ClipSeg pipClip = new ClipSeg();
                             if (pipAr != null) {
@@ -1272,8 +1272,8 @@ public class GpuExportPlugin extends Plugin {
                                         if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
                                         if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
                                         if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                                        if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                                     }
-                                    if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                                 }
                             }
                             drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, pipClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, 1f);
@@ -1329,7 +1329,7 @@ public class GpuExportPlugin extends Plugin {
                                 float glL = (px / w) * 2f - 1f, glR = ((px + pipW) / w) * 2f - 1f;
                                 float glT = 1f - (pyTop / h) * 2f, glB = 1f - ((pyTop + pipH) / h) * 2f;
                                 float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
-                                float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f);
+                                float bwRaw = brWins ? ((brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f)) : ((pipAr != null && pipAr.manualPip && pipAr.pipBorderWidth >= 0) ? (float) pipAr.pipBorderWidth : ((brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f)));
                                 float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
                                 ClipSeg pipClip = new ClipSeg();
                                 if (pipAr != null) {
@@ -1353,8 +1353,8 @@ public class GpuExportPlugin extends Plugin {
                                             if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
                                             if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
                                             if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                                            if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                                         }
-                                        if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                                     }
                                 }
                                 drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, pipClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, pipEase);
@@ -1536,7 +1536,7 @@ public class GpuExportPlugin extends Plugin {
                         float glT = 1f - (pyTop / h) * 2f + pipSlideDy;
                         float glB = 1f - ((pyTop + pipH) / h) * 2f + pipSlideDy;
                         float cornerPx = isCir ? (pipW * 0.5f) : Math.max(12f, w * 0.028f);
-                        float bwRaw = (brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f);
+                        float bwRaw = brWins ? ((brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f)) : ((pipAr != null && pipAr.manualPip && pipAr.pipBorderWidth >= 0) ? (float) pipAr.pipBorderWidth : ((brC != null && brC.pipBorderWidth >= 0) ? (float) brC.pipBorderWidth : (pipAr != null ? (float) pipAr.pipBorderWidth : 2.5f)));
                         float borderPx = bwRaw <= 0f ? 0f : Math.max(1.5f, bwRaw * (w / 360f));
                         ClipSeg pipClip = new ClipSeg();
                         if (pipAr != null) {
@@ -1562,8 +1562,8 @@ public class GpuExportPlugin extends Plugin {
                                     if (Math.abs(brC.pipInnerZoom - 1.0) > 0.01 && Math.abs(pipClip.pipInnerZoom - 1.0) <= 0.01) pipClip.pipInnerZoom = brC.pipInnerZoom;
                                     if (Math.abs(brC.pipInnerX - 0.5) > 0.02 && Math.abs(pipClip.pipInnerX - 0.5) <= 0.02) pipClip.pipInnerX = brC.pipInnerX;
                                     if (brC.pipInnerY >= 0 && pipClip.pipInnerY < 0) pipClip.pipInnerY = brC.pipInnerY;
+                                    if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                                 }
-                                if (brC.pipBorderColor != null && !brC.pipBorderColor.isEmpty()) pipClip.pipBorderColor = brC.pipBorderColor;
                             }
                         }
                         drawOesQuad(progOes, fb, arDec, new float[]{glL, glB, glR, glT}, pipClip, (int) pipW, (int) pipH, 0.12f, cornerPx, borderPx, 1.0f, true, pipAlpha);
