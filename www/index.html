@@ -2516,13 +2516,13 @@
           return String(basePrompt || "") + _editorRefBlock + _sfxLibBlock + _whisperBlock + `
 
 ### EXECUTOR PRO v2 CREATIVE & TECHNICAL CONTRACT (MANDATORY)
-- **200–250 LINE CHUNKED JSON OUTPUT (MOBILE COPY RULE — MANDATORY):** Do NOT output one giant JSON block longer than **~200–250 lines** (impossible to copy cleanly on a phone!). If the edit needs more lines, split it into compact, valid JSON parts of **200–250 lines each** (\`"partIndex": 1\`, \`"partIndex": 2\`, \`"partIndex": 3\`, ... unlimited parts as needed). End each non-final part with a brief \`"nextPartCue"\` (exact timestamp + spoken line + active mood where this part ended) and wait/output the next part so the user can save Part 1, Part 2, Part 3 one by one in the app.
+- **200–250 LINE CHUNKED JSON OUTPUT (MOBILE COPY RULE — MANDATORY):** Do NOT output one giant JSON block longer than **~200–250 lines** (impossible to copy cleanly on a phone!). If the edit needs more lines, split it into compact, valid JSON parts of **200–250 lines each** (\`"partIndex"\` stays the **video upload segment**, while JSON splits use \`"chunkIndex": 1\`, \`"chunkIndex": 2\`, ... unlimited chunks as needed). End each non-final chunk with a brief \`"nextPartCue"\` (exact timestamp + spoken line + active mood where this part ended) and wait/output the next part so the user can save Part 1, Part 2, Part 3 one by one in the app.
 - **CONTINUOUS A-ROLL MODE:** Do NOT emit \`isGap: true\` or \`holdFrame: true\`. Keep spoken dialogue \`arollClips[].speed = 1.0\`.
 - **STRICT SPLIT-SCREEN RATIO & MASK LOCK:** ${splitRule}. NEVER emit \`"aspectRatio": "16:9"\` for split panels. Always set \`"mask": "none"\` on split-screen panels (no rounded/circle/pill corners that clip to black).
 - **8-PART STORY-MATCHED B-ROLL PROMPT ANATOMY (35–65 words each):** NO generic stock prompts! Every \`broll[].description\` MUST cover: (1) exact subject & action from that spoken second, (2) setting, (3) camera shot/lens, (4) lighting/mood, (5) \`styleLock\` color palette, (6) composition/negative space, (7) visual style, (8) \`no baked-in text, no watermarks, no black borders, no rounded frame corners\`. Image-only B-Roll (\`"mediaType": "image"\` or \`"png"\`, ZERO \`"video"\`).
 - **NO PILL SPAM — VISUAL-FIRST STORYTELLING (MANDATORY):** Do NOT build the video out of text pills! Keep \`popups[]\` pills/badges RARE (only brief hero hooks, numbers, or short 2–3 word accents). Explain EVERY concept, process, comparison, or turning point visually using **story-matched B-Roll** and **\`dynamicGfx[]\` animations**!
 - **TWO ANIMATION MODES (USE BOTH NATURALLY):**
-  1. **Full-Screen Animations WITH Background:** Use \`"isFullScreen": true\`, \`"transparentBg": false\` when a concept deserves its own rich animated scene (timelines, 3D charts, maps, world diagrams, process flows).
+  1. **Full-Screen Animations WITH Background:** Use \`"isFullScreen": true\`, \`"transparentBg": false\` when a concept deserves its own rich animated scene (timelines, clean 2D charts via \`2d_bar_chart\`, maps, tabletop \`camera_table_pan\` boards, process flows).
   2. **Transparent Animations WITHOUT Background (Directly Over Live A-Roll):** Wherever the speaker is explaining on camera, prefer \`"isFullScreen": false\`, \`"transparentBg": true\` floating animations (diagrams, animated counters, pointers, glowing callouts, motion arrows, side-by-side visuals) directly **over the live A-Roll** so the speaker stays visible and engaging!
 - **STORY-MATCHED B-ROLL EXAMPLE (FOLLOW THIS DEPTH):**
   - BAD (banned): \`"pregnant woman resting on sofa"\`
@@ -2539,6 +2539,8 @@
   - **PASS 2 (Anchor-Locked Cues):** Every \`broll[]\`, \`popups[]\`, \`dynamicGfx[]\`, \`cinematicFx[]\`, and \`sfx[]\` cue MUST match its exact Pass-1 spoken trigger timestamp (within ±0.1s) AND include \`"anchorWord": "<exact spoken trigger word/phrase>"\` so the editor can verify & auto-snap against real audio.
   - Place **\`sfx[].time\`** at the exact **visual start / spoken accent hit** (not lazily at clip end or rounded seconds).
 - **NO HARDCODED TEXT IN \`customCanvasJs\` (EDITABLE PARAMS RULE):** Whenever writing \`customCanvasJs\`, NEVER hardcode visible words, titles, labels, or numbers inside the code — read EVERYTHING from \`params.*\` (e.g. \`params.title\`, \`params.subtitle\`, \`params.labels\`, \`params.values\`, \`params.unit\`) and draw strictly using relative coordinates \`(0..w, 0..h)\` so graphics never clip/half-render and remain 100% manually editable!
+- **NO A-ROLL PIP DURING ANIMATIONS (B-ROLL ALLOWED):** Whenever a \`dynamicGfx[]\` animation is active, you **MAY** use story-matched B-Roll images/cutouts/assets inside the animation — **however, NEVER place A-Roll PiP (\`"pip"\` square OR \`"pip-circle"\` circle) on top of an animation!** Keep the animation clean without any floating speaker box/circle.
+- **USE NATURAL SILENCE GAPS FOR BIG REVEALS (TIMESTAMP-GAP RULE):** Read the gap between consecutive spoken timestamps (\`nextStart - prevEnd\`). **Short natural breath pauses (\`< 0.8s\`)** = ignore, keep normal A-Roll flow. **Long natural silence gaps (\`>= 0.8s\`, e.g. \`1.0s–3.0s+\`)** = utilize intentionally as dramatic **reveal beats** using a **fullscreen B-Roll** or **fullscreen \`dynamicGfx[]\` animation** paired with a subtle riser/sub-hit SFX (zero talking-head dead air!).
 - **J-CUT & L-CUT PACING (NO JUMP-CUT-ONLY EDITS):** Mix **J-Cuts** (\`"cutType": "j-cut"\`, \`"jCutSec": 0.25..0.55\` — next spoken audio leads the B-Roll/visual cut) and **L-Cuts** (\`"cutType": "l-cut"\`, \`"lCutSec": 0.25..0.55\` — previous audio trails past the visual cut) naturally on B-Roll entries and topic shifts instead of only hard jump cuts.
 - **ZERO FIXED PATTERN:** Vary layouts, transitions, animations, and SFX naturally for this specific topic & story arc.`;
         }
@@ -2756,9 +2758,12 @@ ${styleCnt > 1 ? `{
 }`}`;
           }
 
+          const _customRefLabel = (state.selectedEditorRef && String(state.selectedEditorRef).trim())
+            ? `**${String(state.selectedEditorRef).trim()}** (see EDITING & SOUND DESIGN REFERENCE below)`
+            : (isLandscape ? `an elite documentary/deep-dive creator (**Vox / Johnny Harris / Iman Gadzhi / Ali Abdaal**)` : `an elite short-form creator (**Hormozi / Devin Jatho / Iman Gadzhi**)`);
           const pacingBlock = isLandscape
-            ? `1. **16:9 YouTube / Deep-Dive Director Style & Breathable Pacing:** Edit like an elite documentary/deep-dive creator (**Vox / Johnny Harris / Iman Gadzhi / Ali Abdaal**). Use intentional **3.5s–6.0s** breathable pacing (**Hook 0–4s → Context → Deep-Dive Proof → Climax → CTA**). Do NOT clutter every 1.5s with popups — let visuals breathe!`
-            : `1. **9:16 Reels / Shorts Viral Retention Style & Fast Pacing:** Edit like an elite short-form creator (**Hormozi / Devin Jatho / Iman Gadzhi**). Use tight **1.5s–2.5s** pattern interrupts, an explosive **0–3s Hook**, rapid "punch-in" zooms, and snappy kinetic text/visual beats.`;
+            ? `1. **16:9 YouTube / Deep-Dive Director Style & Breathable Pacing:** Edit like ${_customRefLabel}. Use intentional **3.5s–6.0s** breathable pacing (**Hook 0–4s → Context → Deep-Dive Proof → Climax → CTA**). Do NOT clutter every 1.5s with popups — let visuals breathe!`
+            : `1. **9:16 Reels / Shorts Viral Retention Style & Fast Pacing:** Edit like ${_customRefLabel}. Use tight **1.5s–2.5s** pattern interrupts, an explosive **0–3s Hook**, rapid "punch-in" zooms, and snappy kinetic text/visual beats.`;
           const allowBroll = !$("promptBrollSel") || $("promptBrollSel").value !== "0";
           const layoutDirectorRule = allowBroll
             ? (isLandscape
@@ -2778,7 +2783,7 @@ ${safeAreaRule}
 2B. **60-30-10 Color Palette, Typography & Color Grade:**
    - **Color Grade:** ${gradeRule}
    - Lock ONE cohesive **60-30-10 Palette** in "styleLock" (60% crisp primary text "#ffffff"/"#f8fafc", 30% dark card surface "#0f1016" or cardless, 10% single accent "highlightColor" e.g. "#fde047"/"#38bdf8"). Pair 1 clean Sans ("Montserrat", "Inter", "Plus Jakarta Sans") + 2–3 expressive display fonts ("Anton", "Bebas Neue", "Playfair Display", "Caveat", "Cinzel").
-   - **Compact JSON Rule (NO Token Bloat):** Put global defaults ("font", "textColor", "bgColor", "highlightColor", "letterSpacing", "shadowBlur", "strokeWidth") ONCE inside "styleLock", and on individual "popups" cues ONLY include fields that override the default so the ENTIRE ${pStart}s–${pEnd}s JSON completes without truncation!
+   - **Compact JSON Rule (NO Token Bloat):** Put global defaults ("font", "textColor", "bgColor", "highlightColor", "letterSpacing", "shadowBlur", "strokeWidth") ONCE inside "styleLock", and on individual "popups" cues ONLY include fields that override the default so each ~200–250 line JSON chunk completes cleanly without truncation!
 3. **Script-Matched B-Roll Intelligence & Sharp ${ratioShort} Corners:**
    - **Exact Script-to-Visual Match:** Deeply understand the **exact meaning, metaphor, emotion, and subject** of the spoken line/script at each timestamp, and write hyper-specific, photorealistic/editorial B-Roll prompts in STEP 2 & "broll[].description" that visually illustrate that exact line (NEVER generic filler!).
    - **Sharp Edge-to-Edge Corners:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images, specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners"** and "mask": "none". Sizes: "fullscreen" -> ${ratioShort} (${fullRes}); ${splitSizeRule}; "overlay" PNG -> 1:1 (512x512 transparent).
@@ -2801,7 +2806,7 @@ Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the 
 - ${splitSizeRule}
 - "card-square" or single/multi "overlay" mini-cards (2–6 cards) -> ALL cards MUST use ONE uniform **4:5** aspect ratio (NEVER 1:1) on a clean, subject-matched background (bright, pastel, warm, or dark studio — NOT always dark and NOT transparent cutouts), full-bleed edge-to-edge with **sharp 90-degree square corners and NO rounded corners or inner white frame/border** inside the image (the app draws the mask & outer 2px border); if "mask": "circle" keep the subject centered and compact (55–65% of the frame with clean margin so edges never clip), if "mask": "rounded" compose a clean full-bleed square-corner card.` : `STEP 2 — Extra Materials Needed: NONE (B-Roll is OFF — output "broll": [] in JSON).`}
 
-STEP 3 — Output ONE valid JSON object${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`}:
+STEP 3 — Output valid JSON${styleCnt > 1 ? ` containing a "styles" array with ${styleCnt} COMPLETELY SEPARATE & DISTINCT style objects covering ${pStart}s–${pEnd}s` : ` covering ${pStart}s–${pEnd}s`} (keep each response chunk to ~200–250 lines using "chunkIndex"/"totalChunks" if longer — NEVER truncate!):
 ${styleCnt > 1 ? `{
   "partIndex": ${pt.idx + 1},
   "aspectRatio": "${ratioShort}",
@@ -2816,7 +2821,7 @@ ${styleCnt > 1 ? `{
       "musicVolume": 0.10,
       "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
       "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.2).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-      "broll": ${allowBroll ? `[{ "cueId": "s1_br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual matching spoken line", "transition": "${isLandscape ? "slide" : "zoom"}", "sfx": "whoosh-fast" }]` : `[]`},
+      "broll": ${allowBroll ? `[{ "cueId": "s1_br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${isLandscape ? "1:1" : ratioShort}] Exact visual matching spoken line", "transition": "${isLandscape ? "slide" : "zoom"}", "sfx": "whoosh-fast" }]` : `[]`},
       "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.4).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
       "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
     },
@@ -2856,7 +2861,7 @@ ${styleCnt > 1 ? `{
   "musicVolume": 0.10,
   "arollClips": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)} }, { "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)} }],
   "cameraZoom": [{ "start": ${pStart}, "end": ${(pt.start + 2.5).toFixed(1)}, "effect": "punch-in", "intensity": 1.14 }],
-  "broll": ${allowBroll ? `[{ "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${ratioShort}] Exact visual matching spoken line in ${ratioShort}", "transition": "${isLandscape ? "slide" : "paper-roll"}", "sfx": "paper-flip" }]` : `[]`},
+  "broll": ${allowBroll ? `[{ "cueId": "br_1", "start": ${(pt.start + 2.5).toFixed(1)}, "end": ${(pt.start + 5.5).toFixed(1)}, "brollIndex": 1, "track": 0, "mediaType": "image", "layout": "${isLandscape ? "split-left" : "fullscreen"}", "mask": "none", "motion": "zoom-in", "description": "[${isLandscape ? "1:1" : ratioShort}] Exact visual matching spoken line in ${isLandscape ? "1:1" : ratioShort}", "transition": "${isLandscape ? "slide" : "paper-roll"}", "sfx": "paper-flip" }]` : `[]`},
   "popups": [{ "start": ${(pt.start + 0.3).toFixed(1)}, "end": ${(pt.start + 2.8).toFixed(1)}, "style": "kinetic", "anim": "pop", "title": "WAIT FOR *THIS*", "position": "bottom", "sfx": "pop-bubble" }],
   "sfx": [{ "time": ${(pt.start + 0.3).toFixed(1)}, "type": "subdrop" }]
 }`}`;
@@ -16025,9 +16030,27 @@ ${styleCnt > 1 ? `{
           for (let i = 0; i < allLines.length; i++) {
             const line = allLines[i];
             if (curLines.length > 0 && (curLines.length >= lineLimit || (curChars + line.length + 1) > charLimit)) {
-              rawChunks.push(curLines.join("\n"));
-              curLines = [];
-              curChars = 0;
+              // Prefer breaking cleanly on a section heading (### ) or blank line instead of slicing an example mid-rule
+              let breakAt = -1;
+              const minKeep = Math.max(1, Math.floor(curLines.length * 0.55));
+              for (let k = curLines.length - 1; k >= minKeep; k--) {
+                const ln = curLines[k];
+                if (ln.trim() === "" || /^###\s+/.test(ln.trim())) {
+                  breakAt = k;
+                  break;
+                }
+              }
+              if (breakAt > 0 && breakAt < curLines.length) {
+                const head = curLines.slice(0, breakAt);
+                const tail = curLines.slice(breakAt).filter((x, xi) => !(xi === 0 && x.trim() === ""));
+                rawChunks.push(head.join("\n"));
+                curLines = tail;
+                curChars = tail.reduce((s, x) => s + x.length + 1, 0);
+              } else {
+                rawChunks.push(curLines.join("\n"));
+                curLines = [];
+                curChars = 0;
+              }
             }
             if (line.length > charLimit) {
               // Rare single mega-line: split cleanly on spaces
@@ -17353,7 +17376,7 @@ ${JSON.stringify(spec, null, 2)}`;
           },
           buildPromptBlock() {
             const list = allItems();
-            const header = "\n\n### HYBRID SOUND DESIGN CONTRACT (AUTO-DUCK + REAL SFX + SYNTH FALLBACK)\n";
+            const header = "\n\n### HYBRID SOUND DESIGN CONTRACT (AUTHORITATIVE — OVERRIDES LEGACY RULE #5 SFX NAMES)\n";
             if (!list.length) {
               return header + `- **Synth Fallback IDs:** Use \`"synthId"\` (\`whoosh\`, \`sub_hit\`, \`riser\`, \`pop\`, \`ui_click\`, \`shutter\`, \`paper_flip\`, \`glitch_tick\`, \`ding_soft\`), optional \`"pan": -1..1\`, \`"pitch": 0.8..1.2\`, and \`"musicEffects"\` (\`lowpass_muffle\`, \`duck_deep\`, \`silence_drop\`).`;
             }
