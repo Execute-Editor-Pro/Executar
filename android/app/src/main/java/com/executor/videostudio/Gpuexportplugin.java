@@ -521,6 +521,24 @@ public class GpuExportPlugin extends Plugin {
         boolean topProgBar = call.getBoolean("topProgBar", false);
         boolean mixArollAudio = call.getBoolean("mixArollAudio", false);
         double voiceVol = call.getDouble("voiceVol", 1.0);
+        final boolean autoDuckEnabled = call.getBoolean("autoDuck", false);
+        final double autoDuckDb = Math.max(0.0, Math.min(24.0, call.getDouble("duckDb", 12.0)));
+        final String musicEffectsJson = call.getString("musicEffectsJson", "[]");
+        final List<double[]> mfxRanges = new java.util.ArrayList<>();
+        final List<Integer> mfxKinds = new java.util.ArrayList<>(); // 1=silence, 2=duck, 3=muffle
+        try {
+            org.json.JSONArray mArr = new org.json.JSONArray(musicEffectsJson);
+            for (int mi = 0; mi < mArr.length(); mi++) {
+                org.json.JSONObject mo = mArr.optJSONObject(mi);
+                if (mo == null) continue;
+                double ms = mo.has("start") ? mo.optDouble("start", 0) : mo.optDouble("time", 0);
+                double md = mo.optDouble("duration", 1.2);
+                double me = mo.has("end") ? mo.optDouble("end", ms + md) : (ms + md);
+                String mk = (mo.optString("type", "") + " " + mo.optString("effect", "") + " " + mo.optString("kind", "")).toLowerCase();
+                int code = (mk.contains("silence") || mk.contains("drop")) ? 1 : (mk.contains("duck") ? 2 : ((mk.contains("muffle") || mk.contains("lowpass") || mk.contains("underwater")) ? 3 : 0));
+                if (code > 0 && me > ms) { mfxRanges.add(new double[]{ms, me}); mfxKinds.add(code); }
+            }
+        } catch (Exception ignored) {}
 
         if (arollPath == null || outPath == null) {
             call.reject("Missing arollPath or outPath");
@@ -718,6 +736,9 @@ public class GpuExportPlugin extends Plugin {
                         boolean arDone = (arFis == null);
                         boolean aInDone = false, aOutDone = false;
                         long samplesRead = 0;
+                        final double duckFloor = autoDuckEnabled ? Math.pow(10.0, -autoDuckDb / 20.0) : 1.0;
+                        final double lpAlpha = 1.0 - Math.exp(-2.0 * Math.PI * 480.0 / wavSr);
+                        double duckEnv = 1.0, lpL = 0.0, lpR = 0.0, voicePeakEnv = 0.0;
                         MediaCodec.BufferInfo aInfo = new MediaCodec.BufferInfo();
                         while (!aOutDone && !cancelled && activeRunId.get() == myRunId) {
                             if (!aInDone) {
@@ -740,14 +761,53 @@ public class GpuExportPlugin extends Plugin {
                                         aInDone = true;
                                     } else {
                                         if (rw > 0 && ra > 0) {
-                                            for (int bi = 0; bi < r; bi += 2) {
-                                                int s1 = (bi + 1 < rw) ? (short) ((wavBuf[bi] & 0xFF) | (wavBuf[bi + 1] << 8)) : 0;
-                                                int s2 = (bi + 1 < ra) ? (short) ((arBuf[bi] & 0xFF) | (arBuf[bi + 1] << 8)) : 0;
-                                                int sum = s1 + s2;
-                                                if (sum > 32767) sum = 32767;
-                                                else if (sum < -32768) sum = -32768;
-                                                mixBuf[bi] = (byte) (sum & 0xFF);
-                                                mixBuf[bi + 1] = (byte) ((sum >> 8) & 0xFF);
+                                            final boolean applyStemDsp = autoDuckEnabled || !mfxRanges.isEmpty();
+                                            for (int bi = 0; bi < r; bi += 4) {
+                                                int s1L = (bi + 1 < rw) ? (short) ((wavBuf[bi] & 0xFF) | (wavBuf[bi + 1] << 8)) : 0;
+                                                int s1R = (bi + 3 < rw) ? (short) ((wavBuf[bi + 2] & 0xFF) | (wavBuf[bi + 3] << 8)) : 0;
+                                                int s2L = (bi + 1 < ra) ? (short) ((arBuf[bi] & 0xFF) | (arBuf[bi + 1] << 8)) : 0;
+                                                int s2R = (bi + 3 < ra) ? (short) ((arBuf[bi + 2] & 0xFF) | (arBuf[bi + 3] << 8)) : 0;
+                                                if (applyStemDsp) {
+                                                    double tSec = (double) (samplesRead + (bi / 4)) / wavSr;
+                                                    double tgt = 1.0;
+                                                    boolean muffle = false;
+                                                    if (autoDuckEnabled) {
+                                                        double vp = Math.max(Math.abs(s2L), Math.abs(s2R)) / 32768.0;
+                                                        voicePeakEnv = (vp > voicePeakEnv) ? (voicePeakEnv + 0.12 * (vp - voicePeakEnv)) : (voicePeakEnv * 0.9992);
+                                                        if (voicePeakEnv > 0.035) tgt = Math.min(tgt, duckFloor);
+                                                    }
+                                                    for (int mi = 0; mi < mfxRanges.size(); mi++) {
+                                                        double[] rg = mfxRanges.get(mi);
+                                                        if (tSec >= rg[0] && tSec <= rg[1]) {
+                                                            int kc = mfxKinds.get(mi);
+                                                            if (kc == 1) tgt = 0.0;
+                                                            else if (kc == 2) tgt = Math.min(tgt, 0.31);
+                                                            else if (kc == 3) { tgt = Math.min(tgt, 0.60); muffle = true; }
+                                                        }
+                                                    }
+                                                    duckEnv += (tgt - duckEnv) * 0.0025;
+                                                    double mL = s1L * duckEnv;
+                                                    double mR = s1R * duckEnv;
+                                                    if (muffle) {
+                                                        lpL += lpAlpha * (mL - lpL);
+                                                        lpR += lpAlpha * (mR - lpR);
+                                                        mL = lpL; mR = lpR;
+                                                    } else {
+                                                        lpL = mL; lpR = mR;
+                                                    }
+                                                    s1L = (int) Math.round(mL);
+                                                    s1R = (int) Math.round(mR);
+                                                }
+                                                int sumL = s1L + s2L;
+                                                int sumR = s1R + s2R;
+                                                if (sumL > 32767) sumL = 32767; else if (sumL < -32768) sumL = -32768;
+                                                if (sumR > 32767) sumR = 32767; else if (sumR < -32768) sumR = -32768;
+                                                mixBuf[bi] = (byte) (sumL & 0xFF);
+                                                mixBuf[bi + 1] = (byte) ((sumL >> 8) & 0xFF);
+                                                if (bi + 3 < r) {
+                                                    mixBuf[bi + 2] = (byte) (sumR & 0xFF);
+                                                    mixBuf[bi + 3] = (byte) ((sumR >> 8) & 0xFF);
+                                                }
                                             }
                                         } else if (rw > 0) {
                                             System.arraycopy(wavBuf, 0, mixBuf, 0, r);
@@ -2671,13 +2731,68 @@ public class GpuExportPlugin extends Plugin {
                         muxer.release();
                         muxer = null;
 
+                        // Immediately publish split part to Recent Gallery (scoped storage safe, no permission popup)
+                        String galleryUriStr = Uri.fromFile(outFile).toString();
+                        long partSizeBytes = outFile.length();
+                        try {
+                            long nowMs = System.currentTimeMillis();
+                            long nowSec = nowMs / 1000L;
+                            String dispName = "ExecutorSplit_Part" + (partIdx + 1) + "_" + nowMs + ".mp4";
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                                ContentResolver resolver = ctx.getContentResolver();
+                                ContentValues cv = new ContentValues();
+                                cv.put(MediaStore.Video.Media.DISPLAY_NAME, dispName);
+                                cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+                                cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/ExecutorPro/SplitParts");
+                                cv.put(MediaStore.Video.Media.DATE_ADDED, nowSec);
+                                cv.put(MediaStore.Video.Media.DATE_MODIFIED, nowSec);
+                                cv.put(MediaStore.Video.Media.DATE_TAKEN, nowMs);
+                                cv.put(MediaStore.Video.Media.IS_PENDING, 1);
+                                Uri col = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                                Uri itemUri = resolver.insert(col, cv);
+                                if (itemUri != null) {
+                                    try (java.io.InputStream is = new java.io.FileInputStream(outFile);
+                                         java.io.OutputStream os = resolver.openOutputStream(itemUri)) {
+                                        if (os != null) {
+                                            byte[] cp = new byte[65536];
+                                            int n;
+                                            while ((n = is.read(cp)) > 0) os.write(cp, 0, n);
+                                            os.flush();
+                                        }
+                                    }
+                                    ContentValues doneCv = new ContentValues();
+                                    doneCv.put(MediaStore.Video.Media.IS_PENDING, 0);
+                                    resolver.update(itemUri, doneCv, null, null);
+                                    galleryUriStr = itemUri.toString();
+                                    try { outFile.delete(); } catch (Exception ignored) {}
+                                }
+                            } else {
+                                java.io.File pubDir = new java.io.File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "ExecutorPro/SplitParts");
+                                if (!pubDir.exists()) pubDir.mkdirs();
+                                java.io.File pubFile = new java.io.File(pubDir, dispName);
+                                try (java.io.InputStream is = new java.io.FileInputStream(outFile);
+                                     java.io.OutputStream os = new java.io.FileOutputStream(pubFile)) {
+                                    byte[] cp = new byte[65536];
+                                    int n;
+                                    while ((n = is.read(cp)) > 0) os.write(cp, 0, n);
+                                    os.flush();
+                                }
+                                android.media.MediaScannerConnection.scanFile(ctx, new String[]{pubFile.getAbsolutePath()}, new String[]{"video/mp4"}, null);
+                                galleryUriStr = Uri.fromFile(pubFile).toString();
+                                try { outFile.delete(); } catch (Exception ignored) {}
+                            }
+                        } catch (Exception gEx) {
+                            android.util.Log.e("GpuExport", "splitPart gallery publish failed: " + gEx.getMessage(), gEx);
+                        }
+
                         JSObject pObj = new JSObject();
                         pObj.put("index", partIdx + 1);
                         pObj.put("startSec", Math.round((actualStartUs / 1000.0)) / 1000.0);
                         pObj.put("endSec", Math.round((Math.min(totalUs, actualEndUs) / 1000.0)) / 1000.0);
                         pObj.put("path", outFile.getAbsolutePath());
-                        pObj.put("uri", Uri.fromFile(outFile).toString());
-                        pObj.put("sizeBytes", outFile.length());
+                        pObj.put("uri", galleryUriStr);
+                        pObj.put("galleryUri", galleryUriStr);
+                        pObj.put("sizeBytes", partSizeBytes);
                         partsArr.put(pObj);
 
                         if (actualEndUs <= cursorUs + 100_000L) break;
