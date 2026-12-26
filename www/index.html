@@ -1643,7 +1643,7 @@
               <button class="btn" id="clearJsonPartsBtn" type="button" style="padding:3px 9px;font-size:11px;color:#fca5a5;">Clear</button>
             </div>
           </div>
-          <div id="jsonPartsQueueList" style="display:flex;gap:5px;flex-wrap:wrap;max-height:92px;overflow-y:auto;"></div>
+          <div id="jsonPartsQueueList" style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:2px 0 4px 0;-webkit-overflow-scrolling:touch;align-items:center;"></div>
         </div>
         <textarea id="recipeInput" placeholder='Gemini se mila JSON (Part 1, Part 2, Part 3... 200–250 lines each) yahan paste karein...'></textarea>
         <div class="win-actions-bar">
@@ -2242,6 +2242,7 @@
           tlZoom: 5,
           selectedCue: null,
           colorGrade: "none",
+          manualColorGrade: false,
           aiColorGradeEnabled: localStorage.getItem("executorAiColorGrade") === "1",
           snapEnabled: true,
           dragThreshold: 14,
@@ -2529,6 +2530,7 @@
   - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
 - **BUILT-IN 2D/3D TECHNIQUES (\`"technique": "<id>"\`):** \`2d_bar_chart\` (clean flat editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (true keyframe camera panning across a shared tabletop with staggered wipe/dissolve reveals + Gemini PNG cutouts/vectors), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\`, \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes.
 - **STRICT 2D-CHART vs 3D-CAMERA RULE:** ALWAYS render data/bar charts as crisp **2D** (\`2d_bar_chart\`, with meaningful \`"labels": [...]\` & optional \`"unit"\`) — NEVER fake-3D extruded boxes! Create "3D" depth using **\`camera_table_pan\`**: smooth keyframed camera pan/zoom moving from one part of a single table to the next, with staggered \`"reveal": "wipe"|"dissolve"|"rise"\` entries (never all items at once). Declare every needed 3D vector/PNG cutout/illustration in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`. Use \`3d_sphere_globe\` **ONLY** for geography/global/world/earth topics.
+- **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits.
 - **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
 - **2.5D KEYFRAME WIPE & ANIMATION ASSET SLOTS:** On \`keyframes[]\`, use \`"wipe": 0..1\` with \`"wipeDir": "right"|"left"|"up"|"down"\` for directional reveals. When a \`dynamicGfx[]\` scene uses custom image cutouts/overlays, declare them in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` so Material Box creates upload slots automatically.
 - **SELECTIVE DRAMATIC TRANSITIONS:** Routine cuts = \`fade\`, \`dissolve\`, \`zoom\`, \`slide\`, \`cut\`. Dramatic reveals ONLY on major hooks/twists (never back-to-back): \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`.
@@ -3733,7 +3735,7 @@ ${styleCnt > 1 ? `{
                 });
               }
               if (Array.isArray(data.captions)) state.captionCues = data.captions;
-              if (state.aiColorGradeEnabled) {
+              if (state.aiColorGradeEnabled && !state.manualColorGrade) {
                 const rawCg = data.colorGrade || (data.styleLock && data.styleLock.colorGrade);
                 const cg = rawCg ? normalizeColorGrade(rawCg) : null;
                 if (cg) { state.colorGrade = cg; if (colorGradeSelect) colorGradeSelect.value = cg; }
@@ -6406,7 +6408,7 @@ ${styleCnt > 1 ? `{
               const badge = _gfxLanes.length > 1 ? `GFX${li + 1}` : "GFX";
               if (tlRail) {
                 const rCell = document.createElement("div");
-                rCell.className = "tl-rail-cell";
+                rCell.className = "tl-rail-row";
                 rCell.style.cssText = "color:#fde047;font-weight:800;";
                 rCell.textContent = badge;
                 tlRail.appendChild(rCell);
@@ -6424,9 +6426,9 @@ ${styleCnt > 1 ? `{
                 const clip = document.createElement("button");
                 clip.type = "button";
                 clip.className = "tl-clip";
-                const gTitle = String((g.params && (g.params.title || g.params.label || g.params.headline)) || g.technique || g.id || "AI GFX");
+                const gTitle = String((g.params && (g.params.title || g.params.headline || g.params.heading || g.params.text || g.params.word || g.params.label)) || g.title || g.text || g.technique || g.id || "AI GFX");
                 clip.title = `${gTitle} (${st.toFixed(1)}s–${en.toFixed(1)}s) — Tap to edit/recreate`;
-                clip.style.cssText = `left:${leftPct}%;width:${wPct}%;background:linear-gradient(135deg,#6d28d9,#a855f7);border:1px solid rgba(253,224,71,0.75);color:#fef9c3;font-size:10px;font-weight:700;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;cursor:pointer;`;
+                clip.style.cssText = `position:absolute;top:3px;bottom:3px;box-sizing:border-box;border-radius:6px;display:flex;align-items:center;left:${leftPct}%;width:${wPct}%;background:linear-gradient(135deg,#6d28d9,#a855f7);border:1px solid rgba(253,224,71,0.75);color:#fef9c3;font-size:10px;font-weight:700;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;cursor:pointer;`;
                 clip.textContent = `✨ ${gTitle}`;
                 clip.addEventListener("click", (ev) => {
                   ev.stopPropagation();
@@ -10069,6 +10071,7 @@ ${styleCnt > 1 ? `{
         });
         if (colorGradeSelect) colorGradeSelect.addEventListener("change", () => {
           state.colorGrade = colorGradeSelect.value || "none";
+          state.manualColorGrade = true;
           scheduleAutosave();
           renderOverlayAt(mainVideo.currentTime || 0);
         });
@@ -14141,6 +14144,30 @@ ${styleCnt > 1 ? `{
                 const wCnt = (c.words || []).length;
                 for (let wi = 1; wi < wCnt; wi++) addPt(cs + ((ce - cs) * wi) / wCnt);
               });
+              // Sample dynamicGfx[] (AI animations & user manual edits / per-asset assetAdjust) so export never freezes/skips them
+              const _dgxItems = (window.DynamicEngine && window.DynamicEngine.state && Array.isArray(window.DynamicEngine.state.items))
+                ? window.DynamicEngine.state.items
+                : (Array.isArray(state.dynamicGfx) ? state.dynamicGfx : []);
+              _dgxItems.forEach((gx) => {
+                if (!gx) return;
+                const gs = mapSrcToOut(Number(gx.start) || 0);
+                const ge = mapSrcToOut(Number(gx.end) || ((Number(gx.start) || 0) + 1));
+                if (!(ge > gs + 0.01)) return;
+                addPt(gs); addPt(ge);
+                for (let tPt = gs + motionStep; tPt < ge; tPt += motionStep) addPt(tPt);
+                // Ensure exact word-synced enterAt / enterTimes boundaries are sampled
+                const gp = gx.params || {};
+                const _gBase = Number(gx.start) || 0;
+                const _addEnt = (val) => {
+                  const n = Number(val);
+                  if (!Number.isFinite(n)) return;
+                  const srcT = (_gBase > 0 && n >= _gBase && n <= (Number(gx.end) || _gBase + 30) + 0.5) ? n : (_gBase + n);
+                  addPt(mapSrcToOut(srcT));
+                };
+                if (Array.isArray(gp.enterTimes)) gp.enterTimes.forEach(_addEnt);
+                if (Array.isArray(gp.items)) gp.items.forEach((it) => { if (it && it.enterAt != null) _addEnt(it.enterAt); });
+                if (Array.isArray(gp.values)) gp.values.forEach((it) => { if (it && typeof it === "object" && it.enterAt != null) _addEnt(it.enterAt); });
+              });
               // topProgBar is rendered natively on GPU (zero PNG overhead)
               const rawPts = [...ptsSet].sort((a, b) => a - b);
               const pts = [];
@@ -14357,9 +14384,9 @@ ${styleCnt > 1 ? `{
                 audioWavPath: audioWavPath,
                 mixArollAudio: !state.decodedVoice,
                 voiceVol: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().voiceMuted) ? 0.0 : (state.voiceVol != null ? Number(state.voiceVol) : 1.0),
-                autoDuck: Boolean(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().autoDuck : true),
+                autoDuck: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().musicMuted) ? false : Boolean(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().autoDuck : true),
                 duckDb: Number(window.SoundDesignUI ? window.SoundDesignUI.getPrefs().duckDb : 12),
-                musicEffectsJson: JSON.stringify(state.musicEffects || []),
+                musicEffectsJson: (window.SoundDesignUI && window.SoundDesignUI.getPrefs().musicMuted) ? "[]" : JSON.stringify(state.musicEffects || []),
                 outPath: outNativePath,
                 width: w,
                 height: h,
@@ -14723,67 +14750,186 @@ ${styleCnt > 1 ? `{
 
     <!-- BATCH 1: AI GFX INSPECTOR (CLEAN FRAMING LOCK) -->
     <div class="win-backdrop" id="winDynamicParams">
-      <div class="win-card" style="max-width:460px;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;">
-        <div class="win-head">
+      <div class="win-card" style="width:min(96vw,480px);max-height:88dvh;display:flex;flex-direction:column;overflow:hidden;padding:12px;gap:10px;">
+        <div class="win-head" style="flex-shrink:0;margin-bottom:0;">
           <div class="win-title">AI GFX Framing &amp; Params <span class="win-tag">v2</span></div>
           <button class="btn" id="closeDynamicParamsBtn" type="button">✕</button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;font-size:12px;">
-          <label style="display:flex;flex-direction:column;gap:4px;">
+
+        <div style="flex-shrink:0;display:flex;flex-direction:column;gap:6px;">
+          <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;font-weight:600;">
             <span>Active Layer</span>
-            <select id="dynGfxSelect" style="width:100%;padding:6px;border-radius:6px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);"></select>
+            <select id="dynGfxSelect" style="width:100%;padding:7px 8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);font-size:12px;"></select>
           </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <label>Title / Label <input id="dynParamLabel" type="text" style="width:100%;padding:5px;border-radius:6px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
-            <label>Subtitle <input id="dynParamSub" type="text" style="width:100%;padding:5px;border-radius:6px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
-            <label>Accent <input id="dynParamAccent" type="color" value="#38bdf8" style="width:100%;height:30px;" /></label>
-            <label>Text <input id="dynParamTextClr" type="color" value="#ffffff" style="width:100%;height:30px;" /></label>
-            <label>BG <input id="dynParamBgClr" type="color" value="#111318" style="width:100%;height:30px;" /></label>
-          </div>
-          <label>Size: <strong id="dynParamScaleLbl">1.00x</strong>
-            <input id="dynParamScale" type="range" min="0.3" max="2.5" step="0.05" value="1" style="width:100%;" />
-          </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <label>Pos X: <strong id="dynParamXLbl">50%</strong>
-              <input id="dynParamX" type="range" min="5" max="95" step="1" value="50" style="width:100%;" />
-            </label>
-            <label>Pos Y: <strong id="dynParamYLbl">50%</strong>
-              <input id="dynParamY" type="range" min="5" max="95" step="1" value="50" style="width:100%;" />
-            </label>
-          </div>
-          <label>Opacity: <strong id="dynParamOpLbl">100%</strong>
-            <input id="dynParamOp" type="range" min="0" max="1" step="0.05" value="1" style="width:100%;" />
-          </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;">
-            <label>Start (s) <input id="dynParamStart" type="number" step="0.1" min="0" style="width:100%;padding:5px;border-radius:6px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
-            <label>End (s) <input id="dynParamEnd" type="number" step="0.1" min="0.1" style="width:100%;padding:5px;border-radius:6px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
-            <label style="display:flex;align-items:center;gap:5px;padding-bottom:6px;white-space:nowrap;font-size:11px;">
-              <input id="dynParamTransBg" type="checkbox" /> No BG
-            </label>
-          </div>
           <div id="dynErrorBox" style="display:none;padding:6px 8px;border-radius:7px;background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.55);color:#fecaca;font-size:10.5px;font-family:var(--mono);word-break:break-word;"></div>
-          <div id="dynDynamicFieldsWrap" style="display:none;padding:8px;border-radius:8px;background:rgba(15,23,42,.72);border:1px solid rgba(148,163,184,.25);">
-            <div style="font-size:10.5px;font-weight:700;color:#fde047;margin-bottom:6px;">Individual Text / Values / Hardcoded Labels</div>
-            <div id="dynDynamicFields" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;"></div>
-          </div>
-          <div style="padding:8px;border-radius:8px;background:rgba(109,40,217,.16);border:1px solid rgba(167,139,250,.45);display:flex;flex-direction:column;gap:6px;">
-            <div style="font-size:10.5px;font-weight:700;color:#e9d5ff;">Recreate ONLY This Graphic with Gemini</div>
-            <input id="dynRecreateNote" type="text" placeholder="Change note (e.g. modern neon chart, clear Hinglish labels...)" style="width:100%;padding:5px 7px;border-radius:6px;background:#020617;color:#f8fafc;border:1px solid rgba(167,139,250,.35);font-size:11px;" />
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-              <button class="btn" id="dynCopyRecreateBtn" type="button" style="padding:5px;font-size:10.5px;background:rgba(168,85,247,.25);border-color:rgba(192,132,252,.55);color:#fef9c3;">🔁 Copy Prompt</button>
-              <button class="btn" id="dynPasteReplaceBtn" type="button" style="padding:5px;font-size:10.5px;background:rgba(34,197,94,.22);border-color:rgba(74,222,128,.5);color:#dcfce7;">📥 Paste &amp; Replace</button>
+        </div>
+
+        <div style="flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:12px;padding:2px 4px 8px 2px;font-size:12px;">
+          <!-- Group 1: Text & Colors -->
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:10px;">
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Text &amp; Colors</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Title / Label <input id="dynParamLabel" type="text" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Subtitle <input id="dynParamSub" type="text" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
             </div>
-            <textarea id="dynReplaceJsonInput" rows="3" placeholder="Gemini se mila single dynamicGfx JSON yahan paste karein..." style="display:none;width:100%;padding:5px 6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(74,222,128,.35);font-family:var(--mono);font-size:10px;"></textarea>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;">
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">Accent <input id="dynParamAccent" type="color" value="#38bdf8" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">Text <input id="dynParamTextClr" type="color" value="#ffffff" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+              <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:#cbd5e1;">BG <input id="dynParamBgClr" type="color" value="#111318" style="width:100%;height:30px;border-radius:6px;border:none;background:transparent;" /></label>
+              <label style="display:flex;align-items:center;gap:5px;padding-bottom:6px;white-space:nowrap;font-size:11px;color:#e2e8f0;">
+                <input id="dynParamTransBg" type="checkbox" style="width:15px;height:15px;accent-color:#38bdf8;" /> No BG
+              </label>
+            </div>
+            <div id="dynDynamicFieldsWrap" style="display:none;padding:8px;border-radius:8px;background:rgba(15,23,42,.72);border:1px solid rgba(148,163,184,.25);">
+              <div style="font-size:10.5px;font-weight:700;color:#fde047;margin-bottom:6px;">Individual Text / Values / Hardcoded Labels</div>
+              <div id="dynDynamicFields" style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;"></div>
+            </div>
           </div>
-          <details id="dynCodeDetails" style="background:rgba(15,23,42,.65);border:1px solid rgba(148,163,184,.22);border-radius:8px;padding:6px 8px;">
+
+          <!-- Group 2: Transform & Framing (scroll-safe spacing + − / + / ↺ Gemini original reset) -->
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#4ade80;text-transform:uppercase;">Transform &amp; Framing</span>
+              <span style="font-size:9.5px;color:#94a3b8;">↺ = Gemini Original</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Size: <strong id="dynParamScaleLbl" style="color:#fde047;">1.00x</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamScale" data-field="scale" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamScale" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamScale" type="range" min="0.3" max="2.5" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamScale" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Pos X: <strong id="dynParamXLbl" style="color:#38bdf8;">50%</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamX" data-field="x" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamX" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamX" type="range" min="5" max="95" step="1" value="50" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamX" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Pos Y: <strong id="dynParamYLbl" style="color:#38bdf8;">50%</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamY" data-field="y" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamY" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamY" type="range" min="5" max="95" step="1" value="50" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamY" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:6px;padding:4px 0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Opacity: <strong id="dynParamOpLbl" style="color:#c084fc;">100%</strong></span>
+                <button class="btn dyn-s-reset" data-target="dynParamOp" data-field="opacity" type="button" title="Reset to Gemini original" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-s-step" data-target="dynParamOp" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynParamOp" type="range" min="0" max="1" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-s-step" data-target="dynParamOp" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 2B: Per-Asset Precise Framing -->
+          <div id="dynAssetsFramingWrap" style="display:none;padding:10px;border-radius:10px;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.32);flex-direction:column;gap:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#38bdf8;text-transform:uppercase;">Assets Framing (Individual)</span>
+              <span style="font-size:9.5px;color:#94a3b8;">↺ = Asset Original</span>
+            </div>
+            <select id="dynAssetSelect" style="width:100%;padding:6px 8px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(56,189,248,.4);font-size:11.5px;"></select>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Asset Scale: <strong id="dynAssetScaleLbl" style="color:#fde047;">1.00x</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetScale" data-field="scale" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetScale" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetScale" type="range" min="0.3" max="2.5" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetScale" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Offset X (L/R): <strong id="dynAssetOxLbl" style="color:#38bdf8;">0%</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetOx" data-field="ox" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetOx" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetOx" type="range" min="-50" max="50" step="1" value="0" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetOx" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Offset Y (U/D): <strong id="dynAssetOyLbl" style="color:#38bdf8;">0%</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetOy" data-field="oy" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetOy" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetOy" type="range" min="-50" max="50" step="1" value="0" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetOy" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#e2e8f0;">
+                <span>Asset Opacity: <strong id="dynAssetOpLbl" style="color:#c084fc;">100%</strong></span>
+                <button class="btn dyn-a-reset" data-target="dynAssetOp" data-field="opacity" type="button" style="padding:2px 7px;font-size:11px;">↺</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button class="btn dyn-a-step" data-target="dynAssetOp" data-dir="-1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">−</button>
+                <input id="dynAssetOp" type="range" min="0" max="1" step="0.05" value="1" style="flex:1;height:28px;margin:0 4px;" />
+                <button class="btn dyn-a-step" data-target="dynAssetOp" data-dir="1" type="button" style="min-width:30px;height:30px;padding:0;font-size:14px;">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 3: Timing -->
+          <div style="padding:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(148,163,184,.2);display:flex;flex-direction:column;gap:8px;">
+            <div style="font-size:10.5px;font-weight:800;letter-spacing:.04em;color:#fbbf24;text-transform:uppercase;">Timing</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">Start (s) <input id="dynParamStart" type="number" step="0.1" min="0" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:#cbd5e1;">End (s) <input id="dynParamEnd" type="number" step="0.1" min="0.1" style="width:100%;padding:6px 7px;border-radius:7px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,.35);" /></label>
+            </div>
+          </div>
+
+          <!-- Group 4: Recreate with Gemini (collapsible) -->
+          <details style="padding:8px 10px;border-radius:10px;background:rgba(109,40,217,.16);border:1px solid rgba(167,139,250,.45);">
+            <summary style="cursor:pointer;font-size:11px;font-weight:700;color:#e9d5ff;">🔁 Recreate ONLY This Graphic with Gemini</summary>
+            <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
+              <input id="dynRecreateNote" type="text" placeholder="Change note (e.g. modern neon chart, clear Hinglish labels...)" style="width:100%;padding:6px 7px;border-radius:7px;background:#020617;color:#f8fafc;border:1px solid rgba(167,139,250,.35);font-size:11px;" />
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button class="btn" id="dynCopyRecreateBtn" type="button" style="padding:6px;font-size:10.5px;background:rgba(168,85,247,.25);border-color:rgba(192,132,252,.55);color:#fef9c3;">🔁 Copy Prompt</button>
+                <button class="btn" id="dynPasteReplaceBtn" type="button" style="padding:6px;font-size:10.5px;background:rgba(34,197,94,.22);border-color:rgba(74,222,128,.5);color:#dcfce7;">📥 Paste &amp; Replace</button>
+              </div>
+              <textarea id="dynReplaceJsonInput" rows="3" placeholder="Gemini se mila single dynamicGfx JSON yahan paste karein..." style="display:none;width:100%;padding:5px 6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(74,222,128,.35);font-family:var(--mono);font-size:10px;"></textarea>
+            </div>
+          </details>
+
+          <!-- Group 5: Code (collapsible) -->
+          <details id="dynCodeDetails" style="background:rgba(15,23,42,.65);border:1px solid rgba(148,163,184,.22);border-radius:10px;padding:8px 10px;">
             <summary style="cursor:pointer;font-size:11px;font-weight:700;color:#7dd3fc;">Edit Code (customCanvasJs)</summary>
             <textarea id="dynCodeEdit" rows="6" style="width:100%;margin-top:6px;padding:6px;border-radius:6px;background:#020617;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);font-family:var(--mono);font-size:10.5px;line-height:1.4;resize:vertical;"></textarea>
-            <button class="btn" id="dynApplyCodeBtn" type="button" style="margin-top:6px;width:100%;padding:5px;font-size:11px;background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.45);">Apply Code &amp; Re-Render</button>
+            <button class="btn" id="dynApplyCodeBtn" type="button" style="margin-top:6px;width:100%;padding:6px;font-size:11px;background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.45);">Apply Code &amp; Re-Render</button>
           </details>
         </div>
-        <div class="win-actions-bar" style="margin-top:10px;">
+
+        <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
           <button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
           <button class="btn btn-accent" id="dynParamDoneBtn" type="button">Done</button>
         </div>
@@ -14983,6 +15129,10 @@ ${styleCnt > 1 ? `{
               return origFillText(txt, x, y, mw);
             };
             try {
+              if (effParams && typeof effParams === "object") {
+                effParams._gfxStart = Number(item.start) || 0;
+                effParams._gfxEnd = Number(item.end) || (effParams._gfxStart + dur);
+              }
               const fn = compileCanvasFn(item);
               if (fn) {
                 fn(ctx, localT, dur, vw, vh, effParams);
@@ -15257,7 +15407,8 @@ ${styleCnt > 1 ? `{
             const txt = p.textColor && !(isBright && /^#?fff(fff)?$/i.test(String(p.textColor).trim()))
               ? p.textColor
               : (isBright ? "#0f1016" : "#ffffff");
-            const word = String(p.title || p.word || p.label || "KEY POINT");
+            const word = String(p.title || p.headline || p.heading || p.text || p.word || p.label || p.caption || p.content || p.hook || p.value || p.subtitle || "").trim();
+            if (!word) return;
             // Face-safe lower-third default (0.80) instead of dead-center mouth (0.50)
             const cy = h * (p.yPct != null ? Math.max(0.14, Math.min(0.88, Number(p.yPct))) : 0.80);
             const cx = w * 0.5;
@@ -15326,8 +15477,19 @@ ${styleCnt > 1 ? `{
             const r = Math.min(14, bw * 0.22);
             const valFs = Math.round(Math.min(w, h) * 0.056);
             const lblFs = Math.round(Math.min(w, h) * 0.036);
-            const stepDur = Math.max(0.28, Math.min(0.65, dur / Math.max(2.2, n + 1.1)));
-            const stagger = Math.max(0.18, Math.min(0.45, (dur * 0.55) / Math.max(1, n)));
+            const _gStartB = Number(p._gfxStart) || 0;
+            const _enterArrB = Array.isArray(p.enterTimes) ? p.enterTimes : null;
+            const _normEnterB = (raw, idx, fallback) => {
+              let v = (raw && typeof raw === "object")
+                ? (raw.enterAt ?? raw.revealAt ?? raw.wordAt ?? raw.at ?? raw.time)
+                : (_enterArrB && _enterArrB[idx] != null ? _enterArrB[idx] : null);
+              if (v == null || v === "" || !Number.isFinite(Number(v))) return fallback;
+              v = Number(v);
+              if (_gStartB > 0 && v >= _gStartB && v <= _gStartB + dur + 0.5) v = v - _gStartB;
+              return Math.max(0, Math.min(Math.max(0, dur - 0.12), v));
+            };
+            const stepDur = Math.max(0.28, Math.min(0.62, dur / Math.max(2.2, n + 1.0)));
+            const stagger = Math.max(0.20, Math.min(0.55, (dur * 0.62) / Math.max(1, n)));
             const titleIn = 1 - Math.pow(1 - Math.min(1, t / 0.35), 3);
 
             const drawRoundTopBar = (x, y, barW, barH, rad) => {
@@ -15345,7 +15507,8 @@ ${styleCnt > 1 ? `{
             vals.forEach((raw, i) => {
               const v = Number(raw && raw.value != null ? raw.value : raw) || 0;
               const lbl = (raw && typeof raw === "object" && raw.label) ? String(raw.label) : (labels[i] ? String(labels[i]) : `#${i + 1}`);
-              const localP = Math.max(0, Math.min(1, (t - i * stagger) / stepDur));
+              const enterAtB = _normEnterB(raw, i, i * stagger);
+              const localP = Math.max(0, Math.min(1, (t - enterAtB) / stepDur));
               if (localP <= 0.001) return;
               const eased = 1 - Math.pow(1 - localP, 3);
               const bh = Math.max(6, (v / maxV) * maxH * eased);
@@ -15404,12 +15567,41 @@ ${styleCnt > 1 ? `{
             const boardH = h * 1.18;
             const easeIO = (u) => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
 
-            // Compute keyframed camera target smoothly panning Part 1 -> Part 2 -> ... -> Part N
+            const _gStartC = Number(p._gfxStart) || 0;
+            const _enterArrC = Array.isArray(p.enterTimes) ? p.enterTimes : null;
+            const enterTimes = rawItems.map((it, idx) => {
+              let v = (it && typeof it === "object")
+                ? (it.enterAt ?? it.revealAt ?? it.wordAt ?? it.at ?? it.time)
+                : null;
+              if ((v == null || v === "") && _enterArrC && _enterArrC[idx] != null) v = _enterArrC[idx];
+              if (v == null || v === "" || !Number.isFinite(Number(v))) {
+                return idx * (dur * 0.65 / Math.max(1, n));
+              }
+              v = Number(v);
+              if (_gStartC > 0 && v >= _gStartC && v <= _gStartC + dur + 0.5) v = v - _gStartC;
+              return Math.max(0, Math.min(Math.max(0, dur - 0.15), v));
+            });
+
+            // Hold camera on station i until station i+1's spoken-word enterAt hits, then smooth easeInOutCubic pan
             const normT = Math.max(0, Math.min(1, dur > 0 ? t / dur : 0));
-            const segF = normT * Math.max(1, n - 1);
-            const idxA = Math.min(n - 1, Math.floor(segF));
-            const idxB = Math.min(n - 1, idxA + 1);
-            const blend = easeIO(segF - idxA);
+            let idxA = 0, idxB = 0, blend = 0;
+            for (let s = 0; s < n - 1; s++) {
+              const targetT = enterTimes[s + 1];
+              const prevT = enterTimes[s];
+              const panDur = Math.max(0.32, Math.min(0.68, Math.max(0.32, (targetT - prevT) * 0.55)));
+              const panStart = Math.max(prevT, targetT - panDur * 0.72);
+              const panEnd = panStart + panDur;
+              if (t >= panEnd) {
+                idxA = s + 1; idxB = s + 1; blend = 0;
+              } else if (t > panStart) {
+                idxA = s; idxB = s + 1;
+                blend = easeIO((t - panStart) / Math.max(0.01, panEnd - panStart));
+                break;
+              } else {
+                idxA = s; idxB = s; blend = 0;
+                break;
+              }
+            }
             const itA = rawItems[idxA], itB = rawItems[idxB];
             const ax = Number(itA.x != null ? itA.x : (idxA + 0.5) / n);
             const ay = Number(itA.y != null ? itA.y : 0.5);
@@ -15419,7 +15611,7 @@ ${styleCnt > 1 ? `{
             const camY = (ay + (by - ay) * blend) * boardH;
             const zA = Number(itA.focusZoom) || 1.06;
             const zB = Number(itB.focusZoom) || 1.06;
-            const camZoom = (zA + (zB - zA) * blend) + 0.03 * Math.sin(normT * Math.PI * 2);
+            const camZoom = (zA + (zB - zA) * blend) + 0.025 * Math.sin(normT * Math.PI * 2);
             const tilt = ((bx - ax) * (0.5 - Math.abs(blend - 0.5))) * 0.03;
 
             if (!p.transparentBg) {
@@ -15447,7 +15639,7 @@ ${styleCnt > 1 ? `{
 
             const assets = (window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.assets) || {};
             rawItems.forEach((it, i) => {
-              const enterAt = (it.enterAt != null) ? Number(it.enterAt) : (i * (dur * 0.62 / Math.max(1, n)));
+              const enterAt = enterTimes[i];
               const revDur = Math.max(0.32, Math.min(0.65, dur * 0.22));
               const localP = Math.max(0, Math.min(1, (t - enterAt) / revDur));
               if (localP <= 0.001) return;
@@ -15477,11 +15669,20 @@ ${styleCnt > 1 ? `{
               ctx.fill();
 
               const imgObj = it.assetKey ? assets[it.assetKey] : null;
+              const _adj = (p.assetAdjust && it.assetKey && p.assetAdjust[it.assetKey]) ? p.assetAdjust[it.assetKey] : null;
               if (imgObj && imgObj.complete && imgObj.naturalWidth > 0) {
                 const ar = imgObj.naturalWidth / imgObj.naturalHeight;
                 let dw = iw, dh = iw / ar;
                 if (dh > ih) { dh = ih; dw = ih * ar; }
-                ctx.drawImage(imgObj, ix - dw * 0.5, iy - dh * 0.5, dw, dh);
+                const _sc = (_adj && Number.isFinite(Number(_adj.scale))) ? Math.max(0.2, Math.min(3.0, Number(_adj.scale))) : 1;
+                const _ox = (_adj && Number.isFinite(Number(_adj.ox))) ? (Number(_adj.ox) / 100) * iw : 0;
+                const _oy = (_adj && Number.isFinite(Number(_adj.oy))) ? (Number(_adj.oy) / 100) * ih : 0;
+                const _op = (_adj && Number.isFinite(Number(_adj.opacity))) ? Math.max(0, Math.min(1, Number(_adj.opacity))) : 1;
+                dw *= _sc; dh *= _sc;
+                ctx.save();
+                ctx.globalAlpha *= _op;
+                ctx.drawImage(imgObj, ix + _ox - dw * 0.5, iy + _oy - dh * 0.5, dw, dh);
+                ctx.restore();
               } else {
                 // Clean editorial card fallback when Gemini cutout/image isn't uploaded yet
                 const cardGrad = ctx.createLinearGradient(left, top, left, top + ih);
@@ -15559,7 +15760,7 @@ ${styleCnt > 1 ? `{
             ctx.fillStyle = sg; ctx.fillRect(-cw * 0.5, -ch * 0.5, cw, ch);
             ctx.restore();
 
-            const mainTxt = String(p.title || p.label || p.value || "KEY FACT");
+            const mainTxt = String(p.title || p.headline || p.heading || p.text || p.word || p.label || p.value || p.caption || p.content || p.hook || "").trim();
             const subTxt = String(p.subtitle || p.caption || "");
             ctx.fillStyle = acc;
             ctx.font = `900 ${Math.round(Math.min(w, h) * 0.082)}px system-ui,sans-serif`;
@@ -15627,8 +15828,17 @@ ${styleCnt > 1 ? `{
           window.DynamicEngine.renderAt = function (ctx, vx, vy, vw, vh, globalT, bucketFilter) {
             const list = window.DynamicEngine.state.gfxList || [];
             list.forEach((it) => {
-              if (it && it.technique && (!it.customCanvasJs || !it.customCanvasJs.trim()) && TECHNIQUES[it.technique]) {
-                it.customCanvasJs = `const fn = window.DynamicEngine && window.DynamicEngine.techniques && window.DynamicEngine.techniques[${JSON.stringify(it.technique)}]; if (fn) fn(ctx, t, dur, w, h, params);`;
+              if (it) {
+                it.params = (it.params && typeof it.params === "object") ? it.params : {};
+                if (!it.params.title && it.title) it.params.title = it.title;
+                if (!it.params.headline && it.headline) it.params.headline = it.headline;
+                if (!it.params.text && it.text) it.params.text = it.text;
+                if (!it.params.label && it.label) it.params.label = it.label;
+                if (!it.params.subtitle && it.subtitle) it.params.subtitle = it.subtitle;
+                if (!it.params.caption && it.caption) it.params.caption = it.caption;
+                if (it.technique && (!it.customCanvasJs || !it.customCanvasJs.trim()) && TECHNIQUES[it.technique]) {
+                  it.customCanvasJs = `const fn = window.DynamicEngine && window.DynamicEngine.techniques && window.DynamicEngine.techniques[${JSON.stringify(it.technique)}]; if (fn) fn(ctx, t, dur, w, h, params);`;
+                }
               }
             });
             return _origRenderAt.call(this, ctx, vx, vy, vw, vh, globalT, bucketFilter);
@@ -15844,6 +16054,17 @@ ${styleCnt > 1 ? `{
           }
         }
 
+        function unwrapStyleObj(rawObj) {
+          if (rawObj && typeof rawObj === "object" && Array.isArray(rawObj.styles) && rawObj.styles.length && typeof rawObj.styles[0] === "object") {
+            return Object.assign({}, rawObj.styles[0], {
+              partIndex: rawObj.partIndex != null ? rawObj.partIndex : rawObj.styles[0].partIndex,
+              chunkIndex: rawObj.chunkIndex != null ? rawObj.chunkIndex : rawObj.styles[0].chunkIndex,
+              totalChunks: rawObj.totalChunks != null ? rawObj.totalChunks : rawObj.styles[0].totalChunks,
+            });
+          }
+          return rawObj;
+        }
+
         function extractJsonObj(rawText) {
           const t = String(rawText || "").trim();
           const m = t.match(/\{[\s\S]*\}/);
@@ -15869,7 +16090,36 @@ ${styleCnt > 1 ? `{
           return JSON.parse(s);
         }
 
-        function summarizePart(obj, idx) {
+        function calcFingerprint(obj) {
+          try {
+            const u = unwrapStyleObj(obj || {});
+            const br = Array.isArray(u.broll) ? u.broll.map((x) => `${x && x.start}:${x && x.end}:${x && (x.id || x.query || "")}`).join(",") : "";
+            const pp = Array.isArray(u.popups) ? u.popups.map((x) => `${x && x.start}:${x && x.end}:${x && (x.text || x.title || "")}`).join(",") : "";
+            const gx = Array.isArray(u.dynamicGfx) ? u.dynamicGfx.map((x) => `${x && x.start}:${x && x.end}:${x && (x.technique || x.id || "")}`).join(",") : "";
+            const sx = Array.isArray(u.sfx) ? u.sfx.map((x) => `${x && (x.start != null ? x.start : x.time)}:${x && (x.type || x.id || "")}`).join(",") : "";
+            return `${Number(u.partIndex) || ""}|${Number(u.chunkIndex) || ""}|${br}|${pp}|${gx}|${sx}`;
+          } catch (e) {
+            return "";
+          }
+        }
+
+        function getOrderedEntries(parts) {
+          return parts.map((p, origIdx) => ({ entry: p, origIdx })).sort((a, b) => {
+            const pa = Number(a.entry && a.entry.partIndex) || 0;
+            const pb = Number(b.entry && b.entry.partIndex) || 0;
+            if (pa !== pb) return pa - pb;
+            const ca = Number(a.entry && a.entry.chunkIndex) || 0;
+            const cb = Number(b.entry && b.entry.chunkIndex) || 0;
+            if (ca && cb && ca !== cb) return ca - cb;
+            const sa = Number(a.entry && a.entry.seq) || (a.origIdx + 1);
+            const sb = Number(b.entry && b.entry.seq) || (b.origIdx + 1);
+            if (sa !== sb) return sa - sb;
+            return (Number(a.entry && a.entry.savedAt) || 0) - (Number(b.entry && b.entry.savedAt) || 0);
+          });
+        }
+
+        function summarizePart(rawObj, fallbackIdx) {
+          const obj = unwrapStyleObj(rawObj || {});
           const br = Array.isArray(obj.broll) ? obj.broll.length : 0;
           const pp = Array.isArray(obj.popups) ? obj.popups.length : 0;
           const gx = Array.isArray(obj.dynamicGfx) ? obj.dynamicGfx.length : 0;
@@ -15883,7 +16133,9 @@ ${styleCnt > 1 ? `{
             });
           });
           const span = times.length ? `${Math.min(...times).toFixed(1)}s–${Math.max(...times).toFixed(1)}s` : "—";
-          return { pNum: Number(obj.partIndex) || (idx + 1), br, pp, gx, sx, span };
+          const pNum = Number(obj.partIndex) || (fallbackIdx + 1);
+          const cNum = Number(obj.chunkIndex) || 0;
+          return { pNum, cNum, br, pp, gx, sx, span };
         }
 
         function renderQueue() {
@@ -15894,22 +16146,35 @@ ${styleCnt > 1 ? `{
           lbl.textContent = `Saved Parts: ${parts.length} (auto-saved on phone)`;
           list.innerHTML = "";
           if (!parts.length) {
-            list.innerHTML = '<span style="font-size:10px;opacity:0.65;">Paste Part 1 JSON → "+ Save Part" dabayein. Reload ke baad bhi safe rahega (unlimited parts).</span>';
+            list.innerHTML = '<span style="font-size:10px;opacity:0.65;white-space:normal;">Paste Part 1 JSON → "+ Save Part" dabayein. Har chunk/part alag-alag save hoga (ek hi row me Part 1, Part 2, Part 3...).</span>';
             return;
           }
-          parts.forEach((p, idx) => {
-            const info = summarizePart(p.data || {}, idx);
+          const ordered = getOrderedEntries(parts);
+          const partCounts = {};
+          ordered.forEach(({ entry, origIdx }) => {
+            const info = summarizePart(entry.data || {}, origIdx);
+            const pKey = Number(entry.partIndex) || info.pNum;
+            partCounts[pKey] = (partCounts[pKey] || 0) + 1;
+          });
+          const partSeen = {};
+          ordered.forEach(({ entry, origIdx }) => {
+            const info = summarizePart(entry.data || {}, origIdx);
+            const pKey = Number(entry.partIndex) || info.pNum;
+            partSeen[pKey] = (partSeen[pKey] || 0) + 1;
+            const labelText = partCounts[pKey] > 1
+              ? `Part ${pKey}·${Number(entry.chunkIndex) || partSeen[pKey]}`
+              : `Part ${pKey}`;
             const chip = document.createElement("div");
-            chip.style.cssText = "display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:7px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);font-size:10px;";
-            chip.innerHTML = `<span style="color:#fff;font-weight:700;">P${info.pNum}</span><span style="opacity:0.75;">${info.span} • B${info.br}/T${info.pp}/G${info.gx}</span>`;
+            chip.style.cssText = "flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);font-size:10px;";
+            chip.innerHTML = `<span style="color:#fff;font-weight:700;">${labelText}</span><span style="opacity:0.8;">${info.span} • B${info.br}/T${info.pp}/G${info.gx}</span>`;
             const del = document.createElement("button");
             del.type = "button";
             del.textContent = "×";
-            del.title = `Remove Part ${info.pNum}`;
-            del.style.cssText = "border:0;background:transparent;color:#fca5a5;font-weight:700;cursor:pointer;padding:0 2px;font-size:12px;";
+            del.title = `Remove ${labelText}`;
+            del.style.cssText = "border:0;background:transparent;color:#fca5a5;font-weight:700;cursor:pointer;padding:0 2px;font-size:12px;line-height:1;";
             del.addEventListener("click", () => {
               const next = loadParts();
-              next.splice(idx, 1);
+              next.splice(origIdx, 1);
               saveParts(next);
               renderQueue();
             });
@@ -15934,10 +16199,12 @@ ${styleCnt > 1 ? `{
             musicTracks: [],
             musicEffects: []
           };
-          const sorted = parts.slice().sort((a, b) => (Number(a.partIndex) || 0) - (Number(b.partIndex) || 0));
+          const ordered = getOrderedEntries(parts);
           let runningEnd = 0;
-          sorted.forEach((entry, idx) => {
-            let obj = entry.data || {};
+          let prevPartIdx = null;
+          ordered.forEach(({ entry }, idx) => {
+            let obj = unwrapStyleObj(entry && entry.data ? entry.data : {});
+            const curPartIdx = Number(entry && entry.partIndex) || Number(obj.partIndex) || 1;
             if (idx === 0) {
               merged.aspectRatio = obj.aspectRatio || merged.aspectRatio;
               merged.styleLock = obj.styleLock || null;
@@ -15951,14 +16218,15 @@ ${styleCnt > 1 ? `{
               obj[k].forEach((it) => { if (it && Number.isFinite(Number(it.start))) starts.push(Number(it.start)); });
             });
             const minS = starts.length ? Math.min(...starts) : 0;
-            // Auto-shift relative later part (> 0) if its timestamps restart near 0s
-            if (idx > 0 && runningEnd >= 10 && minS < 5 && typeof window.shiftPartTimestamps === "function") {
+            // Auto-shift ONLY when moving to a genuinely newer video segment (partIndex increased), never across chunks of the same part
+            const isNextVideoSegment = prevPartIdx !== null && curPartIdx > prevPartIdx;
+            if (isNextVideoSegment && runningEnd >= 10 && minS < 5 && typeof window.shiftPartTimestamps === "function") {
               obj = window.shiftPartTimestamps(obj, timeKeys, Number(runningEnd.toFixed(2)));
             }
             timeKeys.forEach((k) => {
               if (Array.isArray(obj[k])) merged[k].push(...obj[k]);
             });
-            // Keep running max end for next relative part
+            // Keep running max end for next relative video part
             ["broll", "popups", "arollClips", "dynamicGfx"].forEach((k) => {
               if (!Array.isArray(obj[k])) return;
               obj[k].forEach((it) => {
@@ -15966,6 +16234,7 @@ ${styleCnt > 1 ? `{
                 if (Number.isFinite(ev) && ev > runningEnd) runningEnd = ev;
               });
             });
+            prevPartIdx = curPartIdx;
           });
           // Deduplicate musicTracks with identical name+start
           const seenMt = new Set();
@@ -15987,18 +16256,33 @@ ${styleCnt > 1 ? `{
             saveBtn._bound = true;
             saveBtn.addEventListener("click", () => {
               try {
-                const obj = extractJsonObj(input ? input.value : "");
+                const rawObj = extractJsonObj(input ? input.value : "");
+                const obj = unwrapStyleObj(rawObj);
                 const parts = loadParts();
-                const nextNum = Number(obj.partIndex) || (parts.length + 1);
-                obj.partIndex = nextNum;
-                const existingIdx = parts.findIndex((p) => Number(p.partIndex) === nextNum);
-                const rec = { partIndex: nextNum, savedAt: Date.now(), data: obj };
-                if (existingIdx >= 0) parts[existingIdx] = rec;
-                else parts.push(rec);
+                const fp = calcFingerprint(obj);
+                if (fp && parts.some((p) => (p.fingerprint || calcFingerprint(p.data)) === fp)) {
+                  if (typeof showToast === "function") showToast("⚠️ Ye exact JSON part/chunk pehle se saved hai (skip kiya)");
+                  return;
+                }
+                const nextPartIdx = Number(obj.partIndex) || (parts.length + 1);
+                const chunkIdx = Number(obj.chunkIndex) || 0;
+                const nextSeq = parts.reduce((mx, p) => Math.max(mx, Number(p && p.seq) || 0), 0) + 1;
+                obj.partIndex = nextPartIdx;
+                const rec = {
+                  seq: nextSeq,
+                  partIndex: nextPartIdx,
+                  chunkIndex: chunkIdx,
+                  fingerprint: fp,
+                  savedAt: Date.now(),
+                  data: obj
+                };
+                parts.push(rec);
                 if (saveParts(parts)) {
                   if (input) input.value = "";
                   renderQueue();
-                  if (typeof showToast === "function") showToast(`✅ Part ${nextNum} saved! (${parts.length} total — reload safe)`);
+                  const samePartCount = parts.filter((p) => Number(p.partIndex) === nextPartIdx).length;
+                  const lbl = samePartCount > 1 ? `Part ${nextPartIdx}·${chunkIdx || samePartCount}` : `Part ${nextPartIdx}`;
+                  if (typeof showToast === "function") showToast(`✅ ${lbl} saved! (${parts.length} total — reload safe)`);
                 }
               } catch (err) {
                 alert("Part JSON invalid: " + (err && err.message ? err.message : err));
@@ -16015,6 +16299,9 @@ ${styleCnt > 1 ? `{
               }
               const merged = mergeAllParts(parts);
               if (input) input.value = JSON.stringify(merged, null, 2);
+              if (typeof showToast === "function") {
+                showToast(`✅ Merged ${parts.length} parts → B:${merged.broll.length} T:${merged.popups.length} G:${merged.dynamicGfx.length}`);
+              }
               const mainApply = $id("applyRecipeBtn");
               if (mainApply) mainApply.click();
             });
@@ -17845,6 +18132,231 @@ ${lines.join("\n")}
         document.addEventListener("click", (ev) => {
           const btn = ev.target && ev.target.closest ? ev.target.closest("#autoJlCutBtn") : null;
           if (btn) applyAutoJLCuts(!_active);
+        });
+      })();
+    </script>
+    <script>
+      (function () {
+        function getActiveGfx() {
+          const sel = document.getElementById("dynGfxSelect");
+          const list = (window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList) || [];
+          if (!sel || !list.length) return null;
+          return list.find((it) => it && it.id === sel.value) || list[0] || null;
+        }
+        function ensureOrigFraming(it) {
+          if (!it) return null;
+          if (!it._origFraming) {
+            const p = (it.params && typeof it.params === "object") ? it.params : {};
+            const sc = Number(it.scale != null ? it.scale : (p.scale != null ? p.scale : 1));
+            const rawX = (it.xPct != null ? Number(it.xPct) : (p.xPct != null ? Number(p.xPct) : 0.5));
+            const rawY = (it.yPct != null ? Number(it.yPct) : (p.yPct != null ? Number(p.yPct) : 0.5));
+            const op = Number(it.opacity != null ? it.opacity : (p.opacity != null ? p.opacity : 1));
+            it._origFraming = {
+              scale: Number.isFinite(sc) ? Math.max(0.3, Math.min(2.5, sc)) : 1,
+              x: Number.isFinite(rawX) ? Math.round((rawX <= 1 ? rawX * 100 : rawX)) : 50,
+              y: Number.isFinite(rawY) ? Math.round((rawY <= 1 ? rawY * 100 : rawY)) : 50,
+              opacity: Number.isFinite(op) ? Math.max(0, Math.min(1, op)) : 1
+            };
+          }
+          return it._origFraming;
+        }
+        function fireSlider(inp, nextVal) {
+          if (!inp) return;
+          const min = Number(inp.min);
+          const max = Number(inp.max);
+          const clamped = Math.max(min, Math.min(max, nextVal));
+          inp.value = String(Number(clamped.toFixed(3)));
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+          inp.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        document.addEventListener("change", (ev) => {
+          if (ev.target && ev.target.id === "dynGfxSelect") {
+            const it = getActiveGfx();
+            if (it) ensureOrigFraming(it);
+          }
+        });
+        document.addEventListener("click", (ev) => {
+          const stepBtn = ev.target && ev.target.closest ? ev.target.closest(".dyn-s-step") : null;
+          if (stepBtn) {
+            const inp = document.getElementById(stepBtn.getAttribute("data-target"));
+            const dir = Number(stepBtn.getAttribute("data-dir")) || 1;
+            if (inp) {
+              const step = Number(inp.step) || 0.05;
+              fireSlider(inp, (Number(inp.value) || 0) + dir * step);
+            }
+            return;
+          }
+          const resetBtn = ev.target && ev.target.closest ? ev.target.closest(".dyn-s-reset") : null;
+          if (resetBtn) {
+            const it = getActiveGfx();
+            const orig = ensureOrigFraming(it);
+            const inp = document.getElementById(resetBtn.getAttribute("data-target"));
+            const field = resetBtn.getAttribute("data-field");
+            if (inp && orig && orig[field] != null) {
+              fireSlider(inp, orig[field]);
+            }
+          }
+        });
+      })();
+    </script>
+    <script>
+      (function () {
+        const $a = (id) => document.getElementById(id);
+
+        function getActiveGfx() {
+          const sel = $a("dynGfxSelect");
+          const list = (window.DynamicEngine && window.DynamicEngine.state && window.DynamicEngine.state.gfxList) || [];
+          if (!sel || !list.length) return null;
+          return list.find((it) => it && it.id === sel.value) || list[0] || null;
+        }
+
+        function collectAssets(gfx) {
+          if (!gfx) return [];
+          const out = [];
+          const seen = new Set();
+          if (Array.isArray(gfx.assets)) {
+            gfx.assets.forEach((a, i) => {
+              const id = (a && (a.id || a.key)) || `a${i + 1}`;
+              if (seen.has(id)) return;
+              seen.add(id);
+              out.push({ id, label: (a && (a.label || a.name || a.prompt)) ? `${id} · ${String(a.label || a.name || a.prompt).slice(0, 22)}` : id });
+            });
+          }
+          const items = (gfx.params && Array.isArray(gfx.params.items)) ? gfx.params.items : [];
+          items.forEach((it, i) => {
+            const id = (it && it.assetKey) || "";
+            if (!id || seen.has(id)) return;
+            seen.add(id);
+            out.push({ id, label: it.label ? `${id} · ${String(it.label).slice(0, 22)}` : `${id} (Part ${i + 1})` });
+          });
+          return out;
+        }
+
+        function ensureOrig(gfx, assetId) {
+          gfx.params = (gfx.params && typeof gfx.params === "object") ? gfx.params : {};
+          gfx.params._origAssetAdjust = gfx.params._origAssetAdjust || {};
+          if (!gfx.params._origAssetAdjust[assetId]) {
+            const cur = (gfx.params.assetAdjust && gfx.params.assetAdjust[assetId]) || {};
+            gfx.params._origAssetAdjust[assetId] = {
+              scale: Number.isFinite(Number(cur.scale)) ? Number(cur.scale) : 1,
+              ox: Number.isFinite(Number(cur.ox)) ? Number(cur.ox) : 0,
+              oy: Number.isFinite(Number(cur.oy)) ? Number(cur.oy) : 0,
+              opacity: Number.isFinite(Number(cur.opacity)) ? Number(cur.opacity) : 1
+            };
+          }
+          return gfx.params._origAssetAdjust[assetId];
+        }
+
+        function refreshPreview() {
+          try {
+            const mv = document.getElementById("mainVideo");
+            if (typeof renderOverlayAt === "function" && mv) renderOverlayAt(mv.currentTime || 0);
+          } catch {}
+        }
+
+        function syncSliders() {
+          const gfx = getActiveGfx();
+          const sel = $a("dynAssetSelect");
+          if (!gfx || !sel || !sel.value) return;
+          const id = sel.value;
+          const orig = ensureOrig(gfx, id);
+          const cur = (gfx.params.assetAdjust && gfx.params.assetAdjust[id]) || orig;
+          const sc = Number.isFinite(Number(cur.scale)) ? Number(cur.scale) : 1;
+          const ox = Number.isFinite(Number(cur.ox)) ? Number(cur.ox) : 0;
+          const oy = Number.isFinite(Number(cur.oy)) ? Number(cur.oy) : 0;
+          const op = Number.isFinite(Number(cur.opacity)) ? Number(cur.opacity) : 1;
+          if ($a("dynAssetScale")) $a("dynAssetScale").value = String(sc);
+          if ($a("dynAssetScaleLbl")) $a("dynAssetScaleLbl").textContent = sc.toFixed(2) + "x";
+          if ($a("dynAssetOx")) $a("dynAssetOx").value = String(ox);
+          if ($a("dynAssetOxLbl")) $a("dynAssetOxLbl").textContent = (ox > 0 ? "+" : "") + Math.round(ox) + "%";
+          if ($a("dynAssetOy")) $a("dynAssetOy").value = String(oy);
+          if ($a("dynAssetOyLbl")) $a("dynAssetOyLbl").textContent = (oy > 0 ? "+" : "") + Math.round(oy) + "%";
+          if ($a("dynAssetOp")) $a("dynAssetOp").value = String(op);
+          if ($a("dynAssetOpLbl")) $a("dynAssetOpLbl").textContent = Math.round(op * 100) + "%";
+        }
+
+        function rebuildDropdown() {
+          const wrap = $a("dynAssetsFramingWrap");
+          const sel = $a("dynAssetSelect");
+          if (!wrap || !sel) return;
+          const gfx = getActiveGfx();
+          const list = collectAssets(gfx);
+          if (!list.length) {
+            wrap.style.display = "none";
+            return;
+          }
+          wrap.style.display = "flex";
+          const prev = sel.value;
+          sel.innerHTML = "";
+          list.forEach((a) => {
+            const o = document.createElement("option");
+            o.value = a.id;
+            o.textContent = a.label;
+            sel.appendChild(o);
+          });
+          if (list.some((a) => a.id === prev)) sel.value = prev;
+          syncSliders();
+        }
+
+        function saveAdjustFromUi() {
+          const gfx = getActiveGfx();
+          const sel = $a("dynAssetSelect");
+          if (!gfx || !sel || !sel.value) return;
+          const id = sel.value;
+          ensureOrig(gfx, id);
+          gfx.params.assetAdjust = gfx.params.assetAdjust || {};
+          gfx.params.assetAdjust[id] = {
+            scale: Number($a("dynAssetScale").value) || 1,
+            ox: Number($a("dynAssetOx").value) || 0,
+            oy: Number($a("dynAssetOy").value) || 0,
+            opacity: Number($a("dynAssetOp").value)
+          };
+          syncSliders();
+          refreshPreview();
+        }
+
+        document.addEventListener("change", (ev) => {
+          const tid = ev.target && ev.target.id;
+          if (tid === "dynGfxSelect") setTimeout(rebuildDropdown, 30);
+          else if (tid === "dynAssetSelect") syncSliders();
+        });
+
+        document.addEventListener("input", (ev) => {
+          const tid = ev.target && ev.target.id;
+          if (["dynAssetScale", "dynAssetOx", "dynAssetOy", "dynAssetOp"].includes(tid)) {
+            saveAdjustFromUi();
+          }
+        });
+
+        document.addEventListener("click", (ev) => {
+          const openBtn = ev.target && ev.target.closest ? ev.target.closest("#openDynamicParamsBtn, .tl-clip") : null;
+          if (openBtn) setTimeout(rebuildDropdown, 80);
+
+          const stepBtn = ev.target && ev.target.closest ? ev.target.closest(".dyn-a-step") : null;
+          if (stepBtn) {
+            const inp = $a(stepBtn.getAttribute("data-target"));
+            const dir = Number(stepBtn.getAttribute("data-dir")) || 1;
+            if (inp) {
+              const step = Number(inp.step) || 0.05;
+              const v = Math.max(Number(inp.min), Math.min(Number(inp.max), (Number(inp.value) || 0) + dir * step));
+              inp.value = String(Number(v.toFixed(3)));
+              saveAdjustFromUi();
+            }
+            return;
+          }
+
+          const resetBtn = ev.target && ev.target.closest ? ev.target.closest(".dyn-a-reset") : null;
+          if (resetBtn) {
+            const gfx = getActiveGfx();
+            const sel = $a("dynAssetSelect");
+            const field = resetBtn.getAttribute("data-field");
+            const inp = $a(resetBtn.getAttribute("data-target"));
+            if (gfx && sel && sel.value && inp && field) {
+              const orig = ensureOrig(gfx, sel.value);
+              inp.value = String(orig[field] != null ? orig[field] : (field === "scale" || field === "opacity" ? 1 : 0));
+              saveAdjustFromUi();
+            }
+          }
         });
       })();
     </script>
