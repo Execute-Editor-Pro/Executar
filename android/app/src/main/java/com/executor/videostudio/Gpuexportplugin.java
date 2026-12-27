@@ -396,11 +396,13 @@ public class GpuExportPlugin extends Plugin {
 
         java.util.concurrent.atomic.AtomicLong runGuard = null;
         long boundRunId = 0L;
+        long frameUs = 33_333L;
 
         void decodeTo(long targetUs) {
             if (codec == null || extractor == null) return;
             try {
-                if (lastPtsUs >= 0 && lastPtsUs >= targetUs - 16_000L && lastPtsUs <= targetUs + 45_000L) {
+                long _tolUs = Math.max(4_000L, Math.round(frameUs * 0.45));
+                if (lastPtsUs >= 0 && Math.abs(lastPtsUs - targetUs) < _tolUs) {
                     return;
                 }
                 if (lastPtsUs >= 0 && (targetUs < lastPtsUs - 200_000L || targetUs > lastPtsUs + 2_000_000L)) {
@@ -437,7 +439,8 @@ public class GpuExportPlugin extends Plugin {
                         tryAgainGuard = 0;
                         decodedGuard++;
                         if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outputDone = true;
-                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - 12000L || (outputDone && lastPtsUs < 0));
+                        long _renLeadUs = Math.max(2_000L, Math.round(frameUs * 0.25));
+                        boolean render = info.size > 0 && (info.presentationTimeUs >= targetUs - _renLeadUs || (outputDone && lastPtsUs < 0));
                         if (render) {
                             synchronized (sync) { avail = false; }
                             codec.releaseOutputBuffer(outIdx, true);
@@ -883,6 +886,7 @@ public class GpuExportPlugin extends Plugin {
                     boolean inGapSeg = (activeClip != null && activeClip.isGap);
                     if (activeClip != null && (!inGapSeg || (activeClip.holdFrame && !hasFreezeFrame))) {
                         arDec.runGuard = activeRunId; arDec.boundRunId = myRunId;
+                        arDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
                         arDec.decodeTo((long) (srcT * 1_000_000.0));
                     }
 
@@ -909,6 +913,7 @@ public class GpuExportPlugin extends Plugin {
                         }
                         double bt = Math.max(0.0, activeBr.inPoint + (outT - activeBr.start) * activeBr.speed);
                         brDec.runGuard = activeRunId; brDec.boundRunId = myRunId;
+                        brDec.frameUs = Math.max(8_000L, Math.round(1_000_000.0 / Math.max(1, fps)));
                         brDec.decodeTo((long) (bt * 1_000_000.0));
                     }
 
