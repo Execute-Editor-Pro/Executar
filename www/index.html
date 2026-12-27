@@ -2533,12 +2533,15 @@
 - **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits. Put all graphic content fields (\`title\`, \`subtitle\`, \`labels\`, \`values\`, \`items\`, \`unit\`, \`yPct\`, \`transparentBg\`) cleanly inside \`"params": { ... }\` on each \`dynamicGfx[]\` object.
 - **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
 - **2.5D KEYFRAME WIPE & ANIMATION ASSET SLOTS:** On \`keyframes[]\`, use \`"wipe": 0..1\` with \`"wipeDir": "right"|"left"|"up"|"down"\` for directional reveals. When a \`dynamicGfx[]\` scene uses custom image cutouts/overlays, declare them in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` so Material Box creates upload slots automatically.
-- **SELECTIVE DRAMATIC TRANSITIONS:** Routine cuts = \`fade\`, \`dissolve\`, \`zoom\`, \`slide\`, \`cut\`. Dramatic reveals ONLY on major hooks/twists (never back-to-back): \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`.
+- **3-TIER TRANSITION RULE (WORD-LOCKED):** (1) **Routine / back-to-back word-locked cuts (\`b1.end == b2.start\`):** use clean \`cut\`, crisp \`fade\`, or short \`dissolve\` (<= 0.25s) / subtle audio-lead \`j-cut\` (0.20–0.35s) so the incoming visual is already sharp right on \`anchorWord\`. (2) **Inside \`dynamicGfx[]\`:** NO scene transitions between internal items — only internal reveals (\`wipe\`/\`rise\`/\`dissolve\` or \`camera_table_pan\` pan); scene transition ONLY at \`gfx.start\` / \`gfx.end\`. (3) **Dramatic transitions** (\`whip-pan\`, \`zoom\`, \`glitch\`, \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`): ONLY on natural pause/silence gaps (>= 0.8s) or major topic shifts — NEVER back-to-back or mid-rapid-speech.
 - **CINEMATIC FX (\`cinematicFx[]\`):** Selective \`letterbox\`, \`spotlight\`, \`grain\`, or hand-drawn \`annotation\` (\`circle\` | \`underline\` | \`arrow\` | \`highlight\`).
 - **FACE-SAFE OUTRO & NO LONG STATIC PILLS:** Never place large subscribe/outro cards directly over the speaker's fullscreen face. Never hold one static pill unchanged for >8s.
-- **MANDATORY 2-PASS 0.1s WORD-LEVEL AUDIO SYNC (NO WHOLE-SECOND ROUNDING!):**
-  - **PASS 1 (Exact Spoken Timeline):** Listen carefully to the spoken audio and write a word/phrase-level table at **0.1s precision** (\`[12.3s–13.1s] "folic acid"\`). NEVER round timestamps to whole integers (\`12.0\`, \`13.0\`, \`14.0\`)! If SRT/Whisper timestamps are supplied below, treat those as **GROUND TRUTH** (exact audio clock) and copy them verbatim.
-  - **PASS 2 (Start & End Anchor-Locked Cues — NO Fixed Hold Numbers!):** Every \`broll[]\`, \`popups[]\`, \`dynamicGfx[]\`, \`cinematicFx[]\`, and \`sfx[]\` cue MUST lock \`start\` to its exact Pass-1 spoken trigger word (\`anchorWord\`, within ±0.1s) AND hold \`end\` until that **word OR full spoken context/clause finishes** (set \`"endAnchorWord": "<last spoken word of that beat>"\`). NEVER cut a visual off mid-word/mid-thought, and NEVER apply fixed hold durations that block or delay the next visual's exact trigger — decide per beat based on natural editing flow so the incoming visual lands cleanly.
+- **MANDATORY 2-PASS WORD-BY-WORD AUDIO SYNC (NO SENTENCE GROUPING, NO WHOLE-SECOND ROUNDING!):**
+  - **PASS 1 (Inline Word-by-Word Transcript — Current Part Only):** Listen carefully to the active part/chunk ONLY and output **EVERY single spoken word** with its own timestamp in exact inline format: \`[0.00] Welcome [0.45] to [0.62] Mothers [1.05] Inside. [1.90] Aaj [2.12] hum ...\` — **NO sentence grouping, NO \`[start–end]\` phrase ranges, and NO whole-second rounding!** If Ground-Truth Whisper timestamps are supplied below, **SKIP rewriting STEP 1** and copy those timestamps verbatim.
+  - **PASS 2 (Start/End Anchor + Same-Layer Handoff + Animation Continuity — NO Fixed Hold Numbers!):**
+    - **Start:** Every \`broll[]\`, \`popups[]\`, \`dynamicGfx[]\`, \`cinematicFx[]\`, and \`sfx[]\` cue MUST copy the **exact \`[SS.SS]\` timestamp of its \`anchorWord\`** (±0.1s) — NOT the sentence start!
+    - **Simple B-Roll / Text End:** If alone in its spoken clause/idea, hold until the clause/idea finishes (\`endAnchorWord\`). If **multiple cues share the SAME layer** (e.g. 2 B-Rolls or 2 Text popups), hand off cleanly so the first ends right at the next cue's \`anchorWord\` (only the last cue holds to clause end). Cues on **different layers** (e.g. B-Roll + Text) may overlap until clause end.
+    - **Continuous \`dynamicGfx[]\` Animation Rule:** \`gfx.start\` = exact \`anchorWord\` of the FIRST revealed item; every inner item reveals at **strictly relative \`enterAt\` (\`itemWordTime - gfx.start\`, starting at \`0.0\`)** and stays visible until the animation ends; \`gfx.end\` = full spoken clause/thought end of the **LAST** revealed item (\`endAnchorWord\`). Do NOT start another overlapping \`dynamicGfx[]\` or fullscreen B-Roll mid-animation.
   - **ANTI-DRIFT FULL-VIDEO 0.1s PRECISION (START TO END):** Keep the **exact same 0.1s word-level sync accuracy from 0.0s through the middle all the way to the very last second** (and across every JSON chunk). Do NOT loosen timing, guess, or round timestamps after the midpoint of a long video — re-anchor to the actual spoken audio clock before every section/chunk.
   - Place **\`sfx[].time\`** at the exact **visual start / spoken accent hit** (not lazily at clip end or rounded seconds).
 - **NO HARDCODED TEXT IN \`customCanvasJs\` (EDITABLE PARAMS RULE):** Whenever writing \`customCanvasJs\`, NEVER hardcode visible words, titles, labels, or numbers inside the code — read EVERYTHING from \`params.*\` (e.g. \`params.title\`, \`params.subtitle\`, \`params.labels\`, \`params.values\`, \`params.unit\`) and draw strictly using relative coordinates \`(0..w, 0..h)\` so graphics never clip/half-render and remain 100% manually editable!
@@ -2812,8 +2815,8 @@ ${safeAreaRule}
    - **Exact Script-to-Visual Match:** Deeply understand the **exact meaning, metaphor, emotion, and subject** of the spoken line/script at each timestamp, and write hyper-specific, photorealistic/editorial B-Roll prompts in STEP 2 & "broll[].description" that visually illustrate that exact line (NEVER generic filler!).
    - **Sharp Edge-to-Edge Corners:** For "split-top", "split-bottom", "split-left", "split-right", and "fullscreen" images, specify **"sharp 90-degree corners, full-bleed edge-to-edge, NO rounded corners"** and "mask": "none". Sizes: "fullscreen" -> ${ratioShort} (${fullRes}); ${splitSizeRule}; "overlay" PNG -> 1:1 (512x512 transparent).
 ${faceSafePlacement}${verticalOverlapRule}
-4. **Exact Word-Level Audio Sync & A-Roll Continuity:**
-   - **0.1s Spoken Sync (Full Video, Start & End):** Keep 0.1s accuracy intact from start to midpoint to the very end (zero drift!). Lock every visual's start to the exact spoken word and hold end until that word or context finishes cleanly before the next visual enters.
+4. **Exact Word-by-Word Audio Sync & A-Roll Continuity:**
+   - **0.1s Spoken Sync (Full Video, Start & End):** Keep 0.1s accuracy intact from start to midpoint to the very end (zero drift!). Lock every visual's \`start\` to the exact \`[SS.SS]\` \`anchorWord\` (NOT sentence start). Simple same-layer cues hand off at the next \`anchorWord\`; single cues & \`dynamicGfx[]\` last-reveal hold until the clause/thought finishes (\`endAnchorWord\`).
    - **Explicit "arollClips":** Output "arollClips": [{ "start": ..., "end": ... }, ...] covering ${pStart}s–${pEnd}s cleanly with cuts at B-Roll/split boundaries, keeping volume & speed consistent. Align back-to-back B-Rolls ("b1.end == b2.start") for gapless transitions.
 5. **Layout-Matched Transitions & Exact SFX Rules (NEVER Repeat):** Only attach SFX to **PNG cards**, **Popups/Text**, and **Strong Transitions** (slide, whip-pan, zoom, spin-zoom, glitch, flash, paper-roll, paper-cut, curtain, film-roll, iris-circle — set "sfx": "none" on plain fade/dissolve/cut B-Rolls and NEVER put transition SFX on short clips < 1.0s).
    - **Split-Screen:** "slide", "slide-left", "slide-up", "slide-down", "whip-pan", "zoom", "dissolve" + SFX ("whoosh-fast", "whoosh-air", "swoosh-up", "swoosh-down", "slide-sfx", "transition-sweep", "card-slide", "paper-flip", "snap").
@@ -2821,8 +2824,10 @@ ${faceSafePlacement}${verticalOverlapRule}
    - **PiP / PNG / Popups:** "zoom", "blur-in", "dissolve", "fade" + SFX ("pop-bubble", "bloop", "click-ui", "ding-bright", "sparkle", "bell-soft", "chime", "glass-ting", "marimba", "finger-snap").
    - Highlight keywords with *word* + "highlightColor" ONLY (no single-word boxes; leave "socialPlatform" empty unless it's a real social handle).
 
-${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Exact Word-Level Spoken Timestamps (Romanized Hinglish, 0.1s Precision):
-Listen closely to the audio from ${pStart}s to ${pEnd}s and list each spoken phrase/keyword with its exact start–end timestamp (e.g., [1.4s–2.6s] "dark patches") so every popup, B-roll, and SFX in STEP 3 syncs to the exact spoken word.
+${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Inline Word-by-Word Spoken Timestamps (${pStart}s → ${pEnd}s ONLY, NO Sentence Grouping):
+${_whisperBlock ? "SKIP rewriting STEP 1 — Ground-Truth Whisper timestamps are already supplied above; use them verbatim." : `Listen closely to the audio from ${pStart}s to ${pEnd}s and output EVERY single spoken word inline with its exact timestamp (NO sentence blocks, NO [start–end] phrase ranges!), e.g.:
+[0.00] Welcome [0.45] to [0.62] Mothers [1.05] Inside. [1.90] Aaj [2.12] hum ...
+Use the exact [SS.SS] timestamp of each trigger word (NOT the sentence start!) for every B-Roll, popup, dynamicGfx, enterAt (strictly relative to gfx.start starting at 0.0), and SFX in STEP 3.`}
 
 ${allowBroll ? `STEP 2 — Extra Materials Needed (Exact Ratio & Shape per Layout — ${ratioShort} Video):
 Numbered list (#1, #2, #3...) with hyper-specific prompts visually matching the exact script line & layout:
@@ -14224,7 +14229,8 @@ ${styleCnt > 1 ? `{
                 const _addEnt = (val) => {
                   const n = Number(val);
                   if (!Number.isFinite(n)) return;
-                  const srcT = (_gBase > 0 && n >= _gBase && n <= (Number(gx.end) || _gBase + 30) + 0.5) ? n : (_gBase + n);
+                  const _gDur = Math.max(0.5, (Number(gx.end) || (_gBase + 30)) - _gBase);
+                  const srcT = (n > _gDur + 0.5 && n >= _gBase && n <= (Number(gx.end) || (_gBase + 30)) + 0.5) ? n : (_gBase + n);
                   addPt(mapSrcToOut(srcT));
                 };
                 if (Array.isArray(gp.enterTimes)) gp.enterTimes.forEach(_addEnt);
@@ -16071,7 +16077,8 @@ ${styleCnt > 1 ? `{
                   if (it.params[k] === undefined && it[k] !== undefined) it.params[k] = it[k];
                 });
                 if (it.technique && (!it.customCanvasJs || !it.customCanvasJs.trim()) && TECHNIQUES[it.technique]) {
-                  it.customCanvasJs = `const fn = window.DynamicEngine && window.DynamicEngine.techniques && window.DynamicEngine.techniques[${JSON.stringify(it.technique)}]; if (fn) fn(ctx, t, dur, w, h, params);`;
+                  const _tr = String(it.transition || "fade").toLowerCase();
+                  it.customCanvasJs = `const fn = window.DynamicEngine && window.DynamicEngine.techniques && window.DynamicEngine.techniques[${JSON.stringify(it.technique)}]; if (fn) { const _tr = ${JSON.stringify(_tr)}; const _inD = (_tr === "none" || _tr === "cut") ? 0 : Math.min(0.14, Math.max(0.06, dur * 0.08)); const _outD = (_tr === "none" || _tr === "cut") ? 0 : Math.min(0.18, Math.max(0.08, dur * 0.10)); let _a = 1; if (_inD > 0 && t < _inD) _a = 1 - Math.pow(1 - Math.max(0, t / _inD), 3); else if (_outD > 0 && t > dur - _outD) _a = Math.max(0, (dur - t) / _outD); if (_a < 0.999) { ctx.save(); ctx.globalAlpha *= _a; fn(ctx, t, dur, w, h, params); ctx.restore(); } else { fn(ctx, t, dur, w, h, params); } }`;
                 }
               }
             });
@@ -18335,20 +18342,29 @@ ${lines.join("\n")}
               return;
             }
             const dur = Math.max(0.6, b._jlOrigEnd - b._jlOrigStart);
-            if (idx % 2 === 0) {
-              // J-Cut: visual enters slightly after audio lead (0.28s)
-              const j = Math.min(0.45, Math.max(0.18, dur * 0.14));
-              b.start = Number((b._jlOrigStart + j).toFixed(2));
+            const sortedOrig = broll.slice().sort((a, c) => (Number(a._jlOrigStart) || 0) - (Number(c._jlOrigStart) || 0));
+            const pos = sortedOrig.indexOf(b);
+            const prevOrigEnd = pos > 0 ? (Number(sortedOrig[pos - 1]._jlOrigEnd) || 0) : -Infinity;
+            const nextOrigStart = pos >= 0 && pos < sortedOrig.length - 1 ? (Number(sortedOrig[pos + 1]._jlOrigStart) || Infinity) : Infinity;
+            const gapBefore = b._jlOrigStart - prevOrigEnd;
+            const gapAfter = nextOrigStart - b._jlOrigEnd;
+            // Word-sync safe: only shift into real gaps (>= 0.15s); never delay tight cuts or cause overlap
+            if (idx % 2 === 0 && gapBefore >= 0.15) {
+              const j = Math.min(0.35, Math.max(0.12, gapBefore * 0.55));
+              b.start = Number(Math.max(0, b._jlOrigStart - j).toFixed(2));
               b.end = b._jlOrigEnd;
               b.cutType = "j-cut";
               b.jCutSec = Number(j.toFixed(2));
-            } else {
-              // L-Cut: visual holds slightly past audio boundary (0.30s)
-              const l = Math.min(0.48, Math.max(0.20, dur * 0.15));
+            } else if (gapAfter >= 0.15) {
+              const l = Math.min(0.35, Math.max(0.12, gapAfter * 0.55));
               b.start = b._jlOrigStart;
-              b.end = Number((b._jlOrigEnd + l).toFixed(2));
+              b.end = Number(Math.min(nextOrigStart, b._jlOrigEnd + l).toFixed(2));
               b.cutType = "l-cut";
               b.lCutSec = Number(l.toFixed(2));
+            } else {
+              b.start = b._jlOrigStart;
+              b.end = b._jlOrigEnd;
+              b.cutType = "cut";
             }
             touched++;
           });
