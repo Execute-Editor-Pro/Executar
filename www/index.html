@@ -2564,8 +2564,29 @@
               words: Array.isArray(state.whisperWords) ? state.whisperWords : [],
               includeInPrompt: Boolean(state.includeWhisperInPrompt),
               mode: state.tsSourceMode || "gemini",
-              arollPath: state.arollPath || ""
+              arollPath: String(state.arollPath || state.arollNativeUri || "").replace(/^file:\/\//, "")
             };
+          },
+          async resolveArollPath() {
+            try {
+              if (state._arollSavingPromise) await state._arollSavingPromise;
+            } catch {}
+            const direct = String(state.arollPath || state.arollNativeUri || "").replace(/^file:\/\//, "");
+            if (direct) return direct;
+            const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+            if (state.arollRelPath && fs && typeof fs.getUri === "function") {
+              for (const dir of ["DOCUMENTS", "DATA"]) {
+                try {
+                  const u = await fs.getUri({ path: state.arollRelPath, directory: dir });
+                  const resolved = String((u && u.uri) || "").replace(/^file:\/\//, "");
+                  if (resolved) {
+                    state.arollNativeUri = u.uri;
+                    return resolved;
+                  }
+                } catch {}
+              }
+            }
+            return "";
           },
           setWords(words) {
             state.whisperWords = Array.isArray(words) ? words : [];
@@ -17444,7 +17465,7 @@ ${JSON.stringify(spec, null, 2)}`;
               b.notify("On-device Whisper plugin APK me build nahi hai (1-time APK rebuild + ggml-base-q5_1.bin chahiye).", "warn");
               return;
             }
-            const path = b.get().arollPath;
+            const path = (typeof b.resolveArollPath === "function") ? await b.resolveArollPath() : b.get().arollPath;
             if (!path) {
               b.notify("Pehle A-Roll video load karein.", "warn");
               return;
