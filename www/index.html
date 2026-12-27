@@ -2497,7 +2497,12 @@
           let _whisperBlock = "";
           if (typeof state !== "undefined" && state.includeWhisperInPrompt === true && Array.isArray(state.whisperWords) && state.whisperWords.length > 0) {
             const _lines = state.whisperWords.slice(0, 600).map((w) => `[${Number(w.start || 0).toFixed(1)}s–${Number(w.end || 0).toFixed(1)}s] "${String(w.word || "").trim()}"`);
-            _whisperBlock = `\n\n### GROUND TRUTH ON-DEVICE WHISPER WORD TIMESTAMPS (LOCKED — USE EXACTLY, DO NOT GUESS!)\n${_lines.join("\n")}`;
+            const _hasScriptForW = (typeof userScriptInp !== "undefined" && userScriptInp && userScriptInp.value.trim().length > 0);
+            _whisperBlock = `\n\n### GROUND TRUTH ON-DEVICE WHISPER WORD TIMESTAMPS (LOCKED — USE EXACTLY, DO NOT GUESS!)\n`
+              + (_hasScriptForW
+                ? `- **HINGLISH/HINDI SCRIPT SPELLING CORRECTION:** Keep Whisper's exact **[start–end]** timestamps LOCKED as ground-truth audio clock, and align/correct any misheard Whisper words against the **USER SCRIPT** spellings below so captions, \`anchorWord\`, and animation titles stay 100% accurate!\n`
+                : `- Keep Whisper's exact **[start–end]** timestamps LOCKED as ground-truth audio clock.\n`)
+              + _lines.join("\n");
           }
           let _editorRefBlock = "";
           if (typeof state !== "undefined" && state.selectedEditorRef && String(state.selectedEditorRef).trim()) {
@@ -8114,6 +8119,58 @@ ${styleCnt > 1 ? `{
             renderOverlayAt(mainVideo.currentTime || 0);
             scheduleAutosave();
           };
+
+          // Universal per-cue Sync Shift bar (works for B-Roll, Popups, SFX, Camera, Music, A-Roll)
+          if (typeof item.start === "number" || typeof item.time === "number") {
+            const isTimeOnly = typeof item.start !== "number" && typeof item.time === "number";
+            const origKeyS = isTimeOnly ? "_origTime" : "_origStart";
+            if (typeof item[origKeyS] !== "number") item[origKeyS] = isTimeOnly ? item.time : item.start;
+            if (!isTimeOnly && typeof item.end === "number" && typeof item._origEnd !== "number") item._origEnd = item.end;
+            const shiftWrap = document.createElement("div");
+            shiftWrap.style.cssText = "display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 8px 0;padding:6px 8px;border-radius:8px;background:rgba(15,23,42,0.72);border:1px solid rgba(56,189,248,0.25);width:100%;box-sizing:border-box;";
+            const lblS = document.createElement("span");
+            lblS.textContent = "Sync Shift:";
+            lblS.style.cssText = "font-size:10.5px;color:#94a3b8;margin-right:2px;";
+            shiftWrap.appendChild(lblS);
+            const readoutS = document.createElement("span");
+            const updateReadout = () => {
+              const cur = isTimeOnly ? item.time : item.start;
+              const off = cur - item[origKeyS];
+              readoutS.textContent = (off >= 0 ? "+" : "") + off.toFixed(2) + "s";
+            };
+            readoutS.style.cssText = "font-size:10.5px;color:#38bdf8;margin-left:auto;font-weight:700;";
+            const applyCueShift = (delta, reset) => {
+              const maxD = Number(state.duration) > 0 ? Number(state.duration) : 99999;
+              if (isTimeOnly) {
+                item.time = reset ? item._origTime : Math.max(0, Math.min(maxD, Number((item.time + delta).toFixed(2))));
+              } else {
+                const durC = (typeof item._origEnd === "number") ? Math.max(0.05, item._origEnd - item._origStart) : 0;
+                const ns = reset ? item._origStart : Math.max(0, Math.min(Math.max(0, maxD - durC), Number((item.start + delta).toFixed(2))));
+                item.start = ns;
+                if (typeof item.end === "number") {
+                  item.end = reset ? item._origEnd : Number(Math.min(maxD, ns + durC).toFixed(2));
+                }
+              }
+              updateReadout();
+              if (typeof pushHistory === "function") try { pushHistory(); } catch {}
+              refreshAll();
+              if (typeof showToast === "function") {
+                showToast(reset ? `${kind.toUpperCase()} timing reset ✓` : (isTimeOnly ? `${kind.toUpperCase()} → ${item.time.toFixed(2)}s ✓` : `${kind.toUpperCase()} → ${item.start.toFixed(2)}s–${(item.end ?? item.start).toFixed(2)}s ✓`));
+              }
+            };
+            [["-0.5s", -0.5, false], ["-0.1s", -0.1, false], ["+0.1s", 0.1, false], ["+0.5s", 0.5, false], ["↺", 0, true]].forEach(([txt, d, rst]) => {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "btn";
+              b.textContent = txt;
+              b.style.cssText = "padding:3px 7px;font-size:10.5px;min-height:0;";
+              b.addEventListener("click", (ev) => { ev.stopPropagation(); applyCueShift(d, rst); });
+              shiftWrap.appendChild(b);
+            });
+            updateReadout();
+            shiftWrap.appendChild(readoutS);
+            targetHost.appendChild(shiftWrap);
+          }
 
           if (kind === "aroll") {
             const aSpd = Number(item.speed || 1);
@@ -14290,12 +14347,23 @@ ${styleCnt > 1 ? `{
                 const activeImgs = state.brollCues.filter((x) => { if (nativeImgCueSet.has(x)) return false; const h = getBrollTransHalf(x); return midSrcT >= x.start - h && midSrcT <= x.end + h && resolveMediaForCue(x) && resolveMediaForCue(x).isImage && !isTrackMuted(x); });
                 const activePops = state.popupCues.filter((x) => midSrcT >= x.start && midSrcT <= x.end);
                 const activeCaps = (state.captionCues || []).filter((c) => midSrcT >= c.start && midSrcT <= c.end);
-                if (!activeImgs.length && !activePops.length && !activeCaps.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
+                const activeGfx = _dgxItems.filter((gx) => gx && midSrcT >= (Number(gx.start) || 0) && midSrcT <= (Number(gx.end) || 0));
+                if (!activeImgs.length && !activePops.length && !activeCaps.length && !activeGfx.length && !state.watermark && !(state.socialIg || state.socialFb || state.socialYt)) continue;
 
                 exportStatus.textContent = `Preparing Overlays (${si + 1}/${pts.length - 1})...`;
                 ovCtx.clearRect(0, 0, w, h);
                 activeImgs.forEach((bc) => drawMediaElement(ovCtx, resolveMediaForCue(bc), bc, 0, 0, w, h, midSrcT));
+                if (window.CinematicFX && typeof window.CinematicFX.renderAt === "function") {
+                  window.CinematicFX.renderAt(ovCtx, 0, 0, w, h, midSrcT);
+                }
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "bg");
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "anim");
+                }
                 drawPopups(ovCtx, 0, 0, w, h, midSrcT);
+                if (window.DynamicEngine && typeof window.DynamicEngine.renderAt === "function") {
+                  window.DynamicEngine.renderAt(ovCtx, 0, 0, w, h, midSrcT, "text");
+                }
                 drawBrandAndFinish(ovCtx, 0, 0, w, h, midSrcT);
                 const dataUrl = ovCvs.toDataURL("image/png");
                 const ovB64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
@@ -15019,7 +15087,7 @@ ${styleCnt > 1 ? `{
         </div>
 
         <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
-          <button class="btn" id="dynSwapArgsBtn" type="button" title="Toggle customCanvasJs arg order (w/h/t)">⇄ Fix Args</button><button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px;padding:6px;border-radius:8px;background:rgba(15,23,42,0.7);border:1px solid rgba(56,189,248,0.22);width:100%;"><span style="font-size:10.5px;color:#94a3b8;margin-right:4px;">Sync Shift:</span><button class="btn" id="dynShiftM05" type="button" style="padding:3px 7px;font-size:10.5px;">-0.5s</button><button class="btn" id="dynShiftM01" type="button" style="padding:3px 7px;font-size:10.5px;">-0.1s</button><button class="btn" id="dynShiftP01" type="button" style="padding:3px 7px;font-size:10.5px;">+0.1s</button><button class="btn" id="dynShiftP05" type="button" style="padding:3px 7px;font-size:10.5px;">+0.5s</button><button class="btn" id="dynShiftRst" type="button" style="padding:3px 7px;font-size:10.5px;">↺</button><span id="dynShiftReadout" style="font-size:10.5px;color:#38bdf8;margin-left:auto;">0.00s</span></div><button class="btn" id="dynSwapArgsBtn" type="button" title="Toggle customCanvasJs arg order (w/h/t)">⇄ Fix Args</button><button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
           <button class="btn btn-accent" id="dynParamDoneBtn" type="button">Done</button>
         </div>
       </div>
@@ -15342,6 +15410,8 @@ ${styleCnt > 1 ? `{
           setVal("dynParamX", xp); setTxt("dynParamXLbl", xp + "%");
           setVal("dynParamY", yp); setTxt("dynParamYLbl", yp + "%");
           setVal("dynParamOp", op); setTxt("dynParamOpLbl", Math.round(op * 100) + "%");
+          const _shOff = (typeof it._origStart === "number") ? (it.start - it._origStart) : 0;
+          setTxt("dynShiftReadout", (_shOff >= 0 ? "+" : "") + _shOff.toFixed(2) + "s");
         }
         function applyInspectorEdit(patch) {
           const it = getSelectedItem();
@@ -15393,6 +15463,37 @@ ${styleCnt > 1 ? `{
           const l = document.getElementById("dynParamOpLbl"); if (l) l.textContent = Math.round((Number.isFinite(v) ? v : 1) * 100) + "%";
           applyInspectorEdit({ opacity: Number.isFinite(v) ? v : 1 });
         });
+        const _shiftSelectedGfx = (delta, reset) => {
+          const it = getSelectedItem();
+          if (!it) return;
+          if (typeof it._origStart !== "number") it._origStart = it.start;
+          if (typeof it._origEnd !== "number") it._origEnd = it.end;
+          const durG = Math.max(0.1, it._origEnd - it._origStart);
+          const nextS = reset ? it._origStart : Math.max(0, Number((it.start + delta).toFixed(2)));
+          const nextE = reset ? it._origEnd : Number((nextS + durG).toFixed(2));
+          it.start = nextS;
+          it.end = nextE;
+          if (typeof state !== "undefined" && Array.isArray(state.popupCues)) {
+            const pc = state.popupCues.find((p) => p && p.isDynamicGfx && p.dynamicGfxId === it.id);
+            if (pc) { pc.start = nextS; pc.end = nextE; }
+          }
+          const ro = document.getElementById("dynShiftReadout");
+          if (ro) {
+            const off = nextS - it._origStart;
+            ro.textContent = (off >= 0 ? "+" : "") + off.toFixed(2) + "s";
+          }
+          saveDynState();
+          if (typeof renderTimeline === "function") renderTimeline();
+          if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) {
+            renderOverlayAt(mainVideo.currentTime || nextS);
+          }
+          if (typeof showToast === "function") showToast(reset ? "Timing reset to original ✓" : `GFX shifted to ${nextS.toFixed(2)}s–${nextE.toFixed(2)}s ✓`);
+        };
+        wire("dynShiftM05", "click", () => _shiftSelectedGfx(-0.5, false));
+        wire("dynShiftM01", "click", () => _shiftSelectedGfx(-0.1, false));
+        wire("dynShiftP01", "click", () => _shiftSelectedGfx(0.1, false));
+        wire("dynShiftP05", "click", () => _shiftSelectedGfx(0.5, false));
+        wire("dynShiftRst", "click", () => _shiftSelectedGfx(0, true));
         wire("dynSwapArgsBtn", "click", () => {
           const it = getSelectedItem();
           if (!it) return;
