@@ -2502,8 +2502,13 @@
           let _editorRefBlock = "";
           if (typeof state !== "undefined" && state.selectedEditorRef && String(state.selectedEditorRef).trim()) {
             const _refName = String(state.selectedEditorRef).trim();
-            _editorRefBlock = `\n\n### EDITING & SOUND DESIGN REFERENCE: "${_refName}" (MANDATORY)\n`
-              + `- **Visual Editing Style:** Emulate the signature visual editing grammar of **${_refName}** — pacing & cut rhythm, camera movement (zooms, smooth tabletop pans via \`camera_table_pan\`), transition choices, typography energy, color mood, and visual storytelling structure — adapted naturally to this video's topic (do NOT copy unrelated clichés).\n`
+            _editorRefBlock = `\n\n### EDITING & SOUND DESIGN REFERENCE: "${_refName}" (MANDATORY — FULL STRUCTURAL DNA, NOT JUST COLORS!)\n`
+              + `- **NEVER only change accent colors!** Switching to **${_refName}** MUST visibly change **structure, pacing, layouts, camera work, AND animations**:\n`
+              + `  - **Pacing & Cut Rhythm:** Match **${_refName}**'s shot duration, hook energy, and cut density (fast punchy cuts vs breathable long holds).\n`
+              + `  - **Layout Mix & B-Roll Density:** Choose the B-Roll / split-screen / transparent-overlay / fullscreen-scene ratio iconic to **${_refName}**.\n`
+              + `  - **Signature Animation Language:** Build fresh **\`customCanvasJs\`** motion scenes in **${_refName}**'s visual grammar (minimalist Swiss type, hand-drawn diagrams/annotations, kinetic editorial callouts, layered document pans, or crisp data storytelling) — do NOT recycle the same built-in templates with a new color!\n`
+              + `  - **Camera & Transition Family:** Match **${_refName}**'s zooms, pans, wipes, and transition restraint (hard cuts/punch-ins vs smooth dissolves).\n`
+              + `  - **Typography & Color Mood:** Pair fonts, casing, framing, and grade authentically to **${_refName}**.\n`
               + `- **Sound Design (EQUALLY MANDATORY):** Match **${_refName}**'s signature **sound design** as closely as possible! Plan every audio layer carefully:\n`
               + `  1. **SFX Layering (\`sfx[]\`):** Choose the right style of whooshes, risers, subtle UI clicks/pops, bass hits/sub-impacts, paper/tape flips, camera shutters, or soft ambient textures — placed precisely at visual cuts, reveal starts, and spoken accent hits (with matching \`anchorWord\`).\n`
               + `  2. **Music Mood & Dynamics (\`musicTracks[]\` / \`musicEffects[]\`):** Match the music energy, tempo, tension builds, ducking/swells, and emotional shifts characteristic of **${_refName}**.\n`
@@ -2528,8 +2533,8 @@
 - **STORY-MATCHED B-ROLL EXAMPLE (FOLLOW THIS DEPTH):**
   - BAD (banned): \`"pregnant woman resting on sofa"\`
   - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
-- **BUILT-IN 2D/3D TECHNIQUES (\`"technique": "<id>"\`):** \`2d_bar_chart\` (clean flat editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (true keyframe camera panning across a shared tabletop with staggered wipe/dissolve reveals + Gemini PNG cutouts/vectors), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\`, \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes.
-- **STRICT 2D-CHART vs 3D-CAMERA RULE:** ALWAYS render data/bar charts as crisp **2D** (\`2d_bar_chart\`, with meaningful \`"labels": [...]\` & optional \`"unit"\`) — NEVER fake-3D extruded boxes! Create "3D" depth using **\`camera_table_pan\`**: smooth keyframed camera pan/zoom moving from one part of a single table to the next, with staggered \`"reveal": "wipe"|"dissolve"|"rise"\` entries (never all items at once). Declare every needed 3D vector/PNG cutout/illustration in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`. Use \`3d_sphere_globe\` **ONLY** for geography/global/world/earth topics.
+- **CUSTOM AI GRAPHICS FIRST (\`customCanvasJs\`) — ANTI-TEMPLATE RULE:** Do NOT keep recycling the same built-in presets with different colors! For key concepts, comparisons, timelines, anatomy/processes, and editorial explainers, prefer **fresh, topic-specific & reference-creator-matched \`customCanvasJs\`** animations (drawing clean vectors, progress arcs, split comparisons, counters, animated diagrams, pointer callouts, and kinetic layouts reading ALL text from \`params.*\` in relative \`(0..w, 0..h)\` coords).
+- **OPTIONAL BUILT-IN FALLBACKS (\`"technique": "<id>"\`):** Use only when a quick standard visual truly fits best: \`2d_bar_chart\` (flat 2D editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (keyframe tabletop camera pan with staggered wipe/dissolve reveals + asset cutouts), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\` (ONLY for geography/global/world topics), \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes. Declare any needed image cutouts/illustrations in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`.
 - **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits. Put all graphic content fields (\`title\`, \`subtitle\`, \`labels\`, \`values\`, \`items\`, \`unit\`, \`yPct\`, \`transparentBg\`) cleanly inside \`"params": { ... }\` on each \`dynamicGfx[]\` object.
 - **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
 - **2.5D KEYFRAME WIPE & ANIMATION ASSET SLOTS:** On \`keyframes[]\`, use \`"wipe": 0..1\` with \`"wipeDir": "right"|"left"|"up"|"down"\` for directional reveals. When a \`dynamicGfx[]\` scene uses custom image cutouts/overlays, declare them in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` so Material Box creates upload slots automatically.
@@ -6496,8 +6501,13 @@ ${styleCnt > 1 ? `{
                   try {
                     if (mainVideo) {
                       mainVideo.pause();
-                      mainVideo.currentTime = st + 0.05;
-                      if (typeof renderOverlayAt === "function") renderOverlayAt(st + 0.05);
+                      const _curT = Number(mainVideo.currentTime) || 0;
+                      const _en = Number(g.end) > st ? Number(g.end) : (st + 1.5);
+                      const _dur = Math.max(0.2, _en - st);
+                      const _settled = Math.min(_en - 0.05, st + Math.max(Math.min(0.45, _dur * 0.65), _dur * 0.72));
+                      const _targetT = (_curT >= st + 0.35 && _curT <= _en - 0.05) ? _curT : _settled;
+                      mainVideo.currentTime = _targetT;
+                      if (typeof renderOverlayAt === "function") renderOverlayAt(_targetT);
                     }
                   } catch {}
                   if (typeof window.openDynamicInspectorForId === "function") {
@@ -15553,7 +15563,7 @@ ${styleCnt > 1 ? `{
 
                 // Tick circle on track
                 ctx.save();
-                ctx.globalAlpha = active ? 1 : 0.65;
+                ctx.globalAlpha *= active ? 1 : 0.65;
                 ctx.fillStyle = active ? acc : "#0f172a";
                 ctx.strokeStyle = active ? "#ffffff" : "rgba(255,255,255,0.55)";
                 ctx.lineWidth = Math.max(2, minDim * 0.004);
@@ -15562,7 +15572,7 @@ ${styleCnt > 1 ? `{
 
                 // Label text below tick (clamp edge alignment so outer labels never clip)
                 ctx.save();
-                ctx.globalAlpha = revAlpha;
+                ctx.globalAlpha *= revAlpha;
                 ctx.shadowColor = "rgba(0,0,0,0.85)";
                 ctx.shadowBlur = 8;
                 ctx.fillStyle = active ? "#ffffff" : "rgba(226,232,240,0.85)";
@@ -15604,10 +15614,18 @@ ${styleCnt > 1 ? `{
               const r = parseInt(mHex[1].slice(0, 2), 16), g = parseInt(mHex[1].slice(2, 4), 16), b = parseInt(mHex[1].slice(4, 6), 16);
               isBright = (0.299 * r + 0.587 * g + 0.114 * b) > 150;
             }
-            const txt = p.textColor && !(isBright && /^#?fff(fff)?$/i.test(String(p.textColor).trim()))
+            let _txtLum = 1;
+            const _tHex = /^#?([0-9a-f]{6})$/i.exec(String(p.textColor || "").trim());
+            if (_tHex) {
+              const _tr = parseInt(_tHex[1].slice(0, 2), 16), _tg = parseInt(_tHex[1].slice(2, 4), 16), _tb = parseInt(_tHex[1].slice(4, 6), 16);
+              _txtLum = (0.299 * _tr + 0.587 * _tg + 0.114 * _tb) / 255;
+            }
+            const txt = p.textColor && !(isBright && _txtLum > 0.62) && !(!isBright && _txtLum < 0.35)
               ? p.textColor
               : (isBright ? "#0f1016" : "#ffffff");
             const word = String(p.title || p.headline || p.heading || p.text || p.word || p.label || p.caption || p.content || p.hook || p.value || p.subtitle || "").trim();
+            const sub = String(p.subtitle || p.caption || "").trim();
+            const showSub = sub && sub.toLowerCase() !== word.toLowerCase();
             if (!word) return;
             // Face-safe lower-third default (0.80) instead of dead-center mouth (0.50)
             const cy = h * (p.yPct != null ? Math.max(0.14, Math.min(0.88, Number(p.yPct))) : 0.80);
@@ -15618,6 +15636,7 @@ ${styleCnt > 1 ? `{
             const tw = Math.min(w * 0.86, ctx.measureText(word).width + fs * 0.9);
             const bh = fs * 1.32;
             const bx = cx - tw * 0.5, by = cy - bh * 0.5;
+            ctx.save();
             ctx.beginPath();
             ctx.rect(bx, by - 4, tw * e, bh + 8);
             ctx.clip();
@@ -15627,6 +15646,26 @@ ${styleCnt > 1 ? `{
             ctx.shadowColor = "transparent";
             ctx.fillStyle = txt;
             ctx.fillText(word, cx, cy + 1, w * 0.82);
+            ctx.restore();
+            if (showSub) {
+              const subFs = Math.max(12, Math.round(Math.min(w, h) * 0.036));
+              const subAlpha = Math.max(0, Math.min(1, (t - 0.14) / 0.25));
+              const subY = Math.min(h - subFs * 0.95, by + bh + subFs * 0.95);
+              ctx.save();
+              ctx.globalAlpha *= subAlpha;
+              ctx.font = `700 ${subFs}px system-ui,sans-serif`;
+              ctx.textAlign = "center"; ctx.textBaseline = "middle";
+              const sw = Math.min(w * 0.86, ctx.measureText(sub).width + subFs * 0.95);
+              const sh = subFs * 1.48;
+              ctx.fillStyle = "rgba(15,16,22,0.82)";
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(cx - sw * 0.5, subY - sh * 0.5, sw, sh, 8);
+              else ctx.rect(cx - sw * 0.5, subY - sh * 0.5, sw, sh);
+              ctx.fill();
+              ctx.fillStyle = "#f8fafc";
+              ctx.fillText(sub, cx, subY + 0.5, w * 0.82);
+              ctx.restore();
+            }
             ctx.restore();
           },
           paper_match_cut: (ctx, t, dur, w, h, p) => {
@@ -15648,6 +15687,11 @@ ${styleCnt > 1 ? `{
             const tw = Math.min(w * 0.78, ctx.measureText(word).width + 32);
             ctx.fillStyle = hi; ctx.fillRect(w * 0.5 - tw * 0.5, h * 0.5 - fs * 0.6, tw, fs * 1.2);
             ctx.fillStyle = "#111318"; ctx.fillText(word, w * 0.5, h * 0.5, w * 0.75);
+            if (p.subtitle) {
+              ctx.fillStyle = ink;
+              ctx.font = `600 ${Math.max(12, Math.round(Math.min(w, h) * 0.034))}px system-ui,sans-serif`;
+              ctx.fillText(String(p.subtitle), w * 0.5, h * 0.5 + fs * 1.05, w * 0.80);
+            }
           },
           "3d_pillar_chart": (ctx, t, dur, w, h, p) => {
             // Crisp editorial 2D bar chart (no fake-3D extruded boxes) with staggered wipe-up + dissolve reveals
@@ -15717,7 +15761,7 @@ ${styleCnt > 1 ? `{
               const clr = (raw && raw.color) ? raw.color : (i % 2 === 0 ? acc : sec);
 
               ctx.save();
-              ctx.globalAlpha = Math.min(1, localP * 1.45);
+              ctx.globalAlpha *= Math.min(1, localP * 1.45);
               // Soft flat rounded bar with clean vertical gradient
               const grad = ctx.createLinearGradient(bx, by, bx, baseY);
               grad.addColorStop(0, clr);
@@ -15743,13 +15787,20 @@ ${styleCnt > 1 ? `{
               ctx.restore();
             });
 
-            if (p.title) {
+            if (p.title || p.subtitle) {
               ctx.save();
-              ctx.globalAlpha = titleIn;
-              ctx.fillStyle = "#ffffff";
-              ctx.font = `800 ${Math.round(Math.min(w, h) * 0.068)}px system-ui,sans-serif`;
+              ctx.globalAlpha *= titleIn;
               ctx.textAlign = "center"; ctx.textBaseline = "middle";
-              ctx.fillText(String(p.title), w * 0.5, h * (0.13 + (1 - titleIn) * 0.03), w * 0.88);
+              if (p.title) {
+                ctx.fillStyle = "#ffffff";
+                ctx.font = `800 ${Math.round(Math.min(w, h) * 0.068)}px system-ui,sans-serif`;
+                ctx.fillText(String(p.title), w * 0.5, h * (0.12 + (1 - titleIn) * 0.03), w * 0.88);
+              }
+              if (p.subtitle) {
+                ctx.fillStyle = "rgba(226,232,240,0.88)";
+                ctx.font = `600 ${Math.max(12, Math.round(Math.min(w, h) * 0.034))}px system-ui,sans-serif`;
+                ctx.fillText(String(p.subtitle), w * 0.5, h * ((p.title ? 0.195 : 0.13) + (1 - titleIn) * 0.02), w * 0.86);
+              }
               ctx.restore();
             }
           },
@@ -15757,11 +15808,14 @@ ${styleCnt > 1 ? `{
             // Virtual tabletop 3D camera pan & zoom across staggered stations (cutouts/vectors/images reveal via wipe/dissolve)
             const bg = p.backdropColor || "#101622";
             const acc = p.accent || "#38bdf8";
-            const rawItems = Array.isArray(p.items) && p.items.length ? p.items : [
-              { label: p.title || "Part 1", caption: p.subtitle || "", assetKey: "", x: 0.20, y: 0.50, w: 0.28, h: 0.36, reveal: "wipe" },
-              { label: "Part 2", caption: "", assetKey: "", x: 0.52, y: 0.44, w: 0.28, h: 0.36, reveal: "dissolve" },
-              { label: "Part 3", caption: "", assetKey: "", x: 0.82, y: 0.54, w: 0.28, h: 0.36, reveal: "wipe" }
-            ];
+            const _fbLabels = Array.isArray(p.labels) && p.labels.length ? p.labels : null;
+            const rawItems = Array.isArray(p.items) && p.items.length ? p.items : (_fbLabels
+              ? _fbLabels.map((lb, li) => ({ label: String(lb || ""), caption: "", assetKey: "", x: 0.18 + (li / Math.max(1, _fbLabels.length - 1)) * 0.64, y: (li % 2 === 0 ? 0.50 : 0.44), w: 0.26, h: 0.34, reveal: li % 2 === 0 ? "wipe" : "dissolve" }))
+              : [
+                { label: p.title || "Part 1", caption: p.subtitle || "", assetKey: "", x: 0.20, y: 0.50, w: 0.28, h: 0.36, reveal: "wipe" },
+                { label: "Part 2", caption: "", assetKey: "", x: 0.52, y: 0.44, w: 0.28, h: 0.36, reveal: "dissolve" },
+                { label: "Part 3", caption: "", assetKey: "", x: 0.82, y: 0.54, w: 0.28, h: 0.36, reveal: "wipe" }
+              ]);
             const n = rawItems.length;
             const boardW = w * Math.max(1.55, 0.95 + n * 0.48);
             const boardH = h * 1.18;
@@ -15853,7 +15907,7 @@ ${styleCnt > 1 ? `{
               const mode = String(it.reveal || "wipe").toLowerCase();
 
               ctx.save();
-              ctx.globalAlpha = e;
+              ctx.globalAlpha *= e;
               if (mode === "wipe") {
                 ctx.beginPath();
                 ctx.rect(left, top, iw * e, ih + 40);
@@ -15912,13 +15966,20 @@ ${styleCnt > 1 ? `{
 
             ctx.restore();
 
-            if (p.title) {
+            if (p.title || p.subtitle) {
               ctx.save();
-              ctx.globalAlpha = Math.min(1, t / 0.35);
-              ctx.fillStyle = "#ffffff";
-              ctx.font = `800 ${Math.round(Math.min(w, h) * 0.056)}px system-ui,sans-serif`;
+              ctx.globalAlpha *= Math.min(1, t / 0.35);
               ctx.textAlign = "center"; ctx.textBaseline = "top";
-              ctx.fillText(String(p.title), w * 0.5, h * 0.05, w * 0.88);
+              if (p.title) {
+                ctx.fillStyle = "#ffffff";
+                ctx.font = `800 ${Math.round(Math.min(w, h) * 0.056)}px system-ui,sans-serif`;
+                ctx.fillText(String(p.title), w * 0.5, h * 0.045, w * 0.88);
+              }
+              if (p.subtitle) {
+                ctx.fillStyle = "rgba(226,232,240,0.88)";
+                ctx.font = `600 ${Math.max(12, Math.round(Math.min(w, h) * 0.030))}px system-ui,sans-serif`;
+                ctx.fillText(String(p.subtitle), w * 0.5, h * (p.title ? 0.115 : 0.05), w * 0.86);
+              }
               ctx.restore();
             }
           },
@@ -15937,7 +15998,7 @@ ${styleCnt > 1 ? `{
             ctx.translate(cx, cy);
             ctx.rotate(tilt);
             ctx.scale(0.86 + 0.14 * enter, 0.86 + 0.14 * enter);
-            ctx.globalAlpha = enter;
+            ctx.globalAlpha *= enter;
 
             // Shadow + glowing 3D depth card
             ctx.fillStyle = "rgba(0,0,0,0.42)";
@@ -15962,7 +16023,7 @@ ${styleCnt > 1 ? `{
 
             const mainTxt = String(p.title || p.headline || p.heading || p.text || p.word || p.label || p.value || p.caption || p.content || p.hook || "").trim();
             const subTxt = String(p.subtitle || p.caption || "").trim();
-            const rawItems = Array.isArray(p.items) ? p.items : [];
+            const rawItems = (Array.isArray(p.items) && p.items.length) ? p.items : (Array.isArray(p.labels) ? p.labels : []);
             const cardItems = rawItems.map((it) => (it && typeof it === "object")
               ? { label: String(it.label || it.title || it.text || it.name || "").trim(), enterAt: (it.enterAt ?? it.revealAt ?? it.wordAt ?? it.at ?? it.time) }
               : { label: String(it == null ? "" : it).trim(), enterAt: null }
@@ -16025,7 +16086,9 @@ ${styleCnt > 1 ? `{
             ctx.fill();
             ctx.fillStyle = isBack ? "#ffffff" : "#111827";
             ctx.font = `800 ${Math.round(Math.min(w, h) * 0.055)}px system-ui,sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(isBack ? (p.backTitle || p.subtitle || "FACT") : (p.frontTitle || p.title || "MYTH"), 0, 0, cw * 0.85);
+            const _flA = Array.isArray(p.labels) ? p.labels : [];
+            const _fTxt = isBack ? (p.backTitle || p.subtitle || _flA[1] || "FACT") : (p.frontTitle || p.title || _flA[0] || "MYTH");
+            ctx.fillText(String(_fTxt), 0, 0, cw * 0.85);
             ctx.restore();
           },
           "3d_sphere_globe": (ctx, t, dur, w, h, p) => {
