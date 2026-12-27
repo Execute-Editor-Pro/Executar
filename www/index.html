@@ -2530,7 +2530,7 @@
   - GOOD (required): \`"Close-up of a young Indian pregnant woman in her second trimester wearing a soft sage cotton kurta, gently resting one hand on her belly on a warm linen sofa in a sunlit Delhi bedroom, 50mm f/1.8 shallow depth of field, soft golden morning window light, warm cream & teal styleLock palette, clean negative space on top third, photorealistic editorial photography, no baked-in text, no watermarks, no black borders, no rounded frame corners"\`
 - **BUILT-IN 2D/3D TECHNIQUES (\`"technique": "<id>"\`):** \`2d_bar_chart\` (clean flat editorial charts — NO fake-3D boxes!), \`camera_table_pan\` (true keyframe camera panning across a shared tabletop with staggered wipe/dissolve reveals + Gemini PNG cutouts/vectors), \`timeline_scrubber\`, \`hero_brush_word\`, \`paper_match_cut\`, \`3d_card_flip\`, \`3d_sphere_globe\`, \`3d_floating_card\`. Set \`"isFullScreen": true\` for full-frame scenes.
 - **STRICT 2D-CHART vs 3D-CAMERA RULE:** ALWAYS render data/bar charts as crisp **2D** (\`2d_bar_chart\`, with meaningful \`"labels": [...]\` & optional \`"unit"\`) — NEVER fake-3D extruded boxes! Create "3D" depth using **\`camera_table_pan\`**: smooth keyframed camera pan/zoom moving from one part of a single table to the next, with staggered \`"reveal": "wipe"|"dissolve"|"rise"\` entries (never all items at once). Declare every needed 3D vector/PNG cutout/illustration in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` and link via \`items[].assetKey\`. Use \`3d_sphere_globe\` **ONLY** for geography/global/world/earth topics.
-- **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits.
+- **WORD-SYNCED ANIMATION REVEAL (NO DUMP-AT-START — MANDATORY):** Do NOT reveal all elements, bars, cards, or cutouts at \`0.0s\`! Inside every \`dynamicGfx[]\` item (\`camera_table_pan\`, \`2d_bar_chart\`, multi-step diagrams), set an explicit \`"enterAt"\` timestamp (seconds **relative to \`gfx.start\`**, e.g. \`0.0\`, \`2.3\`, \`5.1\`) plus optional \`"word": "<trigger word>"\` on **every** \`items[]\` / \`values[]\` object (or pass \`"enterTimes": [0.0, 2.3, 5.1]\`). Each bar/card/cutout MUST stay hidden until that exact spoken word arrives, and in \`camera_table_pan\` the camera will hold on the current station and smoothly pan to the next station right as its \`enterAt\` spoken word hits. Put all graphic content fields (\`title\`, \`subtitle\`, \`labels\`, \`values\`, \`items\`, \`unit\`, \`yPct\`, \`transparentBg\`) cleanly inside \`"params": { ... }\` on each \`dynamicGfx[]\` object.
 - **FACE-SAFE OVERLAYS & ANTI-MICRO-SLICE PACING:** Never place \`hero_brush_word\`, banners, or underlines at \`yPct: 0.50\` over a talking head's mouth/face — use \`yPct: 0.78–0.84\` (lower-third). Keep A-Roll clips **>= 1.2s** (no rapid micro-slices!) and max **2 simultaneous B-Roll slots** at the same timestamp (never stack 3–4 B-Rolls at once).
 - **2.5D KEYFRAME WIPE & ANIMATION ASSET SLOTS:** On \`keyframes[]\`, use \`"wipe": 0..1\` with \`"wipeDir": "right"|"left"|"up"|"down"\` for directional reveals. When a \`dynamicGfx[]\` scene uses custom image cutouts/overlays, declare them in \`"assets": [{ "id": "a1", "prompt": "...", "aspectRatio": "1:1" }]\` so Material Box creates upload slots automatically.
 - **SELECTIVE DRAMATIC TRANSITIONS:** Routine cuts = \`fade\`, \`dissolve\`, \`zoom\`, \`slide\`, \`cut\`. Dramatic reveals ONLY on major hooks/twists (never back-to-back): \`crimson-bleed\`, \`ink-bleed\`, \`noir-slam\`, \`red-flash\`, \`film-burn\`, \`shutter-snap\`, \`split-tear\`, \`glitch-reveal\`.
@@ -15052,7 +15052,15 @@ ${styleCnt > 1 ? `{
             opacity: g.opacity != null ? Math.max(0, Math.min(1, Number(g.opacity))) : 1,
             allowDuplicate: Boolean(g.allowDuplicate),
             assets: Array.isArray(g.assets) ? g.assets : [],
-            params: (g.params && typeof g.params === "object") ? g.params : {},
+            params: (() => {
+              const _meta = new Set(["id", "sceneId", "name", "technique", "layer", "zIndex", "start", "end", "isFullScreen", "x", "y", "anchorX", "anchorY", "scale", "opacity", "allowDuplicate", "assets", "params", "customCanvasJs", "anchorWord", "endAnchorWord", "synthId", "transition", "_origFraming", "assetAdjust"]);
+              const _merged = {};
+              Object.keys(g).forEach((k) => {
+                if (!_meta.has(k) && g[k] !== undefined) _merged[k] = g[k];
+              });
+              if (g.params && typeof g.params === "object") Object.assign(_merged, g.params);
+              return _merged;
+            })(),
             customCanvasJs: typeof g.customCanvasJs === "string" ? g.customCanvasJs : "",
           };
         }
@@ -15926,15 +15934,51 @@ ${styleCnt > 1 ? `{
             ctx.restore();
 
             const mainTxt = String(p.title || p.headline || p.heading || p.text || p.word || p.label || p.value || p.caption || p.content || p.hook || "").trim();
-            const subTxt = String(p.subtitle || p.caption || "");
-            ctx.fillStyle = acc;
-            ctx.font = `900 ${Math.round(Math.min(w, h) * 0.082)}px system-ui,sans-serif`;
+            const subTxt = String(p.subtitle || p.caption || "").trim();
+            const rawItems = Array.isArray(p.items) ? p.items : [];
+            const cardItems = rawItems.map((it) => (it && typeof it === "object")
+              ? { label: String(it.label || it.title || it.text || it.name || "").trim(), enterAt: (it.enterAt ?? it.revealAt ?? it.wordAt ?? it.at ?? it.time) }
+              : { label: String(it == null ? "" : it).trim(), enterAt: null }
+            ).filter((it) => it.label);
+            const _gStartF = Number(p._gfxStart) || 0;
+            const _enterArrF = Array.isArray(p.enterTimes) ? p.enterTimes : null;
+
             ctx.textAlign = "center"; ctx.textBaseline = "middle";
-            ctx.fillText(mainTxt, 0, subTxt ? -ch * 0.09 : 0, cw * 0.86);
-            if (subTxt) {
-              ctx.fillStyle = "rgba(241,245,249,0.90)";
-              ctx.font = `600 ${Math.round(Math.min(w, h) * 0.042)}px system-ui,sans-serif`;
-              ctx.fillText(subTxt, 0, ch * 0.18, cw * 0.84);
+            if (cardItems.length) {
+              const titleFs = Math.round(Math.min(w, h) * 0.062);
+              ctx.fillStyle = acc;
+              ctx.font = `900 ${titleFs}px system-ui,sans-serif`;
+              ctx.fillText(mainTxt, 0, -ch * 0.30, cw * 0.86);
+
+              const n = cardItems.length;
+              const startY = -ch * 0.06;
+              const availH = ch * 0.44;
+              const rowStep = n > 1 ? Math.min(availH / (n - 1), ch * 0.22) : 0;
+              const itemFs = Math.max(12, Math.round(Math.min(w, h) * (n >= 4 ? 0.036 : 0.044)));
+              cardItems.forEach((it, i) => {
+                let ent = it.enterAt != null && it.enterAt !== "" ? it.enterAt : (_enterArrF && _enterArrF[i] != null ? _enterArrF[i] : null);
+                let entSec = (ent != null && Number.isFinite(Number(ent))) ? Number(ent) : (i * (Math.max(0.5, dur) * 0.55 / Math.max(1, n)));
+                if (_gStartF > 0 && entSec >= _gStartF && entSec <= _gStartF + dur + 0.5) entSec -= _gStartF;
+                const localP = Math.max(0, Math.min(1, (t - entSec) / 0.28));
+                if (localP <= 0.001) return;
+                const e = 1 - Math.pow(1 - localP, 3);
+                const iy = startY + (n === 1 ? ch * 0.14 : i * rowStep) + (1 - e) * 10;
+                ctx.save();
+                ctx.globalAlpha *= e;
+                ctx.fillStyle = "rgba(248,250,252,0.95)";
+                ctx.font = `700 ${itemFs}px system-ui,sans-serif`;
+                ctx.fillText(it.label, 0, iy, cw * 0.84);
+                ctx.restore();
+              });
+            } else {
+              ctx.fillStyle = acc;
+              ctx.font = `900 ${Math.round(Math.min(w, h) * 0.082)}px system-ui,sans-serif`;
+              ctx.fillText(mainTxt, 0, subTxt ? -ch * 0.09 : 0, cw * 0.86);
+              if (subTxt) {
+                ctx.fillStyle = "rgba(241,245,249,0.90)";
+                ctx.font = `600 ${Math.round(Math.min(w, h) * 0.042)}px system-ui,sans-serif`;
+                ctx.fillText(subTxt, 0, ch * 0.18, cw * 0.84);
+              }
             }
             ctx.restore();
           },
@@ -16002,6 +16046,9 @@ ${styleCnt > 1 ? `{
                 if (!it.params.label && it.label) it.params.label = it.label;
                 if (!it.params.subtitle && it.subtitle) it.params.subtitle = it.subtitle;
                 if (!it.params.caption && it.caption) it.params.caption = it.caption;
+                ["labels", "values", "items", "milestones", "unit", "enterTimes", "yPct", "transparentBg", "accent", "secondaryColor", "textColor", "backdropColor"].forEach((k) => {
+                  if (it.params[k] === undefined && it[k] !== undefined) it.params[k] = it[k];
+                });
                 if (it.technique && (!it.customCanvasJs || !it.customCanvasJs.trim()) && TECHNIQUES[it.technique]) {
                   it.customCanvasJs = `const fn = window.DynamicEngine && window.DynamicEngine.techniques && window.DynamicEngine.techniques[${JSON.stringify(it.technique)}]; if (fn) fn(ctx, t, dur, w, h, params);`;
                 }
