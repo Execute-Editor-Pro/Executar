@@ -18052,7 +18052,7 @@ ${lines.join("\n")}
           const openBtn = ev.target && ev.target.closest ? ev.target.closest("#openSfxLibBtn") : null;
           if (openBtn) {
             const win = document.getElementById("winSfxLibrary");
-            if (win) win.classList.add("show");
+            if (win) win.classList.add("open");
             renderUi();
             return;
           }
@@ -18320,14 +18320,14 @@ ${lines.join("\n")}
           const openBtn = ev.target && ev.target.closest ? ev.target.closest("#openSoundDesignBtn") : null;
           if (openBtn) {
             const w = $s("winSoundDesign");
-            if (w) w.classList.add("show");
+            if (w) w.classList.add("open");
             renderUi();
             return;
           }
           const libBtn = ev.target && ev.target.closest ? ev.target.closest("#sdOpenSfxLibBtn") : null;
           if (libBtn) {
             const wl = $s("winSfxLibrary");
-            if (wl) wl.classList.add("show");
+            if (wl) wl.classList.add("open");
             return;
           }
           const muteBtn = ev.target && ev.target.closest ? ev.target.closest(".sd-mute-btn") : null;
