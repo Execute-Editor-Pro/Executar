@@ -2825,7 +2825,7 @@ ${faceSafePlacement}${verticalOverlapRule}
    - Highlight keywords with *word* + "highlightColor" ONLY (no single-word boxes; leave "socialPlatform" empty unless it's a real social handle).
 
 ${(userScriptInp && userScriptInp.value.trim()) ? "USER SCRIPT (Understand every line deeply for exact B-Roll visual match & word sync):\n" + userScriptInp.value.trim() + "\n\n" : ""}STEP 1 — Inline Word-by-Word Spoken Timestamps (${pStart}s → ${pEnd}s ONLY, NO Sentence Grouping):
-${_whisperBlock ? "SKIP rewriting STEP 1 — Ground-Truth Whisper timestamps are already supplied above; use them verbatim." : `Listen closely to the audio from ${pStart}s to ${pEnd}s and output EVERY single spoken word inline with its exact timestamp (NO sentence blocks, NO [start–end] phrase ranges!), e.g.:
+${(typeof state !== "undefined" && state.includeWhisperInPrompt === true && Array.isArray(state.whisperWords) && state.whisperWords.length > 0) ? "SKIP rewriting STEP 1 — Ground-Truth Whisper timestamps are already supplied above; use them verbatim." : `Listen closely to the audio from ${pStart}s to ${pEnd}s and output EVERY single spoken word inline with its exact timestamp (NO sentence blocks, NO [start–end] phrase ranges!), e.g.:
 [0.00] Welcome [0.45] to [0.62] Mothers [1.05] Inside. [1.90] Aaj [2.12] hum ...
 Use the exact [SS.SS] timestamp of each trigger word (NOT the sentence start!) for every B-Roll, popup, dynamicGfx, enterAt (strictly relative to gfx.start starting at 0.0), and SFX in STEP 3.`}
 
@@ -18342,7 +18342,7 @@ ${lines.join("\n")}
               return;
             }
             const dur = Math.max(0.6, b._jlOrigEnd - b._jlOrigStart);
-            const sortedOrig = broll.slice().sort((a, c) => (Number(a._jlOrigStart) || 0) - (Number(c._jlOrigStart) || 0));
+            const sortedOrig = brolls.slice().sort((a, c) => (Number(a._jlOrigStart) || 0) - (Number(c._jlOrigStart) || 0));
             const pos = sortedOrig.indexOf(b);
             const prevOrigEnd = pos > 0 ? (Number(sortedOrig[pos - 1]._jlOrigEnd) || 0) : -Infinity;
             const nextOrigStart = pos >= 0 && pos < sortedOrig.length - 1 ? (Number(sortedOrig[pos + 1]._jlOrigStart) || Infinity) : Infinity;
