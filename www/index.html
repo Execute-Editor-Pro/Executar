@@ -2549,7 +2549,7 @@
     - **Continuous \`dynamicGfx[]\` Animation Rule:** \`gfx.start\` = exact \`anchorWord\` of the FIRST revealed item; every inner item reveals at **strictly relative \`enterAt\` (\`itemWordTime - gfx.start\`, starting at \`0.0\`)** and stays visible until the animation ends; \`gfx.end\` = full spoken clause/thought end of the **LAST** revealed item (\`endAnchorWord\`). Do NOT start another overlapping \`dynamicGfx[]\` or fullscreen B-Roll mid-animation.
   - **ANTI-DRIFT FULL-VIDEO 0.1s PRECISION (START TO END):** Keep the **exact same 0.1s word-level sync accuracy from 0.0s through the middle all the way to the very last second** (and across every JSON chunk). Do NOT loosen timing, guess, or round timestamps after the midpoint of a long video — re-anchor to the actual spoken audio clock before every section/chunk.
   - Place **\`sfx[].time\`** at the exact **visual start / spoken accent hit** (not lazily at clip end or rounded seconds).
-- **NO HARDCODED TEXT IN \`customCanvasJs\` (EDITABLE PARAMS RULE):** Whenever writing \`customCanvasJs\`, NEVER hardcode visible words, titles, labels, or numbers inside the code — read EVERYTHING from \`params.*\` (e.g. \`params.title\`, \`params.subtitle\`, \`params.labels\`, \`params.values\`, \`params.unit\`) and draw strictly using relative coordinates \`(0..w, 0..h)\` so graphics never clip/half-render and remain 100% manually editable!
+- **NO HARDCODED TEXT + EXACT \`customCanvasJs\` SIGNATURE (MANDATORY):** Write the drawing **body directly** (do NOT wrap in an uncalled \`function draw(...){}\`!) — available vars are exact \`(ctx, t, dur, w, h, params)\`. NEVER hardcode visible words/titles/labels/numbers: ALWAYS put main text in \`params.title\` (not only \`heading\`), read everything from \`params.*\`, and draw using relative \`(0..w, 0..h)\` coords so graphics render cleanly and stay 100% editable!
 - **NO A-ROLL PIP DURING ANIMATIONS (B-ROLL ALLOWED):** Whenever a \`dynamicGfx[]\` animation is active, you **MAY** use story-matched B-Roll images/cutouts/assets inside the animation — **however, NEVER place A-Roll PiP (\`"pip"\` square OR \`"pip-circle"\` circle) on top of an animation!** Keep the animation clean without any floating speaker box/circle.
 - **USE NATURAL SILENCE GAPS FOR BIG REVEALS (TIMESTAMP-GAP RULE):** Read the gap between consecutive spoken timestamps (\`nextStart - prevEnd\`). **Short natural breath pauses (\`< 0.8s\`)** = ignore, keep normal A-Roll flow. **Long natural silence gaps (\`>= 0.8s\`, e.g. \`1.0s–3.0s+\`)** = utilize intentionally as dramatic **reveal beats** using a **fullscreen B-Roll** or **fullscreen \`dynamicGfx[]\` animation** paired with a subtle riser/sub-hit SFX (zero talking-head dead air!).
 - **J-CUT & L-CUT PACING (NO JUMP-CUT-ONLY EDITS):** Mix **J-Cuts** (\`"cutType": "j-cut"\`, \`"jCutSec": 0.25..0.55\` — next spoken audio leads the B-Roll/visual cut) and **L-Cuts** (\`"cutType": "l-cut"\`, \`"lCutSec": 0.25..0.55\` — previous audio trails past the visual cut) naturally on B-Roll entries and topic shifts instead of only hard jump cuts.
@@ -3124,8 +3124,13 @@ ${styleCnt > 1 ? `{
                     const fs = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
                     let arFsPath = "";
                     if (state.arollRelPath && fs) {
-                      const u = await fs.getUri({ path: state.arollRelPath, directory: "DOCUMENTS" });
-                      arFsPath = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+                      for (const _dir of ["DATA", "DOCUMENTS"]) {
+                        try {
+                          const u = await fs.getUri({ path: state.arollRelPath, directory: _dir });
+                          const _p = (u && u.uri ? u.uri : "").replace(/^file:\/\//, "");
+                          if (_p) { arFsPath = _p; break; }
+                        } catch {}
+                      }
                     }
                     if (arFsPath) {
                       const pkRes = await gp.extractVoicePeaks({ arollPath: arFsPath });
@@ -4542,7 +4547,9 @@ ${styleCnt > 1 ? `{
             state.arollNativeUri = "";
             if (d.arollRelPath) {
               const arRes = await resolveNativeDocUrl(d.arollRelPath);
-              if (arRes && arRes.webUrl) {
+              if (!arRes || !arRes.webUrl) {
+                showToast("Saved A-Roll video storage mein nahi mili — please reload video.");
+              } else {
                 state.arollNativeUri = arRes.uri;
                 state.videoUrl = arRes.webUrl;
                 emptyState.classList.add("hidden");
@@ -4560,7 +4567,10 @@ ${styleCnt > 1 ? `{
                     state.arollFile = blob;
                     mainVideo.src = bUrl;
                     mainVideo.load();
-                  } catch (e) { console.warn("A-Roll blob fallback:", e); }
+                  } catch (e) {
+                    console.warn("A-Roll blob fallback:", e);
+                    showToast("Saved A-Roll video load nahi ho payi — please reload video.");
+                  }
                 };
                 mainVideo.addEventListener("error", () => { tryArBlobFallback(); }, { once: true });
                 setTimeout(() => { if (mainVideo.readyState < 1 || !mainVideo.duration) tryArBlobFallback(); }, 2500);
@@ -15009,7 +15019,7 @@ ${styleCnt > 1 ? `{
         </div>
 
         <div class="win-actions-bar" style="flex-shrink:0;margin-top:2px;">
-          <button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
+          <button class="btn" id="dynSwapArgsBtn" type="button" title="Toggle customCanvasJs arg order (w/h/t)">⇄ Fix Args</button><button class="btn" id="dynParamResetBtn" type="button">Reset Framing</button>
           <button class="btn btn-accent" id="dynParamDoneBtn" type="button">Done</button>
         </div>
       </div>
@@ -15043,7 +15053,10 @@ ${styleCnt > 1 ? `{
               overrides: dyn.overrides,
               partsQueue: dyn.partsQueue,
             }));
-          } catch (e) { console.warn("DynamicEngine save:", e); }
+          } catch (e) {
+            console.warn("DynamicEngine save:", e);
+            if (typeof showToast === "function") showToast("GFX storage limit full — please export/save project.");
+          }
         }
 
         function updateFabVisibility() {
@@ -15102,23 +15115,51 @@ ${styleCnt > 1 ? `{
           };
         }
 
+        function buildAutoAdaptedCode(rawCode, swapArgsMode) {
+          const code = String(rawCode || "").trim();
+          if (!code) return code;
+          const m = code.match(/^(?:\/\/[^\n]*\n|\s)*function\s+([A-Za-z_$][\w$]*)\s*\(([^)]*)\)\s*\{/);
+          if (!m) return code;
+          const fnName = m[1];
+          const afterHeader = code.slice(m[0].length);
+          const alreadyCalled = new RegExp("\\b" + fnName + "\\s*\\(").test(afterHeader);
+          if (alreadyCalled && !swapArgsMode) return code;
+          const rawArgs = m[2].split(",").map((s) => s.trim().replace(/=.*$/, "").trim()).filter(Boolean);
+          const mapArg = (name, idx) => {
+            const k = String(name || "").toLowerCase();
+            if (k === "ctx" || k === "c" || k === "g" || k === "context") return "ctx";
+            if (k === "w" || k === "width" || k === "cw" || k === "vw") return swapArgsMode ? "t" : "w";
+            if (k === "h" || k === "height" || k === "ch" || k === "vh") return swapArgsMode ? "dur" : "h";
+            if (k === "t" || k === "time" || k === "localt" || k === "sec") return swapArgsMode ? "w" : "t";
+            if (k === "dur" || k === "duration" || k === "d" || k === "len") return swapArgsMode ? "h" : "dur";
+            if (k === "p" || k === "params" || k === "props" || k === "data" || k === "opts" || k === "cfg" || k === "config") return "params";
+            const defOrder = swapArgsMode ? ["ctx", "w", "h", "t", "params", "dur"] : ["ctx", "t", "dur", "w", "h", "params"];
+            return defOrder[idx] || "undefined";
+          };
+          const callArgs = rawArgs.map(mapArg).join(", ");
+          return code + "\n;if (typeof " + fnName + " === 'function') " + fnName + "(" + callArgs + ");";
+        }
         function compileCanvasFn(item) {
           const code = item.customCanvasJs;
           if (!code || !code.trim()) return null;
+          const ov = (dyn.overrides && dyn.overrides[item.id]) || null;
+          const swapMode = Boolean(ov && ov.swapArgs);
+          const cacheKey = code + (swapMode ? "||SWAP1" : "||SWAP0");
           if (dyn.compiled.has(item.id)) {
             const cached = dyn.compiled.get(item.id);
-            if (cached.code === code) return cached.fn;
+            if (cached.code === cacheKey) return cached.fn;
           }
           try {
-            const fn = new Function("ctx", "t", "dur", "w", "h", "params", code);
+            const adapted = buildAutoAdaptedCode(code, swapMode);
+            const fn = new Function("ctx", "t", "dur", "w", "h", "params", adapted);
             if (dyn.errors) delete dyn.errors[item.id];
-            dyn.compiled.set(item.id, { code, fn });
+            dyn.compiled.set(item.id, { code: cacheKey, fn });
             return fn;
           } catch (err) {
             console.warn("DynamicEngine compile error:", item.id, err);
             dyn.errors = dyn.errors || {};
             dyn.errors[item.id] = "Compile Error: " + (err && err.message ? err.message : String(err));
-            dyn.compiled.set(item.id, { code, fn: null });
+            dyn.compiled.set(item.id, { code: cacheKey, fn: null });
             return null;
           }
         }
@@ -15127,13 +15168,13 @@ ${styleCnt > 1 ? `{
           const eff = Object.assign({}, item.params || {});
           if (ov) {
             if (ov.label) {
-              ["label", "title", "headline", "heading", "text", "line1", "copy"].forEach((k) => {
+              ["label", "title", "headline", "heading", "brand", "text", "line1", "copy"].forEach((k) => {
                 if (k in eff) eff[k] = ov.label;
               });
               if (!("label" in eff) && !("title" in eff) && !("headline" in eff)) eff.label = ov.label;
             }
             if (ov.subtitle) {
-              ["subtitle", "sub", "subhead", "line2", "kicker"].forEach((k) => {
+              ["subtitle", "sub", "subhead", "doseNote", "line2", "kicker"].forEach((k) => {
                 if (k in eff) eff[k] = ov.subtitle;
               });
               if (!("subtitle" in eff) && !("sub" in eff)) eff.subtitle = ov.subtitle;
@@ -15292,8 +15333,8 @@ ${styleCnt > 1 ? `{
           const op = ov.opacity != null ? Number(ov.opacity) : it.opacity;
           const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
           const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-          setVal("dynParamLabel", ov.label != null ? ov.label : (it.params.headline || it.params.title || it.params.label || ""));
-          setVal("dynParamSub", ov.subtitle != null ? ov.subtitle : (it.params.subtitle || it.params.sub || ""));
+          setVal("dynParamLabel", ov.label != null ? ov.label : (it.params.headline || it.params.title || it.params.heading || it.params.label || it.params.brand || ""));
+          setVal("dynParamSub", ov.subtitle != null ? ov.subtitle : (it.params.subtitle || it.params.sub || it.params.doseNote || ""));
           setVal("dynParamAccent", ov.accent || it.params.accent || "#38bdf8");
           setVal("dynParamTextClr", ov.textColor || it.params.textColor || "#ffffff");
           setVal("dynParamBgClr", ov.bgColor || it.params.bgColor || "#111318");
@@ -15351,6 +15392,18 @@ ${styleCnt > 1 ? `{
           const v = parseFloat(e.target.value);
           const l = document.getElementById("dynParamOpLbl"); if (l) l.textContent = Math.round((Number.isFinite(v) ? v : 1) * 100) + "%";
           applyInspectorEdit({ opacity: Number.isFinite(v) ? v : 1 });
+        });
+        wire("dynSwapArgsBtn", "click", () => {
+          const it = getSelectedItem();
+          if (!it) return;
+          const prev = Boolean(dyn.overrides[it.id] && dyn.overrides[it.id].swapArgs);
+          dyn.overrides[it.id] = Object.assign({}, dyn.overrides[it.id] || {}, { swapArgs: !prev });
+          dyn.compiled.delete(it.id);
+          saveDynState();
+          if (typeof renderOverlayAt === "function" && typeof mainVideo !== "undefined" && mainVideo) {
+            renderOverlayAt(mainVideo.currentTime || 0);
+          }
+          if (typeof showToast === "function") showToast(!prev ? "Swapped canvas args (w/h/t) ✓" : "Restored default canvas args ✓");
         });
         wire("dynParamResetBtn", "click", () => {
           const it = getSelectedItem();
